@@ -620,7 +620,13 @@ def parse_step_line(
     line_no: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Parsea una riga di step e ritorna un ExecutableStepDTO. Solleva DSLError."""
-    main_part = line.split("--", 1)[0].rstrip()
+    main_part, _, note_part = line.partition("--")
+    main_part = main_part.rstrip()
+    # La nota dello step sull'orologio e' SOLO il commento scritto dopo "--".
+    # Prima ci finiva la riga DSL intera (es. "warmup: 12min @ facile"): se poi
+    # l'allenamento veniva modificato dall'app Garmin Connect, la nota restava
+    # quella vecchia e l'orologio mostrava valori non piu' veri.
+    step_note = note_part.strip() or None
 
     m = _STEP_LINE_RE.match(main_part.strip())
     if not m:
@@ -659,7 +665,7 @@ def parse_step_line(
         "stepId": None,
         "stepOrder": order,
         "childStepId": None,
-        "description": line.strip(),
+        "description": step_note,
         "stepType": map_step_type(step_type_key),
         "endCondition": {
             "conditionTypeId": CONDITION_TYPE_IDS[condition_type_key],
