@@ -5,7 +5,7 @@ import {
 import { readPlan, downloadPlan, WORKOUT_COLUMNS } from "./excel.js";
 import { DEFAULT_PARAMS, NEW_WORKOUT_STEPS, SPORTS, SNIPPETS } from "./defaults.js";
 import { segments, drawProfile, totals, easySpeed, estimateStep, fmtDuration, fmtKm } from "./profile.js";
-import { fromDsl, toDsl, moveNode, nudge, canMove } from "./steps-tree.js";
+import { fromDsl, toDsl, moveNode, nudge, canMove, toggleSkipLast } from "./steps-tree.js";
 
 const STORE_KEY = "garmin-planner:v1";
 const $ = (id) => document.getElementById(id);
@@ -194,8 +194,22 @@ function stepRows(steps, sport, easy, depth = 0, path = "") {
   steps.forEach((st, i) => {
     const id = path ? `${path}.${i}` : String(i);
     if (st.type === "RepeatGroupDTO") {
+      const lastChild = st.workoutSteps[st.workoutSteps.length - 1];
+      const endsWithRest = lastChild && lastChild.type !== "RepeatGroupDTO"
+        && ["recovery", "rest"].includes(lastChild.stepType.stepTypeKey);
+      const skip = Boolean(st.skipLastRestStep);
       const row = h("tr", { class: "repeat", "data-id": id, tabindex: "0", onkeydown: (e) => rowKey(e, id) },
-        h("td", { colspan: "4" }, handle(id), `Ripeti ${st.numberOfIterations}×`));
+        h("td", { colspan: "4" },
+          h("span", { class: "repeat-head" },
+            h("span", {}, handle(id), `Ripeti ${st.numberOfIterations}×`),
+            endsWithRest || skip
+              ? h("label", { class: "skip-last", title: "Nell'ultima ripetizione l'orologio salta l'ultimo recupero e passa subito allo step dopo (per esempio il defaticamento)" },
+                h("input", {
+                  type: "checkbox", checked: skip,
+                  onchange: () => applyMove((nodes) => toggleSkipLast(nodes, id)),
+                }),
+                "Salta l'ultimo recupero")
+              : null)));
       row.style.setProperty("--depth", depth);
       rows.push(row, ...stepRows(st.workoutSteps, sport, easy, depth + 1, id));
       return;

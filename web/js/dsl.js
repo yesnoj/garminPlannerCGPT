@@ -74,7 +74,9 @@ function countLeadingSpaces(s) {
   return s.length - s.replace(/^ +/, "").length;
 }
 
-const REPEAT_RE = /^repeat\s+(-?\d+)\s*:?\s*$/i;
+// "repeat 4:" oppure "repeat 4 skip-last:" (anche "salta-ultimo"): nell'ultima ripetizione
+// l'orologio salta l'ultimo recupero/riposo (opzione Garmin skipLastRestStep).
+const REPEAT_RE = /^repeat\s+(-?\d+)(\s+(?:skip-last|skiplast|salta-ultimo))?\s*:?\s*$/i;
 
 /**
  * Converte il testo in struttura annidata:
@@ -110,11 +112,13 @@ export function parseStructure(stepsText) {
           throw new DSLError("'repeat' senza step: rientra gli step sotto il repeat", lineNo, raw);
         }
         const children = parseBlock(lines[pos].ind);
-        items.push({ repeat: reps, steps: children, lineNo });
+        const item = { repeat: reps, steps: children, lineNo };
+        if (m[2]) item.skipLast = true;
+        items.push(item);
         continue;
       }
       if (content.toLowerCase().startsWith("repeat")) {
-        throw new DSLError("sintassi repeat non valida: usa 'repeat N:'", lineNo, raw);
+        throw new DSLError("sintassi repeat non valida: usa 'repeat N:' (o 'repeat N skip-last:')", lineNo, raw);
       }
       items.push({ lineNo, text: content });
       pos += 1;
@@ -524,7 +528,7 @@ export function buildWorkoutSteps(items, params, startOrder = 1, startChildId = 
   for (const item of items) {
     if (item.repeat !== undefined) {
       const nested = buildWorkoutSteps(item.steps, params, 1, childId + 1);
-      steps.push({
+      const group = {
         type: "RepeatGroupDTO",
         stepId: null,
         stepOrder: order,
@@ -532,7 +536,9 @@ export function buildWorkoutSteps(items, params, startOrder = 1, startChildId = 
         smartRepeat: false,
         childStepId: childId,
         workoutSteps: nested,
-      });
+      };
+      if (item.skipLast) group.skipLastRestStep = true;
+      steps.push(group);
       order += 1;
       childId += 1;
     } else {

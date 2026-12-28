@@ -82,6 +82,13 @@ export function estimateStep(st, easy, params) {
   return { seconds, meters, intensity, estimated };
 }
 
+/** Figli di una ripetizione senza l'ultimo recupero/riposo (come fa l'orologio con skip-last). */
+function withoutLastRest(steps) {
+  const last = steps[steps.length - 1];
+  const t = last && last.type !== "RepeatGroupDTO" ? last.stepType.stepTypeKey : null;
+  return t === "recovery" || t === "rest" ? steps.slice(0, -1) : steps;
+}
+
 /** Step espansi (ripetizioni comprese), nell'ordine in cui l'orologio li esegue. */
 export function segments(workout, params) {
   const sport = workout.sportType.sportTypeKey;
@@ -91,7 +98,10 @@ export function segments(workout, params) {
     steps.forEach((st, i) => {
       const id = path ? `${path}.${i}` : String(i);
       if (st.type === "RepeatGroupDTO") {
-        for (let k = 0; k < st.numberOfIterations; k++) walk(st.workoutSteps, id);
+        for (let k = 0; k < st.numberOfIterations; k++) {
+          const last = k === st.numberOfIterations - 1;
+          walk(st.skipLastRestStep && last ? withoutLastRest(st.workoutSteps) : st.workoutSteps, id);
+        }
         return;
       }
       out.push({

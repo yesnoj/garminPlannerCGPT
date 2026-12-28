@@ -197,7 +197,20 @@ repeat 2:
   rest: 3min
 ```
 
-Righe vuote e righe che iniziano con `#` vengono ignorate; tutto ciò che segue `--` su una riga è un commento.
+**Saltare l'ultimo recupero:** con `repeat N skip-last:` (oppure `salta-ultimo`) nell'ultima ripetizione
+l'orologio salta l'ultimo recupero o riposo e passa subito allo step dopo, per esempio il defaticamento.
+Nell'app si attiva anche dalla finestra della ripetizione, casella «Salta l'ultimo recupero».
+
+```
+warmup: 15min @ Z2
+repeat 4 skip-last:
+  interval: 1000m @ 5:05-5:15
+  recovery: 2min @ Z1
+cooldown: 10min @ Z1
+```
+
+Righe vuote e righe che iniziano con `#` vengono ignorate. Il testo dopo `--` su una riga è una nota:
+arriva sull'orologio come nota dello step.
 
 ##### Controllo errori
 

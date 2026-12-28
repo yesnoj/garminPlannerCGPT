@@ -4067,7 +4067,7 @@
   ],
   "row": null,
   "expected": {
-   "error": "riga 1: sintassi repeat non valida: usa 'repeat N:'  →  «repeat tre:»"
+   "error": "riga 1: sintassi repeat non valida: usa 'repeat N:' (o 'repeat N skip-last:')  →  «repeat tre:»"
   }
  },
  {
@@ -5474,6 +5474,580 @@
      }
     ]
    }
+  }
+ },
+ {
+  "name": "edge#36",
+  "steps": "warmup: 15min @ Z2\nrepeat 4 skip-last:\n  interval: 1000m @ 5:05-5:15\n  recovery: 2min @ Z1\ncooldown: 10min @ Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00-6:20"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30"
+   },
+   {
+    "Key": "Threshold",
+    "Metric": "pace",
+    "Expression": "5:10"
+   },
+   {
+    "Key": "broken",
+    "Metric": "pace",
+    "Expression": "abc"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%"
+   },
+   {
+    "Key": "HR3",
+    "Metric": "hr",
+    "Expression": "150"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "88%"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "175-165"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "4"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-195W"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "210W"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "70-80rpm"
+   },
+   {
+    "Key": "cadence_fast",
+    "Metric": "cadence",
+    "Expression": "95"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20-2:30"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "3"
+   }
+  ],
+  "row": null,
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Test",
+    "description": "Test",
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 1,
+       "sportTypeKey": "running"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.6315789473684212,
+        "targetValueTwo": 2.7777777777777777,
+        "zoneNumber": null,
+        "endConditionValue": 900.0
+       },
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "numberOfIterations": 4,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 3,
+           "stepTypeKey": "interval"
+          },
+          "endCondition": {
+           "conditionTypeId": 3,
+           "conditionTypeKey": "distance"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 6,
+           "workoutTargetTypeKey": "pace.zone"
+          },
+          "targetValueOne": 3.1746031746031744,
+          "targetValueTwo": 3.278688524590164,
+          "zoneNumber": null,
+          "endConditionValue": 1000.0,
+          "preferredEndConditionUnit": {
+           "unitId": 1,
+           "unitKey": "meter",
+           "factor": 100.0
+          }
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 4,
+           "stepTypeKey": "recovery"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 6,
+           "workoutTargetTypeKey": "pace.zone"
+          },
+          "targetValueOne": 2.5316455696202533,
+          "targetValueTwo": 2.5974025974025974,
+          "zoneNumber": null,
+          "endConditionValue": 120.0
+         }
+        ],
+        "skipLastRestStep": true
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.5316455696202533,
+        "targetValueTwo": 2.5974025974025974,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "edge#37",
+  "steps": "repeat 2 SALTA-ULTIMO:\n  repeat 3 skiplast:\n    interval: 200m\n    rest: 30sec\n  recovery: 3min",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00-6:20"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30"
+   },
+   {
+    "Key": "Threshold",
+    "Metric": "pace",
+    "Expression": "5:10"
+   },
+   {
+    "Key": "broken",
+    "Metric": "pace",
+    "Expression": "abc"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%"
+   },
+   {
+    "Key": "HR3",
+    "Metric": "hr",
+    "Expression": "150"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "88%"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "175-165"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "4"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-195W"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "210W"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "70-80rpm"
+   },
+   {
+    "Key": "cadence_fast",
+    "Metric": "cadence",
+    "Expression": "95"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20-2:30"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "3"
+   }
+  ],
+  "row": null,
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Test",
+    "description": "Test",
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 1,
+       "sportTypeKey": "running"
+      },
+      "workoutSteps": [
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "numberOfIterations": 2,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "RepeatGroupDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "numberOfIterations": 3,
+          "smartRepeat": false,
+          "childStepId": 2,
+          "workoutSteps": [
+           {
+            "type": "ExecutableStepDTO",
+            "stepId": null,
+            "stepOrder": 1,
+            "childStepId": null,
+            "description": null,
+            "stepType": {
+             "stepTypeId": 3,
+             "stepTypeKey": "interval"
+            },
+            "endCondition": {
+             "conditionTypeId": 3,
+             "conditionTypeKey": "distance"
+            },
+            "targetType": {
+             "workoutTargetTypeId": 1,
+             "workoutTargetTypeKey": "no.target"
+            },
+            "targetValueOne": null,
+            "targetValueTwo": null,
+            "zoneNumber": null,
+            "endConditionValue": 200.0,
+            "preferredEndConditionUnit": {
+             "unitId": 1,
+             "unitKey": "meter",
+             "factor": 100.0
+            }
+           },
+           {
+            "type": "ExecutableStepDTO",
+            "stepId": null,
+            "stepOrder": 2,
+            "childStepId": null,
+            "description": null,
+            "stepType": {
+             "stepTypeId": 5,
+             "stepTypeKey": "rest"
+            },
+            "endCondition": {
+             "conditionTypeId": 2,
+             "conditionTypeKey": "time"
+            },
+            "targetType": {
+             "workoutTargetTypeId": 1,
+             "workoutTargetTypeKey": "no.target"
+            },
+            "targetValueOne": null,
+            "targetValueTwo": null,
+            "zoneNumber": null,
+            "endConditionValue": 30.0
+           }
+          ],
+          "skipLastRestStep": true
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 4,
+           "stepTypeKey": "recovery"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 1,
+           "workoutTargetTypeKey": "no.target"
+          },
+          "targetValueOne": null,
+          "targetValueTwo": null,
+          "zoneNumber": null,
+          "endConditionValue": 180.0
+         }
+        ],
+        "skipLastRestStep": true
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "edge#38",
+  "steps": "repeat 3 boh:\n  interval: 1km",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00-6:20"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30"
+   },
+   {
+    "Key": "Threshold",
+    "Metric": "pace",
+    "Expression": "5:10"
+   },
+   {
+    "Key": "broken",
+    "Metric": "pace",
+    "Expression": "abc"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%"
+   },
+   {
+    "Key": "HR3",
+    "Metric": "hr",
+    "Expression": "150"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "88%"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "175-165"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "4"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-195W"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "210W"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "70-80rpm"
+   },
+   {
+    "Key": "cadence_fast",
+    "Metric": "cadence",
+    "Expression": "95"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20-2:30"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "3"
+   }
+  ],
+  "row": null,
+  "expected": {
+   "error": "riga 1: sintassi repeat non valida: usa 'repeat N:' (o 'repeat N skip-last:')  →  «repeat 3 boh:»"
   }
  },
  {

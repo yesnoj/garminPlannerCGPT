@@ -98,3 +98,15 @@ def test_move_to_drag_and_drop():
     assert not wm.move_to(nodes, rep.id, work.id, "before")         # ripetizione dentro se stessa: no
     assert not wm.move_to(nodes, warm.id, rec.id, "inside")         # dentro uno step: no
     assert wm.to_dsl(nodes).count("\n") == 4                        # nessuno step perso
+
+
+def test_skip_last_round_trip_and_estimate():
+    import workout_model as wm
+    text = "repeat 3 skip-last:\n  interval: 1km @ 5:00\n  recovery: 2min @ 6:30\ncooldown: 10min"
+    nodes = wm.from_dsl(text)
+    assert nodes[0].skip_last is True
+    assert wm.to_dsl(nodes) == text
+    segs = wm.segments(nodes)
+    # 3 lavori + 2 recuperi (l'ultimo saltato) + defaticamento
+    assert [s.type for s in segs].count("recovery") == 2
+    assert nodes[0].copy().skip_last is True

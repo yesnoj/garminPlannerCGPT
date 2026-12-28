@@ -195,3 +195,21 @@ def test_validate_reports_row_and_date():
     errs = validate_workout_rows(df, [0, 1], PARAMS, require_date=True)
     assert len(errs) == 2
     assert all("Riga Excel 3" in e for e in errs)
+
+
+def test_repeat_skip_last():
+    w = build_garmin_workout_from_excel_row(
+        pd.Series({"Description": "t", "Sport": "running"}),
+        "repeat 4 skip-last:\n  interval: 1km @ 5:00\n  recovery: 2min\ncooldown: 10min",
+        PARAMS,
+    )
+    rep = w["workoutSegments"][0]["workoutSteps"][0]
+    assert rep["type"] == "RepeatGroupDTO" and rep["skipLastRestStep"] is True
+    # senza l'opzione il campo non c'e' (JSON identico a prima)
+    w2 = build_garmin_workout_from_excel_row(
+        pd.Series({"Description": "t"}), "repeat 4:\n  interval: 1km\n  recovery: 2min", PARAMS)
+    assert "skipLastRestStep" not in w2["workoutSegments"][0]["workoutSteps"][0]
+    assert expand_repeat_lines("repeat 2 salta-ultimo:\n  interval: 1km") == [
+        {"repeat": 2, "steps": ["interval: 1km"], "skip_last": True}]
+    with pytest.raises(DSLError):
+        expand_repeat_lines("repeat 2 boh:\n  interval: 1km")

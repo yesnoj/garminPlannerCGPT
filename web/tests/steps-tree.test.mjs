@@ -45,3 +45,14 @@ test("su e giù con la tastiera", () => {
   assert.equal(nudge(t, "1.0", -1), null);
   assert.equal(toDsl(t).split("\n")[2], "  recovery: 2min @ Z1");
 });
+
+test("salta l'ultimo recupero: andata e ritorno e interruttore", async () => {
+  const { toggleSkipLast } = await import("../js/steps-tree.js");
+  const text = "repeat 4 skip-last:\n  interval: 1km\n  recovery: 2min\ncooldown: 10min";
+  const t = fromDsl(text);
+  assert.equal(t[0].skipLast, true);
+  assert.equal(toDsl(t), text);
+  assert.equal(toggleSkipLast(t, "0"), "0");
+  assert.equal(toDsl(t).split("\n")[0], "repeat 4:");
+  assert.equal(toggleSkipLast(t, "1"), null);
+});

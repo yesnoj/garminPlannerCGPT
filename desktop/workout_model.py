@@ -74,11 +74,12 @@ class Repeat:
     count: int = 4
     children: List[Union[Step, "Repeat"]] = field(default_factory=list)
     id: int = field(default_factory=_new_id)
+    skip_last: bool = False  # nell'ultima ripetizione salta l'ultimo recupero/riposo
 
     kind = "repeat"
 
     def copy(self) -> "Repeat":
-        return Repeat(self.count, [c.copy() for c in self.children])
+        return Repeat(self.count, [c.copy() for c in self.children], skip_last=self.skip_last)
 
 
 Node = Union[Step, Repeat]
@@ -110,7 +111,7 @@ def from_dsl(text: str) -> List[Node]:
         out: List[Node] = []
         for it in items:
             if isinstance(it, dict):
-                out.append(Repeat(it["repeat"], convert(it["steps"])))
+                out.append(Repeat(it["repeat"], convert(it["steps"]), skip_last=bool(it.get("skip_last"))))
             else:
                 out.append(parse_line(it[1]))
         return out
@@ -124,7 +125,7 @@ def to_dsl(nodes: List[Node], indent: int = 0) -> str:
     pad = "  " * indent
     for n in nodes:
         if isinstance(n, Repeat):
-            lines.append(f"{pad}repeat {n.count}:")
+            lines.append(f"{pad}repeat {n.count}{' skip-last' if n.skip_last else ''}:")
             sub = to_dsl(n.children, indent + 1)
             if sub:
                 lines.append(sub)
@@ -335,6 +336,13 @@ def _speed_from_target(t: dict) -> Optional[float]:
     return None
 
 
+def _without_last_rest(children: List[Node]) -> List[Node]:
+    """Figli di una ripetizione senza l'ultimo recupero/riposo (come fa l'orologio con skip-last)."""
+    if children and isinstance(children[-1], Step) and children[-1].type in ("recovery", "rest"):
+        return children[:-1]
+    return children
+
+
 def segments(nodes: List[Node], sport: str = "running", params: Optional[pd.DataFrame] = None) -> List[Segment]:
     """Espande le ripetizioni e stima ogni step. Gli step non validi vengono saltati."""
     sp = sport_key(sport)
@@ -344,8 +352,11 @@ def segments(nodes: List[Node], sport: str = "running", params: Optional[pd.Data
     def walk(items: List[Node]):
         for n in items:
             if isinstance(n, Repeat):
-                for _ in range(max(0, n.count)):
-                    walk(n.children)
+                for i in range(max(0, n.count)):
+                    children = n.children
+                    if n.skip_last and i == n.count - 1:
+                        children = _without_last_rest(children)
+                    walk(children)
                 continue
             try:
                 cond, value, _unit = parse_duration_strict(n.duration)

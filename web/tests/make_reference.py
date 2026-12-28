@@ -77,6 +77,9 @@ EDGE_CASES = [
     "interval: 5min @ 5:00 -- -- doppio",
     "rest: lap\nrest: lap button\nrest: lapbutton",
     "interval: 5km @ 4:30 - 4:40",
+    "warmup: 15min @ Z2\nrepeat 4 skip-last:\n  interval: 1000m @ 5:05-5:15\n  recovery: 2min @ Z1\ncooldown: 10min @ Z1",
+    "repeat 2 SALTA-ULTIMO:\n  repeat 3 skiplast:\n    interval: 200m\n    rest: 30sec\n  recovery: 3min",
+    "repeat 3 boh:\n  interval: 1km",
 ]
 
 NO_PARAM_CASES = [

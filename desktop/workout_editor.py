@@ -8,7 +8,7 @@ import datetime as dt
 import re
 import tkinter as tk
 from tkinter import ttk, messagebox
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 import pandas as pd
 
@@ -326,9 +326,11 @@ class StepDialog(tk.Toplevel):
 
 
 class RepeatDialog(tk.Toplevel):
-    def __init__(self, parent, count: int = 4, title="Ripetizione"):
+    """Numero di ripetizioni e opzione "salta l'ultimo recupero". result = (n, skip_last) oppure None."""
+
+    def __init__(self, parent, count: int = 4, title="Ripetizione", skip_last: bool = False):
         super().__init__(parent)
-        self.result: Optional[int] = None
+        self.result: Optional[Tuple[int, bool]] = None
         self.title(title)
         self.transient(parent)
         self.resizable(False, False)
@@ -338,8 +340,11 @@ class RepeatDialog(tk.Toplevel):
         self.var = tk.IntVar(value=count)
         sp = ttk.Spinbox(body, from_=1, to=99, textvariable=self.var, width=6)
         sp.grid(row=0, column=1, padx=10)
+        self.var_skip = tk.BooleanVar(value=skip_last)
+        ttk.Checkbutton(body, text="Salta l'ultimo recupero (se dopo c'è il defaticamento)",
+                        variable=self.var_skip).grid(row=1, column=0, columnspan=2, sticky="w", pady=(10, 0))
         btns = ttk.Frame(body)
-        btns.grid(row=1, column=0, columnspan=2, sticky="e", pady=(14, 0))
+        btns.grid(row=2, column=0, columnspan=2, sticky="e", pady=(14, 0))
         ttk.Button(btns, text="Annulla", command=self.destroy).pack(side="right")
         ttk.Button(btns, text="OK", style="Accent.TButton", command=self._ok).pack(side="right", padx=8)
         self.bind("<Return>", lambda e: self._ok())
@@ -355,7 +360,7 @@ class RepeatDialog(tk.Toplevel):
         except (tk.TclError, ValueError):
             return
         if n >= 1:
-            self.result = n
+            self.result = (n, bool(self.var_skip.get()))
             self.destroy()
 
 
@@ -700,7 +705,8 @@ class WorkoutEditor(ttk.Frame):
                 if isinstance(n, wm.Repeat):
                     segs = wm.segments([n], sport, params)
                     secs, meters, _ = wm.totals(segs)
-                    iid = self.tree.insert(parent, "end", text=f"  Ripeti {n.count}×",
+                    label = f"  Ripeti {n.count}×" + (", senza l'ultimo recupero" if n.skip_last else "")
+                    iid = self.tree.insert(parent, "end", text=label,
                                            values=("", "", self._est(secs, meters)),
                                            open=True, tags=("repeat",))
                     self._iid_to_id[iid] = n.id
@@ -865,7 +871,9 @@ class WorkoutEditor(ttk.Frame):
             return
         dlg = RepeatDialog(self.winfo_toplevel(), 4, "Nuova ripetizione")
         if dlg.result:
-            rep = wm.Repeat(dlg.result, [wm.Step("interval", "400m", "Z5"), wm.Step("recovery", "90sec", "Z1")])
+            count, skip = dlg.result
+            rep = wm.Repeat(count, [wm.Step("interval", "400m", "Z5"), wm.Step("recovery", "90sec", "Z1")],
+                            skip_last=skip)
             sel = self._selected()
             wm.insert_after(self.nodes, sel.id if sel else None, rep)
             self._changed(rep)
@@ -890,9 +898,9 @@ class WorkoutEditor(ttk.Frame):
         if n is None:
             return
         if isinstance(n, wm.Repeat):
-            dlg = RepeatDialog(self.winfo_toplevel(), n.count)
+            dlg = RepeatDialog(self.winfo_toplevel(), n.count, skip_last=n.skip_last)
             if dlg.result:
-                n.count = dlg.result
+                n.count, n.skip_last = dlg.result
                 self._changed(n)
         else:
             dlg = StepDialog(self.winfo_toplevel(), self.theme, n, self.get_params(), self.var_sport.get())

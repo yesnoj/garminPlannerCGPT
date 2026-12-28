@@ -69,7 +69,10 @@ def _count_leading_spaces(s: str) -> int:
     return len(s) - len(s.lstrip(" "))
 
 
-_REPEAT_RE = re.compile(r"^repeat\s+(-?\d+)\s*:?\s*$", re.IGNORECASE)
+# "repeat 4:" oppure "repeat 4 skip-last:" (anche "salta-ultimo"): nell'ultima ripetizione
+# l'orologio salta l'ultimo recupero/riposo (opzione Garmin skipLastRestStep), utile quando
+# subito dopo c'e' il defaticamento.
+_REPEAT_RE = re.compile(r"^repeat\s+(-?\d+)(\s+(?:skip-last|skiplast|salta-ultimo))?\s*:?\s*$", re.IGNORECASE)
 
 
 def _parse_structure(steps_text: str) -> List[Any]:
@@ -110,10 +113,13 @@ def _parse_structure(steps_text: str) -> List[Any]:
                     raise DSLError("'repeat' senza step: rientra gli step sotto il repeat", line_no, raw)
                 child_indent = lines[pos][1]
                 children = parse_block(child_indent)
-                items.append({"repeat": reps, "steps": children, "line_no": line_no})
+                item = {"repeat": reps, "steps": children, "line_no": line_no}
+                if m.group(2):
+                    item["skip_last"] = True
+                items.append(item)
                 continue
             if content.lower().startswith("repeat"):
-                raise DSLError("sintassi repeat non valida: usa 'repeat N:'", line_no, raw)
+                raise DSLError("sintassi repeat non valida: usa 'repeat N:' (o 'repeat N skip-last:')", line_no, raw)
             items.append((line_no, content))
             pos += 1
         return items
@@ -130,7 +136,10 @@ def _strip_line_numbers(items: List[Any]) -> List[Union[str, Dict[str, Any]]]:
     out: List[Any] = []
     for it in items:
         if isinstance(it, dict):
-            out.append({"repeat": it["repeat"], "steps": _strip_line_numbers(it["steps"])})
+            rep = {"repeat": it["repeat"], "steps": _strip_line_numbers(it["steps"])}
+            if it.get("skip_last"):
+                rep["skip_last"] = True
+            out.append(rep)
         else:
             out.append(it[1])
     return out
@@ -736,7 +745,7 @@ def build_workout_steps(
                 start_order=1,
                 start_child_id=child_id + 1
             )
-            steps.append({
+            repeat_step = {
                 "type": "RepeatGroupDTO",
                 "stepId": None,
                 "stepOrder": order,
@@ -744,7 +753,10 @@ def build_workout_steps(
                 "smartRepeat": False,
                 "childStepId": child_id,
                 "workoutSteps": nested_steps
-            })
+            }
+            if item.get("skip_last"):
+                repeat_step["skipLastRestStep"] = True
+            steps.append(repeat_step)
             order += 1
             child_id += 1
         else:

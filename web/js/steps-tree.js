@@ -4,14 +4,14 @@
  * (desktop/workout_model.py).
  *
  * Nodo step:       { kind: "step", text }
- * Nodo ripetizione: { kind: "repeat", count, children: [...] }
+ * Nodo ripetizione: { kind: "repeat", count, skipLast, children: [...] }
  * Ogni nodo si indica con il suo percorso, es. "2" o "1.0" (stesso ordine del JSON Garmin).
  */
 import { parseStructure } from "./dsl.js";
 
 export function fromDsl(text) {
   const conv = (items) => items.map((it) => (it.repeat !== undefined
-    ? { kind: "repeat", count: it.repeat, children: conv(it.steps) }
+    ? { kind: "repeat", count: it.repeat, skipLast: Boolean(it.skipLast), children: conv(it.steps) }
     : { kind: "step", text: it.text }));
   return conv(parseStructure(text));
 }
@@ -19,7 +19,7 @@ export function fromDsl(text) {
 export function toDsl(nodes, indent = 0) {
   const pad = " ".repeat(indent);
   return nodes.map((n) => (n.kind === "repeat"
-    ? `${pad}repeat ${n.count}:\n${toDsl(n.children, indent + 2)}`
+    ? `${pad}repeat ${n.count}${n.skipLast ? " skip-last" : ""}:\n${toDsl(n.children, indent + 2)}`
     : `${pad}${n.text}`)).join("\n");
 }
 
@@ -69,6 +69,14 @@ export function moveNode(nodes, src, target, where) {
   destList.splice(destIdx, 0, moving);
   pruneEmpty(nodes);
   return pathOf(nodes, moving);
+}
+
+/** Attiva/disattiva "salta l'ultimo recupero" sulla ripetizione `path`. */
+export function toggleSkipLast(nodes, path) {
+  const at = locate(nodes, path);
+  if (!at || at.node.kind !== "repeat") return null;
+  at.node.skipLast = !at.node.skipLast;
+  return path;
 }
 
 /** Sposta di una posizione tra i fratelli (delta -1 / +1). */
