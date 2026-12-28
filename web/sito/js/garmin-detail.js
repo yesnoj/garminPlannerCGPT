@@ -233,12 +233,16 @@ async function showActivity(item) {
       parts.push(h("section", { class: "gc-sec", id: "gc-compare" }, h("p", { class: "muted" }, "Carico l'allenamento associato…")));
     }
     if (laps.length) parts.push(lapsView(laps, sportBase));
-    if (details?.activityDetailMetrics?.length) parts.push(chartsView(details, sportBase));
     const poly = details?.geoPolylineDTO?.polyline?.filter((p) => p.lat && p.lon) || [];
-    if (poly.length > 1) parts.push(h("section", { class: "gc-sec" }, h("h3", {}, "Percorso"), h("div", { class: "gc-map", id: "gc-map" })));
+    const track = poly.length > 1 ? mapTrack() : null;
+    const charts = details?.activityDetailMetrics?.length ? chartsView(details, sportBase, track) : null;
+    const mapSec = poly.length > 1 ? h("section", { class: "gc-sec gc-map-sec" }, h("h3", {}, "Percorso"), h("div", { class: "gc-map", id: "gc-map" })) : null;
+    // grafici e mappa affiancati: passando sul grafico si vede il punto sulla mappa
+    if (charts && mapSec) parts.push(h("div", { class: "gc-charts-map" }, charts, mapSec));
+    else parts.push(...[charts, mapSec].filter(Boolean));
     parts.push(actions(link));
     body().replaceChildren(...parts);
-    if (poly.length > 1) drawMap(poly, token);
+    if (poly.length > 1) drawMap(poly, token, track);
 
     if (wid) {
       try {
@@ -317,103 +321,254 @@ function lapsView(laps, sport) {
         h("td", {}, l.averageRunCadence ? String(Math.round(l.averageRunCadence)) : l.averageBikeCadence ? String(Math.round(l.averageBikeCadence)) : "–")))))));
 }
 
-// --- grafici: passo/velocità, frequenza cardiaca, quota, con lettura al passaggio del mouse ---
+// --- grafici: tutti i parametri dell'attività, zoom trascinando, lettura e posizione sulla mappa ---
 
-function chartsView(details, sport) {
+const PALETTE = ["#005fb8", "#ef4444", "#14b8a6", "#8b5cf6", "#f59e0b", "#0ea5e9", "#db2777", "#65a30d", "#64748b", "#b45309", "#0d9488", "#7c3aed"];
+const CHART_PREF_KEY = "garmin-planner:grafici";
+
+/** Parametri che Garmin può dare, nell'ordine in cui li mostriamo. */
+function metricDefs(sport) {
+  const pace = (per) => (v) => `${formatSeconds(Math.round(v))}${per === 100 ? "/100m" : "/km"}`;
+  const per = sport === "swimming" ? 100 : 1000;
+  const speedMetric = (key, name) => (sport === "cycling"
+    ? { key, name: name.replace("Passo", "Velocità"), get: (v) => (v > 0 ? v * 3.6 : null), fmt: (v) => `${v.toFixed(1).replace(".", ",")} km/h` }
+    : { key, name, get: (v) => (v > 0 && per / v < (sport === "swimming" ? 300 : 900) ? per / v : null), fmt: pace(per), invert: true });
+  return [
+    { id: "pace", def: true, ...speedMetric("directSpeed", "Passo") },
+    { id: "hr", def: true, key: "directHeartRate", name: "Frequenza cardiaca", fmt: (v) => `${Math.round(v)} bpm` },
+    { id: "ele", def: true, key: "directElevation", name: "Quota", fmt: (v) => `${Math.round(v)} m` },
+    { id: "cad", def: true, key: sport === "cycling" ? "directBikeCadence" : "directDoubleCadence", alt: "directRunCadence",
+      name: "Cadenza", fmt: (v) => `${Math.round(v)} ${sport === "cycling" ? "rpm" : "passi/min"}` },
+    { id: "power", key: "directPower", name: "Potenza", fmt: (v) => `${Math.round(v)} W` },
+    { id: "gap", ...speedMetric("directGradeAdjustedSpeed", "Passo regolato (pendenza)") },
+    { id: "stride", key: "directStrideLength", name: "Lunghezza passo", fmt: (v) => `${(v / 100).toFixed(2).replace(".", ",")} m` },
+    { id: "gct", key: "directGroundContactTime", name: "Tempo di contatto", fmt: (v) => `${Math.round(v)} ms` },
+    { id: "vo", key: "directVerticalOscillation", name: "Oscillazione verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} cm` },
+    { id: "vr", key: "directVerticalRatio", name: "Rapporto verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} %` },
+    { id: "perf", key: "directPerformanceCondition", name: "Condizione di prestazione", fmt: (v) => `${v > 0 ? "+" : ""}${Math.round(v)}` },
+    { id: "stamina", key: "directAvailableStamina", name: "Stamina", fmt: (v) => `${Math.round(v)} %` },
+    { id: "temp", key: "directAirTemperature", name: "Temperatura", fmt: (v) => `${Math.round(v)} °C` },
+  ];
+}
+
+function chartsView(details, sport, track) {
   const idx = {};
   for (const d of details.metricDescriptors || []) idx[d.key] = d.metricsIndex;
   const rows = details.activityDetailMetrics.map((m) => m.metrics);
   const tIdx = idx.sumDuration ?? idx.sumElapsedDuration;
   if (tIdx === undefined) return h("span");
   const time = rows.map((r) => r[tIdx]);
+  const latI = idx.directLatitude;
+  const lonI = idx.directLongitude;
+  const pos = rows.map((r) => (latI !== undefined && r[latI] && r[lonI] ? [r[latI], r[lonI]] : null));
+
+  // serie disponibili (con almeno qualche valore)
   const series = [];
-  if (idx.directSpeed !== undefined) {
-    series.push({
-      name: sport === "cycling" ? "Velocità" : "Passo", cls: "pace",
-      values: rows.map((r) => {
-        const v = r[idx.directSpeed];
-        if (!v || v <= 0) return null;
-        if (sport === "cycling") return v * 3.6;
-        const per = sport === "swimming" ? 100 : 1000;
-        const pace = per / v;
-        return pace > (sport === "swimming" ? 300 : 900) ? null : pace; // da fermi: niente picchi
-      }),
-      invert: sport !== "cycling", // passo: più in alto = più veloce
-      fmt: (v) => (sport === "cycling" ? `${v.toFixed(1).replace(".", ",")} km/h` : `${formatSeconds(Math.round(v))}${sport === "swimming" ? "/100m" : "/km"}`),
+  metricDefs(sport).forEach((m) => {
+    const k = idx[m.key] !== undefined ? m.key : (m.alt && idx[m.alt] !== undefined ? m.alt : null);
+    if (!k) return;
+    const raw = rows.map((r) => r[idx[k]]);
+    const values = raw.map((v) => {
+      if (v === null || v === undefined) return null;
+      const x = m.get ? m.get(v) : v;
+      return x === null || Number.isNaN(x) ? null : (k === "directRunCadence" ? x * 2 : x); // cadenza di un piede -> passi/min
     });
-  }
-  if (idx.directHeartRate !== undefined) {
-    series.push({ name: "Frequenza cardiaca", cls: "hr", values: rows.map((r) => r[idx.directHeartRate] || null), fmt: (v) => `${Math.round(v)} bpm` });
-  }
-  if (idx.directElevation !== undefined) {
-    series.push({ name: "Quota", cls: "ele", values: rows.map((r) => (r[idx.directElevation] ?? null)), fmt: (v) => `${Math.round(v)} m` });
-  }
+    if (values.filter((v) => v !== null).length < 5) return;
+    series.push({ ...m, values, color: PALETTE[series.length % PALETTE.length] });
+  });
   if (!series.length) return h("span");
-  const tMax = Math.max(...time.filter((x) => x !== null && x !== undefined));
+
+  let shown;
+  try { shown = new Set(JSON.parse(localStorage.getItem(CHART_PREF_KEY) || "null") || []); } catch { shown = null; }
+  if (!shown || !shown.size || ![...shown].some((id) => series.some((s) => s.id === id))) shown = new Set(series.filter((s) => s.def).map((s) => s.id));
+  const saveShown = () => { try { localStorage.setItem(CHART_PREF_KEY, JSON.stringify([...shown])); } catch { /* niente */ } };
+
+  const tAll = time.filter((x) => x !== null && x !== undefined);
+  const tMin = Math.min(...tAll);
+  const tMax = Math.max(...tAll);
+  let view = [tMin, tMax];
   const W = 1000;
   const H = 90;
-  const readout = h("div", { class: "gc-readout" }, "Passa sopra i grafici per leggere i valori.");
-  const charts = series.map((s) => {
-    const vals = s.values.filter((v) => v !== null && v !== undefined);
-    if (!vals.length) return null;
-    // estremi senza i valori isolati più lontani (1%), per non schiacciare il grafico
-    const sorted = [...vals].sort((a, b) => a - b);
-    let lo = sorted[Math.floor(sorted.length * 0.01)];
-    let hi = sorted[Math.ceil(sorted.length * 0.99) - 1];
-    if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
-    const pad = (hi - lo) * 0.08;
-    lo -= pad; hi += pad;
-    const y = (v) => {
-      const f = (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo);
-      return (s.invert ? f : 1 - f) * H;
-    };
-    let d = "";
-    let pen = false;
-    s.values.forEach((v, i) => {
-      if (v === null || v === undefined || time[i] === null || time[i] === undefined) { pen = false; return; }
-      d += `${pen ? "L" : "M"}${((time[i] / tMax) * W).toFixed(1)},${y(v).toFixed(1)}`;
-      pen = true;
-    });
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.setAttribute("preserveAspectRatio", "none");
-    svg.setAttribute("class", `gc-chart ${s.cls}`);
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-    const cursor = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    cursor.setAttribute("class", "gc-cursor");
-    cursor.setAttribute("x1", "-10");
-    cursor.setAttribute("x2", "-10");
-    cursor.setAttribute("y1", "0");
-    cursor.setAttribute("y2", String(H));
-    svg.append(cursor);
-    return h("div", { class: "gc-chart-row" },
-      h("div", { class: "gc-chart-label" }, h("b", {}, s.name),
-        h("span", { class: "muted" }, `${s.fmt(lo)} – ${s.fmt(hi)}`)),
-      svg);
-  }).filter(Boolean);
-  const box = h("div", { class: "gc-charts" }, charts);
-  box.addEventListener("pointermove", (e) => {
-    const svg0 = box.querySelector("svg");
-    if (!svg0) return;
-    const r = svg0.getBoundingClientRect();
-    const f = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1);
-    const t = f * tMax;
-    let i = 0;
-    while (i < time.length - 1 && (time[i] ?? 0) < t) i++;
-    for (const c of box.querySelectorAll(".gc-cursor")) { c.setAttribute("x1", String(f * W)); c.setAttribute("x2", String(f * W)); }
-    const bits = [`${formatSeconds(Math.round(time[i] || 0))}`];
-    for (const s of series) if (s.values[i] !== null && s.values[i] !== undefined) bits.push(`${s.name}: ${s.fmt(s.values[i])}`);
+
+  const readout = h("div", { class: "gc-readout" }, "Passa sopra i grafici per leggere i valori; trascina per ingrandire un tratto.");
+  const resetBtn = h("button", { type: "button", class: "btn small ghost", hidden: true, onclick: () => setView([tMin, tMax]) }, "Mostra tutto");
+  const chips = h("div", { class: "gc-chips", role: "group", "aria-label": "Grafici da mostrare" },
+    series.map((s) => {
+      const b = h("button", { type: "button", class: "gc-chip", "aria-pressed": String(shown.has(s.id)) },
+        h("span", { class: "gc-swatch", "aria-hidden": "true" }), s.name);
+      b.querySelector(".gc-swatch").style.background = s.color;
+      b.addEventListener("click", () => {
+        if (shown.has(s.id)) shown.delete(s.id); else shown.add(s.id);
+        if (!shown.size) shown.add(s.id); // almeno uno
+        b.setAttribute("aria-pressed", String(shown.has(s.id)));
+        saveShown();
+        draw();
+      });
+      return b;
+    }));
+  const box = h("div", { class: "gc-charts" });
+  const sel = h("div", { class: "gc-zoomsel", hidden: true });
+  const area = h("div", { class: "gc-chart-area" }, box, sel);
+  const axis = h("div", { class: "gc-axis" });
+
+  const xOf = (t) => ((t - view[0]) / (view[1] - view[0])) * W;
+
+  function draw() {
+    const inView = (i) => time[i] !== null && time[i] !== undefined && time[i] >= view[0] && time[i] <= view[1];
+    box.replaceChildren(...series.filter((s) => shown.has(s.id)).map((s) => {
+      const vals = s.values.filter((v, i) => v !== null && inView(i));
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("class", "gc-chart");
+      let label = "";
+      if (vals.length) {
+        // estremi senza l'1% più lontano, per non schiacciare il grafico
+        const sorted = [...vals].sort((a, b) => a - b);
+        let lo = sorted[Math.floor(sorted.length * 0.01)];
+        let hi = sorted[Math.max(0, Math.ceil(sorted.length * 0.99) - 1)];
+        if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+        const pad = (hi - lo) * 0.08;
+        const y = (v) => {
+          const f = (Math.min(Math.max(v, lo - pad), hi + pad) - (lo - pad)) / (hi - lo + 2 * pad);
+          return (s.invert ? f : 1 - f) * H;
+        };
+        let d = "";
+        let pen = false;
+        s.values.forEach((v, i) => {
+          if (v === null || !inView(i)) { pen = false; return; }
+          d += `${pen ? "L" : "M"}${xOf(time[i]).toFixed(1)},${y(v).toFixed(1)}`;
+          pen = true;
+        });
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        path.style.stroke = s.color;
+        svg.append(path);
+        label = s.invert ? `${s.fmt(hi)} – ${s.fmt(lo)}` : `${s.fmt(lo)} – ${s.fmt(hi)}`;
+      }
+      const cursor = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      cursor.setAttribute("class", "gc-cursor");
+      for (const [k, v] of [["x1", "-10"], ["x2", "-10"], ["y1", "0"], ["y2", String(H)]]) cursor.setAttribute(k, v);
+      svg.append(cursor);
+      const name = h("b", {}, s.name);
+      name.style.color = s.color;
+      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, h("span", { class: "muted" }, label)), svg);
+    }));
+    // tacche dei minuti
+    const span = view[1] - view[0];
+    const step = [30, 60, 120, 300, 600, 1200, 1800].find((s) => span / s <= 10) || 3600;
+    axis.replaceChildren();
+    for (let t = Math.ceil(view[0] / step) * step; t <= view[1]; t += step) {
+      const tick = h("span", {}, formatSeconds(Math.round(t)));
+      tick.style.left = `${((t - view[0]) / span) * 100}%`;
+      axis.append(tick);
+    }
+    resetBtn.hidden = view[0] === tMin && view[1] === tMax;
+  }
+
+  function setView(v) {
+    view = v;
+    draw();
+    track?.highlight(v[0] === tMin && v[1] === tMax ? null : pos.filter((p, i) => p && time[i] >= v[0] && time[i] <= v[1]));
+  }
+
+  // posizione del mouse -> istante
+  const plotRect = () => box.querySelector("svg")?.getBoundingClientRect();
+  const tAt = (clientX) => {
+    const r = plotRect();
+    if (!r) return null;
+    const f = Math.min(Math.max((clientX - r.left) / r.width, 0), 1);
+    return view[0] + f * (view[1] - view[0]);
+  };
+  const nearest = (t) => {
+    let best = 0;
+    let bd = Infinity;
+    for (let i = 0; i < time.length; i++) {
+      const d = Math.abs((time[i] ?? Infinity) - t);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  };
+
+  let dragFrom = null;
+  area.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !plotRect()) return;
+    const r = plotRect();
+    if (e.clientX < r.left) return; // sulle etichette
+    dragFrom = e.clientX;
+    area.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  area.addEventListener("pointermove", (e) => {
+    const r = plotRect();
+    if (!r) return;
+    const t = tAt(e.clientX);
+    const i = nearest(t);
+    const x = String(xOf(time[i]));
+    for (const c of box.querySelectorAll(".gc-cursor")) { c.setAttribute("x1", x); c.setAttribute("x2", x); }
+    const bits = [formatSeconds(Math.round(time[i] || 0))];
+    for (const s of series) if (shown.has(s.id) && s.values[i] !== null) bits.push(`${s.name}: ${s.fmt(s.values[i])}`);
     readout.textContent = bits.join("   ·   ");
+    track?.point(pos[i]);
+    if (dragFrom !== null) {
+      const a = Math.max(Math.min(dragFrom, e.clientX), r.left);
+      const b = Math.min(Math.max(dragFrom, e.clientX), r.right);
+      const ar = area.getBoundingClientRect();
+      sel.hidden = b - a < 3;
+      sel.style.left = `${a - ar.left}px`;
+      sel.style.width = `${b - a}px`;
+    }
   });
-  box.addEventListener("pointerleave", () => {
+  const endDrag = (e) => {
+    if (dragFrom === null) return;
+    const from = dragFrom;
+    dragFrom = null;
+    sel.hidden = true;
+    if (Math.abs(e.clientX - from) < 8) return; // era un clic
+    const a = tAt(Math.min(from, e.clientX));
+    const b = tAt(Math.max(from, e.clientX));
+    if (b - a >= 10) setView([a, b]);
+  };
+  area.addEventListener("pointerup", endDrag);
+  area.addEventListener("pointercancel", () => { dragFrom = null; sel.hidden = true; });
+  area.addEventListener("dblclick", () => setView([tMin, tMax]));
+  area.addEventListener("pointerleave", () => {
+    if (dragFrom !== null) return;
     for (const c of box.querySelectorAll(".gc-cursor")) { c.setAttribute("x1", "-10"); c.setAttribute("x2", "-10"); }
+    track?.point(null);
   });
-  return h("section", { class: "gc-sec" }, h("h3", {}, "Grafici"), readout, box);
+
+  draw();
+  return h("section", { class: "gc-sec" },
+    h("div", { class: "gc-sec-head" }, h("h3", {}, "Grafici"), resetBtn),
+    chips, readout, area, axis);
 }
 
 // --- mappa (Leaflet + OpenStreetMap, caricati solo quando servono) ---
+
+/** Collegamento grafici → mappa: punto che segue il mouse e tratto ingrandito evidenziato. */
+function mapTrack() {
+  let map = null;
+  let L = null;
+  let dot = null;
+  let hl = null;
+  return {
+    attach(m, lib) { map = m; L = lib; },
+    point(p) {
+      if (!map) return;
+      if (!p) { if (dot) { dot.remove(); dot = null; } return; }
+      if (!dot) dot = L.circleMarker(p, { radius: 7, color: "#ffffff", weight: 3, fillColor: "#ef4444", fillOpacity: 1, interactive: false }).addTo(map);
+      else dot.setLatLng(p);
+    },
+    highlight(points) {
+      if (!map) return;
+      if (hl) { hl.remove(); hl = null; }
+      if (!points || points.length < 2) return;
+      hl = L.polyline(points, { color: "#f59e0b", weight: 7, opacity: 0.95, interactive: false }).addTo(map);
+      map.fitBounds(hl.getBounds(), { padding: [24, 24], maxZoom: 17 });
+    },
+  };
+}
 
 let leaflet = null;
 function loadLeaflet() {
@@ -432,7 +587,7 @@ function loadLeaflet() {
   return leaflet;
 }
 
-async function drawMap(points, token) {
+async function drawMap(points, token, track) {
   try {
     const L = await loadLeaflet();
     if (!stillOpen(token) || !$("gc-map")) return;
@@ -445,6 +600,7 @@ async function drawMap(points, token) {
     L.circleMarker(latlngs[0], { radius: 6, color: "#ffffff", weight: 2, fillColor: "#15803d", fillOpacity: 1 }).addTo(map).bindTooltip("Partenza");
     L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: "#ffffff", weight: 2, fillColor: "#b91c1c", fillOpacity: 1 }).addTo(map).bindTooltip("Arrivo");
     map.fitBounds(line.getBounds(), { padding: [16, 16] });
+    track?.attach(map, L);
     // la finestra potrebbe essere stata ridimensionata mentre la mappa si creava
     setTimeout(() => map.invalidateSize(), 50);
   } catch (e) {
