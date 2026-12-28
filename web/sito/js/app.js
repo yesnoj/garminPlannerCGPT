@@ -3,13 +3,14 @@ import {
   STEP_LABELS, isBlank,
 } from "./dsl.js";
 import { readPlan, downloadPlan, WORKOUT_COLUMNS } from "./excel.js";
-import { DEFAULT_PARAMS, NEW_WORKOUT_STEPS, SPORTS, SNIPPETS } from "./defaults.js";
+import { DEFAULT_PARAMS, NEW_WORKOUT_STEPS, SPORTS } from "./defaults.js";
 import { segments, drawProfile, totals, easySpeed, estimateStep, fmtDuration, fmtKm } from "./profile.js";
 import {
   fromDsl, toDsl, nudge, toggleSkipLast, moveNodes, canMoveMany, normalizeSelection, parentOf,
   removeNodes, duplicateNodes, insertNodes, cloneNodes, wrapInRepeat, unwrapRepeat,
 } from "./steps-tree.js";
 import { openMenu } from "./menu.js";
+import { initPalette, renderPalette, templatesFor } from "./dsl-palette.js";
 import { initParams, renderParams } from "./params-ui.js";
 import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown } from "./garmin-panel.js";
 
@@ -191,6 +192,7 @@ function renderEditor() {
   $("use-prefix").checked = state.usePrefix;
   renderCheck();
   updateUndoButtons();
+  renderPalette();
 }
 
 // Step selezionati (fratelli: stesso livello). Uno step dentro una ripetizione selezionata conta come selezionato.
@@ -738,11 +740,6 @@ function updateUndoButtons() {
 
 let clip = []; // step copiati (struttura), per incollarli anche in un altro allenamento
 
-const STEP_TEMPLATES = {
-  running: { warmup: "warmup: 10min @ Z2", interval: "interval: 5min @ Z3", recovery: "recovery: 2min @ Z1", rest: "rest: 1min", cooldown: "cooldown: 10min @ Z1" },
-  cycling: { warmup: "warmup: 15min @ Power_Z2", interval: "interval: 10min @ Power_Z4", recovery: "recovery: 5min @ Power_Z1", rest: "rest: 2min", cooldown: "cooldown: 10min @ Power_Z1" },
-  swimming: { warmup: "warmup: 300m @ Swim_Z1", interval: "interval: 100m @ Swim_Z4", recovery: "recovery: 50m @ Swim_Z1", rest: "rest: 20sec", cooldown: "cooldown: 200m @ Swim_Z1" },
-};
 
 function copySel(cut = false) {
   const row = currentRow();
@@ -769,12 +766,12 @@ function addStepAfter(kind) {
   const row = currentRow();
   if (!row) return;
   const sport = mapSportType(row).sportTypeKey;
-  const text = (STEP_TEMPLATES[sport] || STEP_TEMPLATES.running)[kind];
+  const text = templatesFor(sport)[kind];
   const after = selection.length ? normalizeSelection(safeNodes(row.Steps), selection).pop() : null;
-  applyMove((n) => insertNodes(n, after, [{ kind: "step", text }]));
+  applyMove((n) => insertNodes(n, after, fromDsl(text)));
 }
 
-/** Apre il Testo DSL con il cursore sulla riga dello step. */
+/** Apre «Scrivi l'allenamento» con il cursore sulla riga dello step. */
 function editInText(id) {
   const row = currentRow();
   if (!row) return;
@@ -832,6 +829,16 @@ function stepMenu(e, id) {
     { label: "Annulla", hint: k("Z"), disabled: !hs?.undo.length, action: undo },
     { label: "Ripeti", hint: mac ? "⇧⌘Z" : "Ctrl+Y", disabled: !hs?.redo.length, action: redo },
   ].filter(Boolean));
+}
+
+/** Pulsante «+ Aggiungi step» dell'elenco: dopo gli step selezionati, altrimenti in fondo. */
+function addStepMenu(e) {
+  const kinds = [["warmup", "Riscaldamento"], ["interval", "Lavoro"], ["recovery", "Recupero"], ["rest", "Riposo"], ["cooldown", "Defaticamento"]];
+  const where = selection.length ? "dopo la selezione" : "in fondo";
+  openMenu(e, [
+    ...kinds.map(([k, label]) => ({ label, hint: where, action: () => addStepAfter(k) })),
+    { label: "Ripetizione", hint: where, action: () => addStepAfter("repeat") },
+  ]);
 }
 
 /** Scorciatoie nella scheda Allenamenti (non mentre si scrive in un campo). */
@@ -924,6 +931,7 @@ function renderCheck(preview = null) {
 }
 
 function showSub(name) {
+  $("btn-add-step").addEventListener("click", addStepMenu);
   for (const t of document.querySelectorAll(".subtab")) t.setAttribute("aria-selected", String(t.dataset.sub === name));
   $("sub-steps").hidden = name !== "steps";
   $("sub-text").hidden = name !== "text";
@@ -932,27 +940,25 @@ function showSub(name) {
 function onFieldInput(e) {
   const row = currentRow();
   if (!row || !e.target.name) return;
+  if (String(row[e.target.name] ?? "") === e.target.value) return; // "change" all'uscita dal campo: nulla di nuovo
   pushUndo(row, snapshotRow(row), e.target.name); // modifiche di fila allo stesso campo = un solo passo
   row[e.target.name] = e.target.value;
+  if (e.target.name === "Sport") renderPalette();
   renderCheck();
   renderList();
   persist();
 }
 
-function insertSnippet(text) {
+/** Nuovo testo degli step dal pannello di «Scrivi l'allenamento» (con Annulla), cursore fra start ed end. */
+function setStepsText(text, start, end) {
   const ta = $("steps");
   const row = currentRow();
   if (!row) return;
-  const before = ta.value.slice(0, ta.selectionStart);
-  const after = ta.value.slice(ta.selectionEnd);
-  const needsNl = before && !before.endsWith("\n");
-  const insert = `${needsNl ? "\n" : ""}${text}${after && !after.startsWith("\n") ? "\n" : ""}`;
-  ta.value = before + insert + after;
-  const pos = (before + insert).length;
+  if (text !== (row.Steps ?? "")) pushUndo(row, snapshotRow(row));
+  ta.value = text;
   ta.focus();
-  ta.setSelectionRange(pos, pos);
-  pushUndo(row, snapshotRow(row));
-  row.Steps = ta.value;
+  ta.setSelectionRange(start, end);
+  row.Steps = text;
   renderCheck();
   renderList();
   persist();
@@ -1084,6 +1090,7 @@ function saveFile() {
 // ------------------------------------------------------------
 
 function paramsChanged() {
+  renderPalette();
   renderList();
   renderCheck();
   persist();
@@ -1107,9 +1114,10 @@ function showTab(name) {
 function init() {
   const form = $("editor");
   for (const s of SPORTS) form.Sport.append(h("option", { value: s.key }, s.label));
-  for (const s of SNIPPETS) {
-    $("snippets").append(h("button", { type: "button", class: "chip", onclick: () => insertSnippet(s.text) }, s.label));
-  }
+  initPalette({
+    state, h, toast, currentRow, apply: setStepsText,
+    sportOf: (row) => mapSportType(row).sportTypeKey,
+  });
 
   form.addEventListener("input", onFieldInput);
   form.addEventListener("change", onFieldInput);
