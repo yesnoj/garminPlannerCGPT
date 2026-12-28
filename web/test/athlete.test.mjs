@@ -46,3 +46,15 @@ test("email: formato ed errori di battitura", async () => {
   assert.match(checkEmail("mario@@gmail.com"), /una sola @/);
   assert.match(checkEmail("mario..rossi@gmail.com"), /caratteri non validi/);
 });
+
+test("nome del file esportato", async () => {
+  const { exportFileName } = await import("../sito/js/athlete.js");
+  const t = new Date(2026, 11, 28, 19, 5);
+  assert.equal(exportFileName({ nome: "Mario", cognome: "Rossi", obiettivo: "Mezza di Roma sotto 1h40" }, "", t), "Mario_Rossi_Mezza_di_Roma_sotto_1h40_2026-12-28_1905.xlsx");
+  assert.equal(exportFileName({ nome: "Niccolò", cognome: "D'Amico" }, "", t), "Niccolo_D_Amico_2026-12-28_1905.xlsx");
+  assert.equal(exportFileName(null, "Frank_Mesociclo3_GarminPlanner.xlsx", t), "Frank_Mesociclo3_GarminPlanner_2026-12-28_1905.xlsx");
+  assert.equal(exportFileName(null, "Frank_Mesociclo3_2026-12-27_0800.xlsx", t), "Frank_Mesociclo3_2026-12-28_1905.xlsx");
+  assert.equal(exportFileName(null, "", t), "Piano_2026-12-28_1905.xlsx");
+  const long = exportFileName({ nome: "Maria Antonietta", cognome: "Bianchi Lombardi", obiettivo: "Maratona di New York in meno di tre ore e mezza" }, "", t);
+  assert.ok(long.length <= 75, long);
+});

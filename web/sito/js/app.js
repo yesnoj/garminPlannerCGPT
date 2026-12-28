@@ -12,7 +12,7 @@ import {
 import { openMenu } from "./menu.js";
 import { confirmDialog, formDialog } from "./dialog.js";
 import {
-  athleteName, cleanAthlete, validateAthlete, applyAthleteToParams, athleteFormFields, athleteFileName,
+  athleteName, cleanAthlete, validateAthlete, applyAthleteToParams, athleteFormFields, athleteFileName, exportFileName,
 } from "./athlete.js";
 import { checkPlan, summary as checkSummary, lineOf, showDate } from "./plan-check.js";
 import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans, saveCloudNow } from "./account.js";
@@ -1351,7 +1351,7 @@ function loadPlan(data, cloud) {
 
 function saveFile() {
   if (!state.workouts.length) return toast("Il piano è vuoto.");
-  const name = state.fileName || athleteFileName(state.athlete) || `piano_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const name = exportFileName(state.athlete, state.fileName);
   try {
     downloadPlan(name, state.workouts, state.params, state.workbook, state.athlete);
     setFileName(name.endsWith(".xlsx") ? name : `${name}.xlsx`);

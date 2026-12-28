@@ -210,3 +210,22 @@ export function athleteFileName(a) {
   const n = athleteName(a).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "_").replace(/^_|_$/g, "");
   return n ? `Piano_${n}.xlsx` : "";
 }
+
+const slug = (t, max) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[^\w]+/g, "_").replace(/^_+|_+$/g, "").slice(0, max).replace(/_+$/, "");
+const TS_RE = /_\d{4}-\d{2}-\d{2}_\d{4}$/; // timestamp aggiunto da exportFileName
+
+/**
+ * Nome del file Excel da esportare: atleta, obiettivo (accorciato) e data-ora dell'esportazione,
+ * es. «Mario_Rossi_Mezza_di_Roma_2026-12-28_1912.xlsx». Senza atleta né obiettivo parte dal nome
+ * del file aperto (togliendo il timestamp di un'esportazione precedente) oppure da «Piano».
+ */
+export function exportFileName(athlete, currentName = "", when = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const ts = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}_${pad(when.getHours())}${pad(when.getMinutes())}`;
+  const who = slug(athleteName(athlete), 28);
+  const goal = slug(athlete?.obiettivo, 24);
+  let base = [who, goal].filter(Boolean).join("_");
+  if (!base) base = slug(String(currentName).replace(/\.xlsx?$/i, "").replace(TS_RE, ""), 50);
+  return `${base || "Piano"}_${ts}.xlsx`;
+}
