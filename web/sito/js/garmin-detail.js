@@ -334,20 +334,20 @@ function metricDefs(sport) {
     ? { key, name: name.replace("Passo", "Velocità"), get: (v) => (v > 0 ? v * 3.6 : null), fmt: (v) => `${v.toFixed(1).replace(".", ",")} km/h` }
     : { key, name, get: (v) => (v > 0 && per / v < (sport === "swimming" ? 300 : 900) ? per / v : null), fmt: pace(per), invert: true });
   return [
-    { id: "pace", def: true, ...speedMetric("directSpeed", "Passo") },
-    { id: "hr", def: true, key: "directHeartRate", name: "Frequenza cardiaca", fmt: (v) => `${Math.round(v)} bpm` },
-    { id: "ele", def: true, key: "directElevation", name: "Quota", fmt: (v) => `${Math.round(v)} m` },
-    { id: "cad", def: true, key: sport === "cycling" ? "directBikeCadence" : "directDoubleCadence", alt: "directRunCadence",
+    { id: "pace", group: "Principali", def: true, ...speedMetric("directSpeed", "Passo") },
+    { id: "hr", group: "Principali", def: true, key: "directHeartRate", name: "Frequenza cardiaca", fmt: (v) => `${Math.round(v)} bpm` },
+    { id: "ele", group: "Principali", def: true, key: "directElevation", name: "Quota", fmt: (v) => `${Math.round(v)} m` },
+    { id: "cad", group: "Principali", def: true, key: sport === "cycling" ? "directBikeCadence" : "directDoubleCadence", alt: "directRunCadence",
       name: "Cadenza", fmt: (v) => `${Math.round(v)} ${sport === "cycling" ? "rpm" : "passi/min"}` },
-    { id: "power", key: "directPower", name: "Potenza", fmt: (v) => `${Math.round(v)} W` },
-    { id: "gap", ...speedMetric("directGradeAdjustedSpeed", "Passo regolato (pendenza)") },
-    { id: "stride", key: "directStrideLength", name: "Lunghezza passo", fmt: (v) => `${(v / 100).toFixed(2).replace(".", ",")} m` },
-    { id: "gct", key: "directGroundContactTime", name: "Tempo di contatto", fmt: (v) => `${Math.round(v)} ms` },
-    { id: "vo", key: "directVerticalOscillation", name: "Oscillazione verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} cm` },
-    { id: "vr", key: "directVerticalRatio", name: "Rapporto verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} %` },
-    { id: "perf", key: "directPerformanceCondition", name: "Condizione di prestazione", fmt: (v) => `${v > 0 ? "+" : ""}${Math.round(v)}` },
-    { id: "stamina", key: "directAvailableStamina", name: "Stamina", fmt: (v) => `${Math.round(v)} %` },
-    { id: "temp", key: "directAirTemperature", name: "Temperatura", fmt: (v) => `${Math.round(v)} °C` },
+    { id: "power", group: "Dinamica di corsa", key: "directPower", name: "Potenza", fmt: (v) => `${Math.round(v)} W` },
+    { id: "gap", group: "Dinamica di corsa", ...speedMetric("directGradeAdjustedSpeed", "Passo regolato (pendenza)") },
+    { id: "stride", group: "Dinamica di corsa", key: "directStrideLength", name: "Lunghezza passo", fmt: (v) => `${(v / 100).toFixed(2).replace(".", ",")} m` },
+    { id: "gct", group: "Dinamica di corsa", key: "directGroundContactTime", name: "Tempo di contatto", fmt: (v) => `${Math.round(v)} ms` },
+    { id: "vo", group: "Dinamica di corsa", key: "directVerticalOscillation", name: "Oscillazione verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} cm` },
+    { id: "vr", group: "Dinamica di corsa", key: "directVerticalRatio", name: "Rapporto verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} %` },
+    { id: "perf", group: "Altro", key: "directPerformanceCondition", name: "Condizione di prestazione", fmt: (v) => `${v > 0 ? "+" : ""}${Math.round(v)}` },
+    { id: "stamina", group: "Altro", key: "directAvailableStamina", name: "Stamina", fmt: (v) => `${Math.round(v)} %` },
+    { id: "temp", group: "Altro", key: "directAirTemperature", name: "Temperatura", fmt: (v) => `${Math.round(v)} °C` },
   ];
 }
 
@@ -393,20 +393,41 @@ function chartsView(details, sport, track) {
   const readout = h("div", { class: "gc-readout" }, "Passa sopra i grafici per leggere i valori. Per ingrandire un tratto trascina o pizzica sul trackpad; con due dita in orizzontale lo sposti.");
   const now = h("span", { class: "gc-axis-now", hidden: true }); // tempo sotto la linea del cursore
   const resetBtn = h("button", { type: "button", class: "btn small ghost", hidden: true, onclick: () => setView([tMin, tMax]) }, "Mostra tutto");
-  const chips = h("div", { class: "gc-chips", role: "group", "aria-label": "Grafici da mostrare" },
-    series.map((s) => {
-      const b = h("button", { type: "button", class: "gc-chip", "aria-pressed": String(shown.has(s.id)) },
-        h("span", { class: "gc-swatch", "aria-hidden": "true" }), s.name);
-      b.querySelector(".gc-swatch").style.background = s.color;
-      b.addEventListener("click", () => {
-        if (shown.has(s.id)) shown.delete(s.id); else shown.add(s.id);
-        if (!shown.size) shown.add(s.id); // almeno uno
-        b.setAttribute("aria-pressed", String(shown.has(s.id)));
-        saveShown();
-        draw();
-      });
-      return b;
-    }));
+  // scelta dei parametri: pulsante con un elenco a caselle, diviso in gruppi
+  const pickLabel = h("span", {});
+  const updatePickLabel = () => { pickLabel.textContent = `Parametri (${shown.size} di ${series.length})`; };
+  const menu = h("div", { class: "gc-pick-menu", hidden: true, role: "group", "aria-label": "Grafici da mostrare" });
+  const groupsSeen = [];
+  for (const s of series) {
+    const g = s.group || "Altro";
+    if (!groupsSeen.includes(g)) { groupsSeen.push(g); menu.append(h("p", { class: "gc-pick-group" }, g)); }
+    const box = h("input", { type: "checkbox", checked: shown.has(s.id) });
+    box.addEventListener("change", () => {
+      if (box.checked) shown.add(s.id); else shown.delete(s.id);
+      if (!shown.size) { shown.add(s.id); box.checked = true; } // almeno uno
+      saveShown();
+      updatePickLabel();
+      draw();
+    });
+    const sw = h("span", { class: "gc-swatch", "aria-hidden": "true" });
+    sw.style.background = s.color;
+    menu.append(h("label", { class: "gc-pick-item" }, box, sw, s.name));
+  }
+  const pickBtn = h("button", { type: "button", class: "btn small ghost gc-pick-btn", "aria-expanded": "false" }, pickLabel, h("span", { class: "gc-caret", "aria-hidden": "true" }, "▾"));
+  const picker = h("div", { class: "gc-pick" }, pickBtn, menu);
+  const closeMenu = () => { menu.hidden = true; pickBtn.setAttribute("aria-expanded", "false"); };
+  pickBtn.addEventListener("click", () => {
+    menu.hidden = !menu.hidden;
+    pickBtn.setAttribute("aria-expanded", String(!menu.hidden));
+  });
+  // si chiude cliccando fuori o con Esc
+  const outside = (e) => {
+    if (!picker.isConnected) { document.removeEventListener("pointerdown", outside); return; } // finestra chiusa
+    if (!menu.hidden && !picker.contains(e.target)) closeMenu();
+  };
+  document.addEventListener("pointerdown", outside);
+  picker.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { e.stopPropagation(); e.preventDefault(); closeMenu(); pickBtn.focus(); } });
+  updatePickLabel();
   const box = h("div", { class: "gc-charts" });
   const sel = h("div", { class: "gc-zoomsel", hidden: true });
   const area = h("div", { class: "gc-chart-area" }, box, sel);
@@ -595,8 +616,8 @@ function chartsView(details, sport, track) {
 
   draw();
   return h("section", { class: "gc-sec" },
-    h("div", { class: "gc-sec-head" }, h("h3", {}, "Grafici"), resetBtn),
-    chips, readout, area, axis);
+    h("div", { class: "gc-sec-head" }, h("h3", {}, "Grafici"), h("div", { class: "gc-sec-tools" }, resetBtn, picker)),
+    readout, area, axis);
 }
 
 // --- mappa (Leaflet + OpenStreetMap, caricati solo quando servono) ---
