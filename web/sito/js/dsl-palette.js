@@ -281,12 +281,27 @@ function caretXY(ta) {
   return { x, y };
 }
 
-function showSuggestions() {
+/** Pulsante «Suggerimenti» sotto il testo: apre la finestrella dove c'è il cursore, senza tasti. */
+export function showSuggestionsNow() {
+  const ta = document.getElementById("steps");
+  ta.focus();
+  showSuggestions(true);
+}
+
+function showSuggestions(force = false) {
   const ta = document.getElementById("steps");
   const row = ctx.currentRow();
   if (!row || ta.selectionStart !== ta.selectionEnd) return hideSuggestions();
   const before = ta.value.slice(lineAt(ta.value, ta.selectionStart).start, ta.selectionStart);
-  const sug = suggestionsFor(before, ctx.sportOf(row), ctx.state.params);
+  let sug = suggestionsFor(before, ctx.sportOf(row), ctx.state.params);
+  if (!sug && force && !before.trim()) {
+    // a richiesta su una riga vuota: tutti i tipi di step
+    sug = { kind: "type", token: "", items: TYPE_SUGGESTIONS.map((t) => ({ insert: t.text === "repeat" ? "repeat 4:" : `${t.text}: `, main: t.text, detail: t.label, then: t.text !== "repeat" })) };
+  }
+  if (!sug && force) {
+    ctx.toast("Suggerimenti: metti il cursore su una riga vuota, dopo «tipo:» oppure dopo la @.");
+    return hideSuggestions();
+  }
   if (!sug) return hideSuggestions();
   ac.items = sug.items.slice(0, 12);
   ac.token = sug.token;
@@ -346,7 +361,7 @@ function acceptSuggestion() {
 }
 
 function acKeys(e) {
-  if (isSuggestKey(e)) { e.preventDefault(); showSuggestions(); return; }
+  if (isSuggestKey(e)) { e.preventDefault(); showSuggestions(true); return; }
   if (!ac.open) return;
   const n = ac.items.length;
   if (e.key === "ArrowDown") { ac.index = (ac.index + 1) % n; paintAc(); }

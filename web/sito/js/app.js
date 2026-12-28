@@ -10,14 +10,14 @@ import {
   removeNodes, duplicateNodes, insertNodes, cloneNodes, wrapInRepeat, unwrapRepeat,
 } from "./steps-tree.js";
 import { openMenu } from "./menu.js";
-import { combo, keyName, isTouchOnly, SUGGEST_KEYS } from "./keys.js";
+import { combo, keyName, isTouchOnly, isMac, SUGGEST_KEYS } from "./keys.js";
 import { confirmDialog, formDialog } from "./dialog.js";
 import {
   athleteName, cleanAthlete, validateAthlete, applyAthleteToParams, athleteFormFields, athleteFileName, exportFileName,
 } from "./athlete.js";
 import { checkPlan, summary as checkSummary, lineOf, showDate } from "./plan-check.js";
 import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans, saveCloudNow } from "./account.js";
-import { initPalette, renderPalette, templatesFor } from "./dsl-palette.js";
+import { initPalette, renderPalette, templatesFor, showSuggestionsNow } from "./dsl-palette.js";
 import { initParams, renderParams, fillEmptyGroups, addDefaults } from "./params-ui.js";
 import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown, garminStatus } from "./garmin-panel.js";
 
@@ -864,7 +864,7 @@ function keyHints() {
   const th = $("text-help-keys");
   th.textContent = isTouchOnly
     ? "Mentre scrivi compaiono i suggerimenti: toccane uno per inserirlo."
-    : `Mentre scrivi compaiono i suggerimenti; per farli comparire quando vuoi premi ${SUGGEST_KEYS}. Si sceglie con le frecce ↑ ↓ e si inserisce con ${combo("enter")}.`;
+    : `Mentre scrivi compaiono i suggerimenti; per farli comparire quando vuoi premi ${SUGGEST_KEYS}${isMac ? ` (oppure ${combo("ctrl", "space")})` : ""} con il cursore nel testo, o usa il pulsante. Si sceglie con le frecce ↑ ↓ e si inserisce con ${combo("enter")}.`;
 }
 
 /** Pulsante «+ Aggiungi step» dell'elenco: dopo gli step selezionati, altrimenti in fondo. */
@@ -1456,6 +1456,8 @@ function init() {
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));
   $("btn-add-step").addEventListener("click", addStepMenu);
   keyHints();
+  $("btn-suggest").addEventListener("mousedown", (e) => e.preventDefault()); // il cursore resta nel testo
+  $("btn-suggest").addEventListener("click", showSuggestionsNow);
   for (const t of document.querySelectorAll(".subtab")) t.addEventListener("click", () => showSub(t.dataset.sub));
 
   // Trascina un Excel sulla pagina per aprirlo

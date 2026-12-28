@@ -29,4 +29,5 @@ export const keyName = (k) => ({
 
 /** Tasti per aprire i suggerimenti: sul Mac ⌃Spazio cambia la lingua della tastiera, quindi ⌥Spazio. */
 export const SUGGEST_KEYS = isMac ? combo("alt", "space") : combo("ctrl", "space");
-export const isSuggestKey = (e) => e.code === "Space" && (isMac ? e.altKey : e.ctrlKey) && !e.metaKey;
+// sul Mac va bene anche ⌃Spazio, se non è usato dal sistema per cambiare lingua
+export const isSuggestKey = (e) => e.code === "Space" && (isMac ? e.altKey || e.ctrlKey : e.ctrlKey) && !e.metaKey;
