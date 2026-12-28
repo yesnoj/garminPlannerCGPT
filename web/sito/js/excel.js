@@ -96,7 +96,8 @@ export async function readPlan(file) {
   if (!sheetName) {
     throw new Error(`nel file manca il foglio "Workouts" (fogli trovati: ${wb.SheetNames.join(", ")})`);
   }
-  const wHead = readHeaders(wb.Sheets[sheetName], WORKOUT_COLUMNS, WORKOUT_ALIASES);
+  const wHead = readHeaders(wb.Sheets[sheetName], [...WORKOUT_COLUMNS, "GarminHash"], WORKOUT_ALIASES);
+  wHead.missing = wHead.missing.filter((c) => c !== "GarminHash");
   const workouts = sheetRows(wb.Sheets[sheetName], true).map((r) => {
     const row = {};
     for (const [k, v] of Object.entries(r)) {
@@ -104,6 +105,11 @@ export async function readPlan(file) {
       row[wHead.map[key] || key] = v;
     }
     for (const col of WORKOUT_COLUMNS) if (!(col in row)) row[col] = "";
+    // impronta di cosa è stato caricato su Garmin (per accorgersi delle modifiche anche su un altro computer)
+    if (row.GarminHash !== undefined) {
+      if (String(row.GarminHash).trim()) row._gcHash = String(row.GarminHash).trim();
+      delete row.GarminHash;
+    }
     row.Date = normalizeDate(row.Date);
     row.ScheduledDate = normalizeDate(row.ScheduledDate);
     for (const col of ["Week", "Session", "WorkoutId", "WorkoutScheduleId", "Sport", "Description", "Steps"]) {
@@ -142,10 +148,12 @@ function buildWorkoutSheet(workouts) {
       if (!WORKOUT_COLUMNS.includes(k) && !k.startsWith("_") && !extra.includes(k)) extra.push(k);
     }
   }
-  const header = [...WORKOUT_COLUMNS, ...extra];
+  const withHash = workouts.some((w) => w._gcHash && String(w._gcHash).startsWith("h1:"));
+  const header = [...WORKOUT_COLUMNS, ...extra, ...(withHash ? ["GarminHash"] : [])];
   const aoa = [header];
   for (const w of workouts) {
     aoa.push(header.map((col) => {
+      if (col === "GarminHash") return String(w._gcHash || "").startsWith("h1:") ? w._gcHash : "";
       const v = w[col] ?? "";
       if ((col === "Week" || col === "Session") && /^\d+$/.test(String(v).trim())) return Number(v);
       return v;

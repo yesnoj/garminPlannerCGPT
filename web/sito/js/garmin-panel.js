@@ -53,6 +53,21 @@ function garminJson(row) {
   return buildGarminWorkout(row, ctx.state.params, ctx.state.usePrefix);
 }
 
+/** Impronta breve di quello che è stato caricato su Garmin (finisce anche nell'Excel, colonna GarminHash). */
+export function workoutHash(workout) {
+  const text = JSON.stringify(workout);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `h1:${h.toString(16).padStart(8, "0")}`;
+}
+
+/** true/false se l'allenamento è uguale/diverso da quello caricato; null se non si sa (es. caricato da un altro computer). */
+function sameAsUploaded(row) {
+  if (!row._gcHash) return null;
+  const w = garminJson(row);
+  return String(row._gcHash).startsWith("h1:") ? row._gcHash === workoutHash(w) : row._gcHash === JSON.stringify(w);
+}
+
 /**
  * "invalid" (errori nel testo), "new" (mai caricato), "changed" (modificato dopo il caricamento),
  * "unscheduled" (in libreria, non nel calendario a quella data), "ok" (in calendario), "library" (caricato, senza data).
@@ -67,9 +82,11 @@ export function rowGarminState(row) {
   if (workoutProblems(row, ctx.state.params).length) return "invalid";
   if (locked()) return "export";
   if (isBlank(row.WorkoutId)) return "new";
-  if (row._gcHash && row._gcHash !== JSON.stringify(garminJson(row))) return "changed";
+  const same = sameAsUploaded(row);
+  if (same === false) return "changed";
+  if (!isBlank(row.Date) && (isBlank(row.WorkoutScheduleId) || String(row.ScheduledDate) !== String(row.Date))) return "unscheduled";
+  if (same === null) return "unknown"; // su Garmin, caricato da un altro computer o da un Excel vecchio
   if (isBlank(row.Date)) return "library";
-  if (isBlank(row.WorkoutScheduleId) || String(row.ScheduledDate) !== String(row.Date)) return "unscheduled";
   return "ok";
 }
 
@@ -81,6 +98,7 @@ const STATE_TEXT = {
   library: "Su Garmin (senza data)",
   ok: "Su Garmin, in calendario",
   export: "Piano di un atleta: solo da esportare in Excel",
+  unknown: "Su Garmin, ma non so se è la versione aggiornata: se l'hai modificato, ricaricalo",
 };
 
 // ------------------------------------------------------------
@@ -93,10 +111,10 @@ const idOf = (v) => (v === null || v === undefined ? "" : String(v));
 async function pushRow(row) {
   if (workoutProblems(row, ctx.state.params).length) throw new Error(`«${row.Description || "senza nome"}» ha errori da correggere`);
   const w = garminJson(row);
-  const hash = JSON.stringify(w);
+  const hash = workoutHash(w);
   const st = rowGarminState(row);
 
-  if (st === "changed") {
+  if (st === "changed" || st === "unknown") {
     // la versione vecchia si elimina (insieme alla sua pianificazione) e si carica quella nuova
     try { await call("deleteWorkout", { workoutId: row.WorkoutId }); } catch (e) { if (e.status !== 404) throw e; }
     row.WorkoutId = "";
@@ -112,7 +130,6 @@ async function pushRow(row) {
     row.ScheduledDate = "";
   };
   if (isBlank(row.WorkoutId)) await create();
-  if (!row._gcHash) row._gcHash = hash; // caricato dall'app desktop: lo consideriamo uguale
 
   if (isBlank(row.Date) || (!isBlank(row.WorkoutScheduleId) && String(row.ScheduledDate) === String(row.Date))) return;
   if (!isBlank(row.WorkoutScheduleId)) {
@@ -403,7 +420,7 @@ function renderCalendar() {
       if (shownRows.has(row)) continue;
       // se il calendario Garmin del mese è caricato e l'allenamento non c'è, va (ri)pianificato
       const st = rowGarminState(row);
-      const missing = Boolean(cal.items) && !out && st === "ok";
+      const missing = Boolean(cal.items) && !out && (st === "ok" || st === "unknown");
       cell.append(h("button", {
         type: "button", class: `gc-item plan ${missing ? "unscheduled" : st}${selected?.row === row ? " sel" : ""}`,
         title: `${row.Description || "(senza nome)"}\nDal piano: ${missing ? "non è nel calendario Garmin" : STATE_TEXT[st]}\nTrascinalo su un altro giorno per cambiare la data`,
@@ -444,6 +461,7 @@ function calMenu(e, sel) {
     if (row) items.push({ label: "Apri nel piano", action: () => openInPlan(row) });
     else items.push({ label: "Copia nel piano", hint: offlineHint, disabled: !online, action: () => importFromGarmin(it) });
     if (changed) items.push({ label: "Aggiorna su Garmin", hint: offlineHint, disabled: !online, action: () => uploadRows([row], "Aggiornamento") });
+    else if (row && rowGarminState(row) === "unknown") items.push({ label: "Ricarica su Garmin", hint: offlineHint || "sostituisce quello su Garmin", disabled: !online, action: () => uploadRows([row], "Aggiornamento") });
     items.push({ label: "Apri su Garmin Connect", action: () => window.open(`https://connect.garmin.com/modern/workout/${idOf(it.workoutId)}`, "_blank", "noopener") });
     items.push("-");
     items.push({ label: "Togli dal calendario", hint: offlineHint || "resta su Garmin", disabled: !online, action: () => unscheduleItem(it) });
@@ -452,7 +470,7 @@ function calMenu(e, sel) {
   } else {
     const row = sel.row;
     const st = rowGarminState(row);
-    const missing = Boolean(cal.items) && st === "ok";
+    const missing = Boolean(cal.items) && (st === "ok" || st === "unknown");
     items.push({ label: "Apri nel piano", action: () => openInPlan(row) });
     if (st === "invalid") items.push({ label: "Ha errori: correggilo nel piano", disabled: true, action: () => {} });
     else if (st === "export") items.push({ label: "Esporta Excel per l'atleta", action: () => ctx.exportExcel() });
@@ -536,7 +554,7 @@ function renderSide(label = null) {
   const todo = [];
   for (const r of up) {
     const st = rowGarminState(r);
-    if (st === "ok") counts.ok++;
+    if (st === "ok" || st === "unknown") counts.ok++; // «unknown» si ricarica solo se lo chiedi tu
     else if (st === "invalid") counts.invalid++;
     else { if (st === "changed") counts.changed++; else counts.todo++; todo.push(r); }
   }
@@ -577,7 +595,7 @@ function importWorkout(workout, item) {
     WorkoutId: idOf(item.workoutId), WorkoutScheduleId: idOf(item.id), ScheduledDate: item.date,
   });
   const bad = workoutProblems(row, ctx.state.params).length > 0;
-  if (!bad) row._gcHash = JSON.stringify(garminJson(row)); // è la stessa versione che c'è su Garmin
+  if (!bad) row._gcHash = workoutHash(garminJson(row)); // è la stessa versione che c'è su Garmin
   ctx.state.workouts.push(row);
   ctx.persist();
   openInPlan(row);
@@ -724,7 +742,7 @@ export function renderEditorGarmin(row) {
   delete btn.dataset.export;
   note.textContent = conn.status === "ok" || st !== "new" ? STATE_TEXT[st] : "";
   note.className = `gc-row-state ${st}`;
-  const label = { new: isBlank(row.Date) ? "Carica su Garmin" : "Carica e pianifica", changed: "Aggiorna su Garmin",
+  const label = { new: isBlank(row.Date) ? "Carica su Garmin" : "Carica e pianifica", changed: "Aggiorna su Garmin", unknown: "Ricarica su Garmin",
     unscheduled: "Metti in calendario", library: "Su Garmin", ok: "Su Garmin", invalid: "Carica su Garmin" }[st];
   btn.textContent = label;
   btn.disabled = busy || st === "ok" || st === "library" || st === "invalid";

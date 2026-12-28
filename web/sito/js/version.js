@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.4.0";
+export const VERSION = "2.4.1";
 
 export const CHANGES = [
+  { version: "2.4.1", date: "2026-12-28", notes: [
+    "Allenamenti già su Garmin modificati dopo aver riaperto l'Excel: ora risultano «da aggiornare» (l'Excel ricorda cosa è stato caricato, colonna GarminHash).",
+    "Se il sito non sa se la versione su Garmin è aggiornata (Excel vecchi o caricati da un altro computer), offre «Ricarica su Garmin».",
+  ] },
   { version: "2.4.0", date: "2026-12-28", notes: [
     "Numero di versione accanto al titolo, con l'elenco delle novità.",
     "Suggerimenti: pulsante «Mostra suggerimenti»; su Mac ⌥ Spazio o ⌃ Spazio; funzionano anche su una riga vuota.",

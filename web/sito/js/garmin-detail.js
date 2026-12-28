@@ -168,8 +168,8 @@ async function showGarminWorkout(item) {
   const st = row ? api.rowState(row) : null;
   const close = () => $("gc-detail").close();
   const acts = actions(
-    row && (st === "changed" || st === "unscheduled")
-      ? btn(st === "changed" ? "Aggiorna su Garmin" : "Sposta alla data del piano", () => { close(); api.uploadRows([row], "Aggiornamento"); }, "primary") : null,
+    row && (st === "changed" || st === "unscheduled" || st === "unknown")
+      ? btn(st === "changed" ? "Aggiorna su Garmin" : st === "unknown" ? "Ricarica su Garmin" : "Sposta alla data del piano", () => { close(); api.uploadRows([row], "Aggiornamento"); }, "primary") : null,
     row ? btn("Apri nel piano", () => { close(); api.openInPlan(row); }) : null,
     btn("Togli dal calendario", () => { close(); api.unscheduleItem(item); }),
     btn("Elimina da Garmin", async () => { if (await api.deleteItem(item)) close(); }, "ghost danger"));

@@ -127,7 +127,7 @@ function sortKey(w) {
 // Lista allenamenti
 // ------------------------------------------------------------
 
-const GARMIN_META = { ok: ", su Garmin", changed: ", da aggiornare su Garmin", unscheduled: ", da mettere nel calendario Garmin" };
+const GARMIN_META = { ok: ", su Garmin", unknown: ", su Garmin", changed: ", da aggiornare su Garmin", unscheduled: ", da mettere nel calendario Garmin" };
 
 /** Problemi di un allenamento: quelli degli step più una data scritta male. */
 function rowProblems(w) {
