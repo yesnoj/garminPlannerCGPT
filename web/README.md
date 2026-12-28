@@ -14,8 +14,8 @@ ricaricarlo nell'app desktop, e viceversa.
 - **Salvataggio automatico nel browser**: se chiudi la pagina, il piano resta.
 - **Copia JSON Garmin**: il JSON esatto che verrà inviato a Garmin Connect.
 
-Il caricamento su Garmin Connect arriva nel passo successivo, con una piccola estensione per Chrome/Edge
-che usa la sessione Garmin già aperta nel browser (nessuna password passa dal sito).
+Il sito non carica gli allenamenti su Garmin Connect: per quello si salva l'Excel e lo si carica
+con l'app desktop (cartella `desktop/`), che usa lo stesso file.
 
 Nessun dato esce dal tuo browser: il sito non ha un server e non salva nulla online.
 
