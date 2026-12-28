@@ -8,8 +8,11 @@ ricaricarlo nell'app desktop, e viceversa.
 
 - **Apri / salva Excel** nello stesso formato dell'app desktop (fogli `Workouts` e `Parameters`).
   Gli altri fogli del file (Info, Esempi DSL, ...) vengono conservati.
-- **Editor degli step** con controllo immediato: gli errori indicano la riga e il motivo.
-- **Anteprima** di come l'allenamento arriva sull'orologio, con durata e distanza totali.
+- **Editor come l'app desktop**: durata e distanza stimate, grafico del profilo (larghezza = durata,
+  altezza = intensità, stessi colori e calcoli di `desktop/workout_model.py`), schede **Step** e **Testo DSL**.
+- **Step da trascinare** (maniglia ⠿, oppure Alt+↑/↓): si spostano anche dentro e fuori dalle ripetizioni,
+  il testo si aggiorna da solo.
+- **Controllo immediato**: gli errori indicano la riga e il motivo.
 - **Parametri** (zone, ritmi, tolleranze) modificabili in una tabella.
 - **Salvataggio automatico nel browser**: se chiudi la pagina, il piano resta.
 - **Copia JSON Garmin**: il JSON esatto che verrà inviato a Garmin Connect.
@@ -25,7 +28,10 @@ Nessun dato esce dal tuo browser: il sito non ha un server e non salva nulla onl
 web/
   index.html          pagina
   css/app.css         stile (chiaro/scuro automatico)
-  js/dsl.js           parser DSL: port fedele di ../dsl_parser.py
+  js/dsl.js           parser DSL: port fedele di ../desktop/dsl_parser.py
+  js/profile.js       stime e grafico del profilo (come desktop/workout_model.py)
+  js/steps-tree.js    riordino degli step (come from_dsl / to_dsl / move_to del desktop)
+  fonts/              Barlow Semi Condensed / Barlow (licenza OFL)
   js/excel.js         lettura/scrittura Excel (SheetJS)
   js/app.js           interfaccia
   js/defaults.js      parametri e modelli di partenza

@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <symbol id="mark" viewBox="0 0 32 32">
-    <rect width="32" height="32" rx="8" fill="#0b6e4f"/>
-    <rect x="6" y="18" width="4" height="8" rx="1.5" fill="#e8f5ef"/>
-    <rect x="12" y="10" width="4" height="16" rx="1.5" fill="#e8f5ef"/>
-    <rect x="18" y="14" width="4" height="12" rx="1.5" fill="#e8f5ef"/>
-    <rect x="24" y="6" width="3" height="20" rx="1.5" fill="#7fd1ae"/>
+    <rect width="32" height="32" rx="6" fill="#005fb8"/>
+    <rect x="5" y="16" width="5" height="10" fill="#f59e0b"/>
+    <rect x="11" y="8" width="4" height="18" fill="#ef4444"/>
+    <rect x="16" y="19" width="3" height="7" fill="#93c5fd"/>
+    <rect x="20" y="8" width="4" height="18" fill="#ef4444"/>
+    <rect x="25" y="17" width="3" height="9" fill="#14b8a6"/>
   </symbol>
   <use href="#mark"/>
 </svg>

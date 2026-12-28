@@ -639,7 +639,7 @@ export function validateWorkoutRows(rows, indices, params, requireDate = false) 
 // ------------------------------------------------------------
 
 export const STEP_LABELS = {
-  warmup: "Riscaldamento", cooldown: "Defaticamento", interval: "Corsa",
+  warmup: "Riscaldamento", cooldown: "Defaticamento", interval: "Lavoro",
   recovery: "Recupero", rest: "Riposo",
 };
 

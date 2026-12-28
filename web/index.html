@@ -6,6 +6,7 @@
   <title>Garmin Planner</title>
   <meta name="description" content="Crea piani di allenamento strutturati e caricali su Garmin Connect.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
   <script src="vendor/xlsx.full.min.js" defer></script>
   <script type="module" src="js/app.js"></script>
@@ -14,10 +15,8 @@
   <header class="topbar">
     <div class="brand">
       <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="favicon.svg#mark"/></svg>
-      <div>
-        <h1>Garmin Planner</h1>
-        <p class="file" id="file-name">Nessun piano aperto</p>
-      </div>
+      <h1>Garmin Planner</h1>
+      <p class="file" id="file-name">Nessun piano aperto</p>
     </div>
     <div class="actions">
       <button type="button" class="btn ghost" id="btn-new">Nuovo piano</button>
@@ -54,38 +53,60 @@
           </div>
 
           <form class="editor" id="editor" hidden autocomplete="off">
+            <label class="title-field">
+              <span class="sr-only">Nome dell'allenamento</span>
+              <input type="text" name="Description" class="title-input" placeholder="Nome dell'allenamento">
+            </label>
             <div class="fields">
-              <label class="f-week">Settimana<input type="number" min="0" name="Week"></label>
-              <label class="f-session">Sessione<input type="number" min="0" name="Session"></label>
               <label class="f-date">Data<input type="date" name="Date"></label>
-              <label class="f-sport">Sport
-                <select name="Sport"></select>
-              </label>
-              <label class="f-desc">Nome dell'allenamento<input type="text" name="Description" placeholder="es. Ripetute 4x1000m"></label>
+              <label class="f-sport">Sport<select name="Sport"></select></label>
+              <label>Sett.<input type="number" min="0" name="Week"></label>
+              <label>Sess.<input type="number" min="0" name="Session"></label>
             </div>
 
-            <div class="steps-head">
-              <label for="steps">Step</label>
-              <div class="snippets" id="snippets" aria-label="Inserisci uno step"></div>
-            </div>
-            <textarea id="steps" name="Steps" spellcheck="false" rows="10"></textarea>
+            <dl class="stats">
+              <div><dt>Durata stimata</dt><dd id="stat-time">–</dd></div>
+              <div><dt>Distanza stimata</dt><dd id="stat-dist">–</dd></div>
+              <div><dt>Step</dt><dd id="stat-steps">–</dd></div>
+            </dl>
             <div class="check" id="check" aria-live="polite"></div>
 
-            <div class="preview">
-              <div class="preview-head">
-                <div>
-                  <h3>Anteprima</h3>
-                  <p class="garmin-name" id="garmin-name"></p>
-                </div>
-                <p class="totals" id="totals"></p>
-              </div>
-              <ol class="steps-preview" id="steps-preview"></ol>
+            <figure class="graph">
+              <svg class="profile-chart" id="profile-chart" role="img" aria-label="Profilo dell'allenamento: larghezza secondo la durata, altezza secondo l'intensità"></svg>
+              <div class="ticks" id="profile-ticks" aria-hidden="true"></div>
+              <figcaption>
+                <ul class="legend">
+                  <li class="warmup">Riscaldamento</li><li class="interval">Lavoro</li><li class="recovery">Recupero</li><li class="rest">Riposo</li><li class="cooldown">Defaticamento</li>
+                </ul>
+              </figcaption>
+            </figure>
+
+            <div class="subtabs" role="tablist">
+              <button type="button" role="tab" class="subtab" data-sub="steps" aria-selected="true">Step</button>
+              <button type="button" role="tab" class="subtab" data-sub="text" aria-selected="false">Testo DSL</button>
+            </div>
+
+            <div class="subpanel" id="sub-steps" role="tabpanel">
+              <table class="steps-table">
+                <thead><tr><th>Step</th><th>Durata</th><th>Target</th><th>Stima</th></tr></thead>
+                <tbody id="steps-body"></tbody>
+                <tfoot><tr class="drop-end" id="drop-end"><td colspan="4">Rilascia qui per metterlo in fondo</td></tr></tfoot>
+              </table>
+              <p class="hint">Trascina ⠿ per spostare uno step, anche dentro o fuori da una ripetizione (o Alt+↑/↓). Clicca uno step per vederlo nel grafico; per cambiarne durata e target usa la scheda Testo DSL.</p>
+            </div>
+
+            <div class="subpanel" id="sub-text" role="tabpanel" hidden>
+              <div class="snippets" id="snippets" aria-label="Inserisci uno step"></div>
+              <label for="steps" class="sr-only">Step dell'allenamento</label>
+              <textarea id="steps" name="Steps" spellcheck="false" rows="12"></textarea>
+              <p class="hint">Una riga per step: tipo: durata @ target. Per le ripetizioni scrivi "repeat N:" e rientra gli step sotto.</p>
             </div>
 
             <div class="editor-actions">
-              <label class="check-inline"><input type="checkbox" id="use-prefix"> Prefisso "W1S2 -" nel nome su Garmin</label>
+              <label class="check-inline"><input type="checkbox" id="use-prefix"> Prefisso "W1S2 -" nel nome</label>
+              <span class="garmin-name" id="garmin-name"></span>
               <span class="spacer"></span>
-              <button type="button" class="btn small ghost" id="btn-json">Copia JSON Garmin</button>
+              <button type="button" class="btn small ghost" id="btn-json">Copia JSON per Garmin</button>
             </div>
           </form>
         </div>

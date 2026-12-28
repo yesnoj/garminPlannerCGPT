@@ -1,9 +1,11 @@
 import {
   buildGarminWorkout, workoutProblems, workoutName, mapSportType, describeDuration, describeTarget,
-  summarize, formatSeconds, STEP_LABELS, isBlank,
+  STEP_LABELS, isBlank,
 } from "./dsl.js";
 import { readPlan, downloadPlan, WORKOUT_COLUMNS } from "./excel.js";
 import { DEFAULT_PARAMS, NEW_WORKOUT_STEPS, SPORTS, SNIPPETS } from "./defaults.js";
+import { segments, drawProfile, totals, easySpeed, estimateStep, fmtDuration, fmtKm } from "./profile.js";
+import { fromDsl, toDsl, moveNode, nudge, canMove } from "./steps-tree.js";
 
 const STORE_KEY = "garmin-planner:v1";
 const $ = (id) => document.getElementById(id);
@@ -111,7 +113,7 @@ function renderList() {
 
   const summary = $("list-summary");
   summary.replaceChildren(`${n} ${n === 1 ? "allenamento" : "allenamenti"}`);
-  if (bad) summary.append(" · ", h("span", { class: "bad" }, `${bad} da correggere`));
+  if (bad) summary.append(", ", h("span", { class: "bad" }, `${bad} da correggere`));
 
   if (!n) {
     list.append(h("p", { class: "list-empty" }, "Ancora nessun allenamento."));
@@ -143,7 +145,7 @@ function renderList() {
     h("span", { class: "when" }, d ? [h("b", {}, d.day), d.rest] : "—"),
     h("span", { class: "text" },
       h("span", { class: "name" }, isBlank(w.Description) ? "(senza nome)" : String(w.Description)),
-      h("span", { class: "meta" }, `${sportLabel(w)}${isBlank(w.Session) ? "" : ` · sessione ${w.Session}`}`)),
+      h("span", { class: "meta" }, `${sportLabel(w)}${isBlank(w.Session) ? "" : `, sessione ${w.Session}`}`)),
     h("span", {
       class: `status${problems.length ? " bad" : ""}`,
       title: problems.length ? problems.join("\n") : "Pronto per Garmin",
@@ -157,6 +159,7 @@ function renderList() {
 
 function select(i) {
   state.selected = i;
+  highlight = null;
   renderList();
   renderEditor();
   persist();
@@ -178,33 +181,166 @@ function renderEditor() {
   renderCheck();
 }
 
-function stepNode(st, sport) {
-  if (st.type === "RepeatGroupDTO") {
-    return h("li", { class: "prepeat" },
-      h("p", { class: "rlabel" }, `Ripeti ${st.numberOfIterations} volte`),
-      h("ol", {}, st.workoutSteps.map((s) => stepNode(s, sport))));
+let highlight = null; // step selezionato nella tabella, evidenziato nel grafico
+let lastSegs = [];
+
+const handle = (id) => h("span", {
+  class: "handle", title: "Trascina per spostare", "aria-hidden": "true",
+  onpointerdown: (e) => startDrag(e, id),
+}, "⠿");
+
+function stepRows(steps, sport, easy, depth = 0, path = "") {
+  const rows = [];
+  steps.forEach((st, i) => {
+    const id = path ? `${path}.${i}` : String(i);
+    if (st.type === "RepeatGroupDTO") {
+      const row = h("tr", { class: "repeat", "data-id": id, tabindex: "0", onkeydown: (e) => rowKey(e, id) },
+        h("td", { colspan: "4" }, handle(id), `Ripeti ${st.numberOfIterations}×`));
+      row.style.setProperty("--depth", depth);
+      rows.push(row, ...stepRows(st.workoutSteps, sport, easy, depth + 1, id));
+      return;
+    }
+    const key = st.stepType.stepTypeKey;
+    const est = estimateStep(st, easy, state.params);
+    const guess = st.endCondition.conditionTypeKey === "distance" ? fmtDuration(est.seconds) : fmtKm(est.meters);
+    const row = h("tr", {
+      class: `st ${key}${highlight === id ? " selected" : ""}`, tabindex: "0", "data-id": id,
+      onclick: () => selectStep(id),
+      onkeydown: (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectStep(id); } else rowKey(e, id);
+      },
+    },
+    h("td", {}, handle(id), h("span", { class: "dot" }), STEP_LABELS[key] || key,
+      st.description ? h("span", { class: "note" }, st.description) : null),
+    h("td", {}, describeDuration(st)),
+    h("td", {}, describeTarget(st, sport)),
+    h("td", { class: "guess" }, guess));
+    row.style.setProperty("--depth", depth);
+    rows.push(row);
+  });
+  return rows;
+}
+
+// ---------- riordino degli step: trascinamento (mouse e dita) e Alt+frecce ----------
+
+let drag = null;
+
+function applyMove(mutate) {
+  const row = currentRow();
+  if (!row) return;
+  const hadComments = /^\s*#/m.test(row.Steps || "");
+  const nodes = fromDsl(row.Steps);
+  const newPath = mutate(nodes);
+  if (newPath === null) return;
+  row.Steps = toDsl(nodes);
+  $("steps").value = row.Steps;
+  highlight = newPath;
+  renderCheck();
+  renderList();
+  persist();
+  const moved = $("steps-body").querySelector(`tr[data-id="${newPath}"]`);
+  if (moved) moved.focus({ preventScroll: true });
+  if (hadComments) toast("Step spostato. Le righe di commento (#) sono state tolte.");
+}
+
+function rowKey(e, id) {
+  if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+  e.preventDefault();
+  applyMove((nodes) => nudge(nodes, id, e.key === "ArrowUp" ? -1 : 1));
+}
+
+function clearDropMarks() {
+  for (const el of document.querySelectorAll(".steps-table .drop-before, .steps-table .drop-after, .steps-table .drop-inside")) {
+    el.classList.remove("drop-before", "drop-after", "drop-inside");
   }
-  const key = st.stepType.stepTypeKey;
-  return h("li", { class: `pstep ${key}` },
-    h("span", { class: "kind" }, STEP_LABELS[key] || key),
-    h("span", { class: "dur" }, describeDuration(st)),
-    h("span", { class: "tgt" }, describeTarget(st, sport)),
-    st.description ? h("span", { class: "note" }, `Nota: ${st.description}`) : null);
+}
+
+function startDrag(e, id) {
+  if (e.button !== undefined && e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const row = currentRow();
+  if (!row) return;
+  drag = { id, target: null, where: null, nodes: fromDsl(row.Steps) };
+  document.body.classList.add("dragging");
+  $("steps-body").querySelector(`tr[data-id="${id}"]`)?.classList.add("drag-src");
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", endDrag, { once: true });
+  window.addEventListener("pointercancel", cancelDrag, { once: true });
+}
+
+function onDragMove(e) {
+  if (!drag) return;
+  clearDropMarks();
+  drag.target = null;
+  const hit = document.elementFromPoint(e.clientX, e.clientY);
+  if (hit?.closest("#drop-end")) {
+    const last = String(drag.nodes.length - 1);
+    if (!canMove(drag.nodes, drag.id, last, "after")) return;
+    $("drop-end").classList.add("drop-inside");
+    drag.target = last;
+    drag.where = "after";
+    return;
+  }
+  const el = hit?.closest("#steps-body tr[data-id]");
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const f = (e.clientY - r.top) / r.height;
+  let where = f < 0.5 ? "before" : "after";
+  if (el.classList.contains("repeat")) where = f < 0.4 ? "before" : "inside";
+  if (!canMove(drag.nodes, drag.id, el.dataset.id, where)) return;
+  el.classList.add(`drop-${where}`);
+  drag.target = el.dataset.id;
+  drag.where = where;
+}
+
+function stopDrag() {
+  window.removeEventListener("pointermove", onDragMove);
+  window.removeEventListener("pointerup", endDrag);
+  window.removeEventListener("pointercancel", cancelDrag);
+  document.body.classList.remove("dragging");
+  clearDropMarks();
+  $("steps-body").querySelector(".drag-src")?.classList.remove("drag-src");
+}
+
+function endDrag() {
+  const d = drag;
+  drag = null;
+  stopDrag();
+  if (d && d.target !== null) applyMove((nodes) => moveNode(nodes, d.id, d.target, d.where));
+}
+
+function cancelDrag() {
+  drag = null;
+  stopDrag();
+}
+
+function selectStep(id) {
+  highlight = highlight === id ? null : id;
+  for (const tr of $("steps-body").querySelectorAll("tr.st")) tr.classList.toggle("selected", tr.dataset.id === highlight);
+  drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, highlight);
+}
+
+function setStats(time, dist, steps) {
+  $("stat-time").textContent = time;
+  $("stat-dist").textContent = dist;
+  $("stat-steps").textContent = steps;
 }
 
 function renderCheck() {
   const row = currentRow();
   if (!row) return;
   const check = $("check");
-  const preview = $("steps-preview");
   const problems = workoutProblems(row, state.params);
-  $("garmin-name").textContent = workoutName(row, state.usePrefix);
+  $("garmin-name").textContent = `Su Garmin: «${workoutName(row, state.usePrefix)}»`;
 
   if (problems.length) {
     check.className = "check bad";
     check.replaceChildren(h("ul", {}, problems.map((p) => h("li", {}, p))));
-    preview.replaceChildren();
-    $("totals").textContent = "";
+    $("steps-body").replaceChildren();
+    lastSegs = [];
+    drawProfile($("profile-chart"), $("profile-ticks"), [], null);
+    setStats("–", "–", "–");
     $("btn-json").disabled = true;
     return;
   }
@@ -212,15 +348,21 @@ function renderCheck() {
   const sport = w.sportType.sportTypeKey;
   const steps = w.workoutSegments[0].workoutSteps;
   check.className = "check ok";
-  check.textContent = "Tutto a posto: pronto per Garmin.";
-  preview.replaceChildren(...steps.map((s) => stepNode(s, sport)));
-  const t = summarize(steps);
-  const parts = [];
-  if (t.seconds) parts.push(`${formatSeconds(t.seconds)} a tempo`);
-  if (t.meters) parts.push(`${(t.meters / 1000).toLocaleString("it-IT", { maximumFractionDigits: 2 })} km a distanza`);
-  if (t.lap) parts.push("+ step fino al LAP");
-  $("totals").textContent = parts.join(" · ");
+  check.textContent = "Allenamento valido, pronto per Garmin.";
+
+  lastSegs = segments(w, state.params);
+  if (highlight !== null && !lastSegs.some((x) => x.id === highlight)) highlight = null;
+  $("steps-body").replaceChildren(...stepRows(steps, sport, easySpeed(sport, state.params)));
+  drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, highlight);
+  const t = totals(lastSegs);
+  setStats(`${t.estimated ? "~" : ""}${fmtDuration(t.seconds)}`, `~${fmtKm(t.meters)}`, String(lastSegs.length));
   $("btn-json").disabled = false;
+}
+
+function showSub(name) {
+  for (const t of document.querySelectorAll(".subtab")) t.setAttribute("aria-selected", String(t.dataset.sub === name));
+  $("sub-steps").hidden = name !== "steps";
+  $("sub-text").hidden = name !== "text";
 }
 
 function onFieldInput(e) {
@@ -438,6 +580,7 @@ function init() {
     inputs[0]?.focus();
   });
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));
+  for (const t of document.querySelectorAll(".subtab")) t.addEventListener("click", () => showSub(t.dataset.sub));
 
   // Trascina un Excel sulla pagina per aprirlo
   document.addEventListener("dragover", (e) => e.preventDefault());
