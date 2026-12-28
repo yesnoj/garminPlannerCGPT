@@ -28,6 +28,7 @@
 
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" class="tab" data-tab="workouts" aria-selected="true">Allenamenti</button>
+    <button type="button" role="tab" class="tab" data-tab="garmin" aria-selected="false">Garmin Connect</button>
     <button type="button" role="tab" class="tab" data-tab="params" aria-selected="false">Parametri</button>
     <button type="button" role="tab" class="tab" data-tab="guide" aria-selected="false">Guida</button>
   </nav>
@@ -106,10 +107,62 @@
               <label class="check-inline"><input type="checkbox" id="use-prefix"> Prefisso "W1S2 -" nel nome</label>
               <span class="garmin-name" id="garmin-name"></span>
               <span class="spacer"></span>
-              <button type="button" class="btn small ghost" id="btn-json">Copia JSON per Garmin</button>
+              <button type="button" class="btn small ghost" id="btn-json">Copia JSON</button>
+              <span class="gc-row-state" id="gc-row-state"></span>
+              <button type="button" class="btn small primary" id="btn-garmin">Carica e pianifica</button>
             </div>
           </form>
         </div>
+      </div>
+    </section>
+
+    <!-- ================= GARMIN CONNECT ================= -->
+    <section class="panel" id="tab-garmin" role="tabpanel" hidden>
+      <div class="gc-head">
+        <div>
+          <h2>Garmin Connect</h2>
+          <p class="muted" id="gc-who"></p>
+        </div>
+        <div class="gc-status" id="gc-status"></div>
+      </div>
+
+      <div class="gc-setup" id="gc-setup" hidden>
+        <h3>Installa il collegamento con Garmin Connect</h3>
+        <p>Un sito da solo non può usare il tuo account Garmin: lo impedisce il browser, per sicurezza.
+          Questa piccola estensione per <b>Chrome</b> o <b>Edge</b> fa da ponte: usa l'accesso che hai già fatto
+          su connect.garmin.com, quindi la tua password non passa mai da qui. Si installa una volta sola.</p>
+        <ol class="gc-steps">
+          <li><a class="btn small primary" href="download/garmin-planner-estensione.zip" download>Scarica l'estensione</a>
+            e apri lo zip: viene fuori la cartella <b>garmin-planner-estensione</b>. Mettila in un posto dove resta (per esempio in Documenti).</li>
+          <li>Nella barra degli indirizzi scrivi <code>chrome://extensions</code> (su Edge <code>edge://extensions</code>) e premi Invio.</li>
+          <li>In alto a destra attiva <b>Modalità sviluppatore</b>.</li>
+          <li>Clicca <b>Carica estensione non pacchettizzata</b> e scegli la cartella <b>garmin-planner-estensione</b>.</li>
+          <li>Accedi a <a href="https://connect.garmin.com/app/calendar" target="_blank" rel="noopener">Garmin Connect</a> se non l'hai già fatto, poi torna qui e ricarica la pagina.</li>
+        </ol>
+        <p class="muted">L'estensione funziona solo su questo sito e su connect.garmin.com. Quando serve apre Garmin Connect in una scheda in secondo piano, che si chiude da sola dopo qualche minuto.
+          Dal telefono e da Safari non si può: lì puoi comunque preparare il piano e salvare l'Excel.</p>
+      </div>
+
+      <div class="gc-layout">
+        <div class="gc-cal">
+          <div class="gc-nav">
+            <button type="button" class="btn small ghost" id="gc-prev" aria-label="Mese precedente">‹</button>
+            <h3 id="gc-month"></h3>
+            <button type="button" class="btn small ghost" id="gc-next" aria-label="Mese successivo">›</button>
+            <button type="button" class="btn small ghost" id="gc-today">Oggi</button>
+            <span class="spacer"></span>
+            <span class="gc-cal-note" id="gc-cal-note" aria-live="polite"></span>
+            <button type="button" class="btn small ghost" id="gc-refresh">Aggiorna</button>
+          </div>
+          <div class="gc-grid" id="gc-grid"></div>
+          <ul class="gc-legend">
+            <li class="activity">Attività fatta</li>
+            <li class="workout">Programmato su Garmin</li>
+            <li class="mine">Programmato, dal tuo piano</li>
+            <li class="plan">Nel piano, non ancora su Garmin</li>
+          </ul>
+        </div>
+        <aside class="gc-side" id="gc-side"></aside>
       </div>
     </section>
 

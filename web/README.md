@@ -4,23 +4,29 @@ Sito statico per creare e modificare i piani di allenamento dal browser, su Wind
 Usa lo stesso Excel dell'app desktop: puoi aprire un piano sul sito, modificarlo, salvarlo e
 ricaricarlo nell'app desktop, e viceversa.
 
-## Cosa fa (primo passo)
+## Cosa fa
 
 - **Apri / salva Excel** nello stesso formato dell'app desktop (fogli `Workouts` e `Parameters`).
   Gli altri fogli del file (Info, Esempi DSL, ...) vengono conservati.
 - **Editor come l'app desktop**: durata e distanza stimate, grafico del profilo (larghezza = durata,
   altezza = intensità, stessi colori e calcoli di `desktop/workout_model.py`), schede **Step** e **Testo DSL**.
-- **Step da trascinare** (maniglia ⠿, oppure Alt+↑/↓): si spostano anche dentro e fuori dalle ripetizioni,
-  il testo si aggiorna da solo.
+- **Step da trascinare**, dalla lista o dalle barre del grafico: mentre trascini vedi già dove finisce lo step
+  (gli altri scorrono per fargli posto), Esc annulla. Dalla lista si entra e si esce dalle ripetizioni;
+  da tastiera Alt+↑/↓.
 - **Controllo immediato**: gli errori indicano la riga e il motivo.
 - **Parametri** (zone, ritmi, tolleranze) modificabili in una tabella.
 - **Salvataggio automatico nel browser**: se chiudi la pagina, il piano resta.
 - **Copia JSON Garmin**: il JSON esatto che verrà inviato a Garmin Connect.
 
-Il sito non carica gli allenamenti su Garmin Connect: per quello si salva l'Excel e lo si carica
-con l'app desktop (cartella `desktop/`), che usa lo stesso file.
+- **Garmin Connect** (con l'estensione per Chrome/Edge, cartella [`../extension`](../extension)):
+  calendario del mese con allenamenti programmati e attività fatte, **carica e pianifica** il piano
+  (uno o tutti quelli da oggi in poi), **aggiorna** gli allenamenti modificati dopo il caricamento,
+  **togli dal calendario** ed **elimina**. Gli id Garmin finiscono nelle colonne `WorkoutId`,
+  `WorkoutScheduleId`, `ScheduledDate` dell'Excel, come nell'app desktop.
 
-Nessun dato esce dal tuo browser: il sito non ha un server e non salva nulla online.
+Il sito non ha un server e non salva nulla online: il piano resta nel browser (e nell'Excel che salvi).
+Con Garmin Connect parla solo l'estensione, dentro una scheda di connect.garmin.com, con l'accesso
+che hai già fatto lì: la password Garmin non passa mai dal sito.
 
 ## Struttura
 
@@ -34,6 +40,9 @@ web/
   fonts/              Barlow Semi Condensed / Barlow (licenza OFL)
   js/excel.js         lettura/scrittura Excel (SheetJS)
   js/app.js           interfaccia
+  js/garmin.js        dialogo con l'estensione (window.postMessage)
+  js/garmin-panel.js  scheda Garmin Connect: calendario, carica/pianifica, togli, elimina
+  download/           zip dell'estensione (rigenerato da ../extension/pack.py)
   js/defaults.js      parametri e modelli di partenza
   vendor/             SheetJS 0.18.5 (licenza Apache 2.0)
   tests/              test del parser

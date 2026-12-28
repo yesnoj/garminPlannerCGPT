@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Garmin Planner – Garmin Connect",
+  "short_name": "Garmin Planner",
+  "version": "1.0.0",
+  "description": "Collega garminplanner.frankprochilo.com al tuo Garmin Connect: calendario, caricamento e pianificazione degli allenamenti, con l'accesso che hai già fatto su connect.garmin.com.",
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "action": { "default_title": "Garmin Planner", "default_icon": { "16": "icon16.png", "48": "icon48.png" } },
+  "permissions": ["scripting"],
+  "host_permissions": ["https://connect.garmin.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://garminplanner.frankprochilo.com/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -7,7 +7,7 @@ garminconnect/
 *.json
 !web/package.json
 !web/tests/reference.json
-!web/extension/manifest.json
+!extension/manifest.json
 ~$*
 
 # Python

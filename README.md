@@ -18,8 +18,8 @@ Esistono due versioni, che usano **lo stesso file Excel** e lo stesso linguaggio
 | Dove | **https://garminplanner.frankprochilo.com** | Windows, macOS, Linux |
 | Installazione | nessuna, si apre nel browser | Python oppure eseguibile |
 | Crea e modifica piani, apri/salva Excel | ✅ | ✅ |
-| Caricamento su Garmin Connect | — (salva l'Excel e caricalo con l'app desktop) | ✅ (libreria `garth`) |
-| Download di allenamenti e attività | — | ✅ |
+| Calendario Garmin, carica e pianifica, togli, elimina | ✅ con l'estensione per Chrome/Edge | ✅ (libreria `garth`) |
+| Download di allenamenti e attività in Excel/JSON | — | ✅ |
 | Cartella | [`web/`](web/) | [`desktop/`](desktop/) |
 
 ## Struttura del repository
@@ -30,6 +30,8 @@ garminPlannerCGPT/
 │   ├── index.html, css/, js/     interfaccia; js/dsl.js è il parser in JavaScript
 │   ├── tests/                    test: il parser JS deve dare lo stesso JSON di quello Python
 │   └── README.md
+├── extension/    estensione Chrome/Edge che collega il sito a Garmin Connect
+│   └── pack.py                   crea web/download/garmin-planner-estensione.zip
 ├── desktop/      app desktop in Python (Tkinter)
 │   ├── garmin_planner.py         avvio dell'app
 │   ├── dsl_parser.py             parser di riferimento del linguaggio
@@ -53,6 +55,9 @@ cd ../web
 npm run reference          # rigenera i risultati attesi dal parser Python
 npm test                   # il parser JavaScript deve dare lo stesso risultato
 ```
+
+Se cambi l'estensione, rigenera lo zip che si scarica dal sito con `python3 extension/pack.py`
+(`npm test` controlla che sia aggiornato).
 
 Ogni push su `main` ripubblica automaticamente la versione web.
 

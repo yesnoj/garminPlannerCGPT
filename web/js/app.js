@@ -6,6 +6,7 @@ import { readPlan, downloadPlan, WORKOUT_COLUMNS } from "./excel.js";
 import { DEFAULT_PARAMS, NEW_WORKOUT_STEPS, SPORTS, SNIPPETS } from "./defaults.js";
 import { segments, drawProfile, totals, easySpeed, estimateStep, fmtDuration, fmtKm } from "./profile.js";
 import { fromDsl, toDsl, moveNode, nudge, canMove, toggleSkipLast } from "./steps-tree.js";
+import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown } from "./garmin-panel.js";
 
 const STORE_KEY = "garmin-planner:v1";
 const $ = (id) => document.getElementById(id);
@@ -105,6 +106,8 @@ function sortKey(w) {
 // Lista allenamenti
 // ------------------------------------------------------------
 
+const GARMIN_META = { ok: ", su Garmin", changed: ", da aggiornare su Garmin", unscheduled: ", da mettere nel calendario Garmin" };
+
 function renderList() {
   const list = $("workout-list");
   list.replaceChildren();
@@ -117,6 +120,7 @@ function renderList() {
 
   if (!n) {
     list.append(h("p", { class: "list-empty" }, "Ancora nessun allenamento."));
+    planChanged();
     return;
   }
 
@@ -145,12 +149,14 @@ function renderList() {
     h("span", { class: "when" }, d ? [h("b", {}, d.day), d.rest] : "—"),
     h("span", { class: "text" },
       h("span", { class: "name" }, isBlank(w.Description) ? "(senza nome)" : String(w.Description)),
-      h("span", { class: "meta" }, `${sportLabel(w)}${isBlank(w.Session) ? "" : `, sessione ${w.Session}`}`)),
+      h("span", { class: "meta" }, `${sportLabel(w)}${isBlank(w.Session) ? "" : `, sessione ${w.Session}`}`,
+        GARMIN_META[rowGarminState(w)] || "")),
     h("span", {
       class: `status${problems.length ? " bad" : ""}`,
       title: problems.length ? problems.join("\n") : "Pronto per Garmin",
     })));
   }
+  planChanged();
 }
 
 // ------------------------------------------------------------
@@ -570,6 +576,7 @@ function renderCheck(preview = null) {
     drawProfile($("profile-chart"), $("profile-ticks"), [], null);
     setStats("–", "–", "–");
     $("btn-json").disabled = true;
+    renderEditorGarmin(row);
     return true;
   }
   const w = buildGarminWorkout(shown, state.params, state.usePrefix);
@@ -603,6 +610,7 @@ function renderCheck(preview = null) {
   const t = totals(lastSegs);
   setStats(`${t.estimated ? "~" : ""}${fmtDuration(t.seconds)}`, `~${fmtKm(t.meters)}`, String(lastSegs.length));
   $("btn-json").disabled = false;
+  if (!preview) renderEditorGarmin(row);
   return true;
 }
 
@@ -796,8 +804,11 @@ function paramsChanged() {
 // ------------------------------------------------------------
 
 function showTab(name) {
+  if (!document.getElementById(`tab-${name}`)) name = "workouts";
+  history.replaceState(null, "", name === "workouts" ? window.location.pathname : `#${name}`);
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.tab === name));
   for (const p of document.querySelectorAll(".panel")) p.hidden = p.id !== `tab-${name}`;
+  if (name === "garmin") garminShown();
 }
 
 function init() {
@@ -850,8 +861,10 @@ function init() {
   if (state.selected >= state.workouts.length) state.selected = state.workouts.length - 1;
   setFileName(state.fileName);
   renderParams();
+  initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor });
   renderList();
   renderEditor();
+  if (window.location.hash) showTab(window.location.hash.slice(1));
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

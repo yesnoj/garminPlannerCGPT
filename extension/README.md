@@ -1,0 +1,34 @@
+# Garmin Planner – estensione per Garmin Connect
+
+Collega **https://garminplanner.frankprochilo.com** al tuo account Garmin Connect, così dal sito puoi
+vedere il calendario Garmin, caricare e pianificare gli allenamenti del piano, toglierli dal calendario
+ed eliminarli.
+
+## Perché serve
+
+Per sicurezza un sito non può usare il tuo account di un altro sito. L'estensione fa da ponte:
+esegue le richieste **dentro una scheda di connect.garmin.com**, con l'accesso che hai già fatto lì,
+proprio come fa il sito di Garmin. La password non passa mai da Garmin Planner, e non c'è un login
+"imitato" che Garmin possa bloccare (il problema della libreria `garth` usata dall'app desktop).
+
+## Installazione (Chrome o Edge, una volta sola)
+
+1. Dal sito, scheda **Garmin Connect**, clicca **Scarica l'estensione** e apri lo zip.
+2. Apri `chrome://extensions` (Edge: `edge://extensions`) e attiva **Modalità sviluppatore**.
+3. **Carica estensione non pacchettizzata** e scegli la cartella `garmin-planner-estensione`.
+4. Accedi a Garmin Connect, torna sul sito e ricarica la pagina.
+
+## Cosa può fare (e cosa no)
+
+- Gira solo su `garminplanner.frankprochilo.com` e su `connect.garmin.com`.
+- Il sito può chiedere solo queste operazioni (elenco fisso in `background.js`):
+  stato dell'accesso, calendario di un mese, crea allenamento, pianifica, togli dal calendario, elimina allenamento.
+- Se nessuna scheda di Garmin Connect è aperta, ne apre una in secondo piano e la chiude da sola
+  dopo 4 minuti senza richieste. Se non hai fatto l'accesso, il sito te lo dice e ti porta alla pagina di Garmin.
+
+## File
+
+- `manifest.json` – permessi: `scripting` e l'accesso a `connect.garmin.com`.
+- `bridge.js` – sul sito: passa le richieste della pagina all'estensione e le risposte alla pagina.
+- `background.js` – esegue le richieste nella scheda di Garmin Connect (`/gc-api/...` con il token anti-CSRF della pagina).
+- `pack.py` – crea lo zip che si scarica dal sito (`web/download/garmin-planner-estensione.zip`).

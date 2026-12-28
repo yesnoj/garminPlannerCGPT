@@ -1,0 +1,151 @@
+/*
+ * Garmin Planner – service worker.
+ *
+ * Le chiamate a Garmin Connect vengono eseguite DENTRO una scheda di connect.garmin.com,
+ * esattamente come le fa il sito di Garmin (stessi cookie, stesso token anti-CSRF):
+ * per Garmin è il tuo browser che usa il suo sito. Se una scheda di Garmin Connect è già
+ * aperta si usa quella; altrimenti se ne apre una in secondo piano, che si chiude da sola
+ * dopo qualche minuto di inattività.
+ *
+ * Il sito può chiedere solo le operazioni elencate in OPS (niente chiamate libere).
+ */
+const GC = "https://connect.garmin.com";
+const IDLE_CLOSE_MS = 4 * 60 * 1000;
+
+let ownTabId = null;
+let closeTimer = null;
+
+const isId = (v) => /^\d{1,20}$/.test(String(v));
+const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
+
+/** Operazioni consentite: ognuna diventa una sola chiamata a /gc-api di Garmin Connect. */
+const OPS = {
+  status: () => ["GET", "/userprofile-service/socialProfile"],
+  calendar: ({ year, month }) => {
+    if (!/^\d{4}$/.test(String(year)) || !(Number(month) >= 0 && Number(month) <= 11)) throw new Error("mese non valido");
+    return ["GET", `/calendar-service/year/${year}/month/${Number(month)}`]; // mese da 0 a 11
+  },
+  createWorkout: ({ workout }) => {
+    if (!workout || typeof workout !== "object" || !Array.isArray(workout.workoutSegments)) throw new Error("allenamento non valido");
+    return ["POST", "/workout-service/workout", workout];
+  },
+  schedule: ({ workoutId, date }) => {
+    if (!isId(workoutId) || !isDate(date)) throw new Error("dati di pianificazione non validi");
+    return ["POST", `/workout-service/schedule/${workoutId}`, { date }];
+  },
+  unschedule: ({ scheduleId }) => {
+    if (!isId(scheduleId)) throw new Error("id non valido");
+    return ["DELETE", `/workout-service/schedule/${scheduleId}`];
+  },
+  deleteWorkout: ({ workoutId }) => {
+    if (!isId(workoutId)) throw new Error("id non valido");
+    return ["DELETE", `/workout-service/workout/${workoutId}`];
+  },
+};
+
+/** Eseguita nella scheda di Garmin Connect (mondo della pagina). */
+async function gcFetch(method, path, body) {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (location.hostname !== "connect.garmin.com" || !meta) return { status: 401, login: true };
+  const headers = { "connect-csrf-token": meta.content, Accept: "application/json" };
+  if (body !== undefined && body !== null) headers["Content-Type"] = "application/json";
+  const r = await fetch(`/gc-api${path}`, {
+    method, credentials: "include", headers,
+    body: body === undefined || body === null ? undefined : JSON.stringify(body),
+  });
+  const text = await r.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text.slice(0, 300); }
+  return { status: r.status, data };
+}
+
+function waitComplete(tabId, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    const done = (ok) => {
+      chrome.tabs.onUpdated.removeListener(onUpd);
+      clearTimeout(t);
+      ok ? resolve() : reject(new Error("Garmin Connect non risponde"));
+    };
+    const onUpd = (id, info) => { if (id === tabId && info.status === "complete") done(true); };
+    const t = setTimeout(() => done(false), timeoutMs);
+    chrome.tabs.onUpdated.addListener(onUpd);
+    chrome.tabs.get(tabId).then((tab) => { if (tab.status === "complete") done(true); }).catch(() => done(false));
+  });
+}
+
+function armClose() {
+  clearTimeout(closeTimer);
+  if (ownTabId === null) return;
+  closeTimer = setTimeout(() => {
+    chrome.tabs.remove(ownTabId).catch(() => {});
+    ownTabId = null;
+  }, IDLE_CLOSE_MS);
+}
+
+/** Scheda da usare per Garmin Connect: una già aperta, quella aperta da noi, oppure una nuova. */
+async function garminTab() {
+  const tabs = await chrome.tabs.query({ url: `${GC}/*` });
+  let tab = tabs.find((t) => t.id === ownTabId) || tabs.find((t) => t.status === "complete") || tabs[0];
+  if (!tab && ownTabId !== null) tab = await chrome.tabs.get(ownTabId).catch(() => null); // es. ferma sulla pagina di accesso
+  if (!tab) {
+    tab = await chrome.tabs.create({ url: `${GC}/app/calendar`, active: false });
+    ownTabId = tab.id;
+  }
+  await waitComplete(tab.id);
+  if (tab.id === ownTabId) armClose();
+  tab = await chrome.tabs.get(tab.id);
+  // senza accesso Garmin manda la scheda su sso.garmin.com: lì l'estensione non ha permessi
+  return { tabId: tab.id, onGarmin: Boolean(tab.url?.startsWith(`${GC}/`)) };
+}
+
+async function run(op, args) {
+  if (op === "openGarmin") {
+    const tabs = await chrome.tabs.query({ url: `${GC}/*` });
+    const tab = tabs[0] || (ownTabId !== null ? await chrome.tabs.get(ownTabId).catch(() => null) : null);
+    if (tab) {
+      await chrome.tabs.update(tab.id, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+      if (tab.id === ownTabId) { ownTabId = null; clearTimeout(closeTimer); } // ora è dell'utente
+    } else {
+      await chrome.tabs.create({ url: `${GC}/app/calendar`, active: true });
+    }
+    return { ok: true };
+  }
+  const make = OPS[op];
+  if (!make) return { ok: false, error: `operazione sconosciuta: ${op}` };
+  const [method, path, body] = make(args || {});
+  const { tabId, onGarmin } = await garminTab();
+  if (!onGarmin) return { ok: false, login: true, error: "Accedi a Garmin Connect" };
+  let res;
+  try {
+    [res] = await chrome.scripting.executeScript({
+      target: { tabId }, world: "MAIN", func: gcFetch, args: [method, path, body ?? null],
+    });
+  } catch (err) {
+    // la scheda è finita sulla pagina di accesso mentre la usavamo
+    if (/permission|Cannot access/i.test(String(err?.message))) return { ok: false, login: true, error: "Accedi a Garmin Connect" };
+    throw err;
+  }
+  const r = res?.result;
+  if (!r) return { ok: false, error: "nessuna risposta da Garmin Connect" };
+  if (r.login || r.status === 401 || r.status === 403) return { ok: false, login: true, error: "Accedi a Garmin Connect" };
+  if (r.status >= 400) {
+    const msg = Array.isArray(r.data?.errors) ? r.data.errors.join("; ") : (r.data?.message || r.data || "");
+    return { ok: false, status: r.status, error: `Garmin ha risposto ${r.status}${msg ? `: ${String(msg).slice(0, 200)}` : ""}` };
+  }
+  return { ok: true, data: r.data };
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  // solo dal nostro sito (lo script ponte gira solo lì)
+  if (!sender.tab || !sender.url?.startsWith("https://garminplanner.frankprochilo.com/")) {
+    sendResponse({ ok: false, error: "origine non consentita" });
+    return false;
+  }
+  run(msg?.op, msg?.args).then(sendResponse, (err) => sendResponse({ ok: false, error: String(err?.message || err) }));
+  return true; // risposta asincrona
+});
+
+chrome.tabs.onRemoved.addListener((id) => { if (id === ownTabId) { ownTabId = null; clearTimeout(closeTimer); } });
+
+chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: "https://garminplanner.frankprochilo.com/#garmin" }));
