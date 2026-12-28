@@ -96,6 +96,49 @@ code { background: var(--sunken); border: 1px solid var(--line); padding: 0 4px;
   color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38vw;
 }
 .actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.cloud-state { margin: 0; font-size: 13px; color: var(--ok); white-space: nowrap; }
+.cloud-state.err { color: var(--danger); }
+
+/* account */
+.account { display: flex; gap: 8px; align-items: center; }
+.account-login { gap: 8px; text-decoration: none; }
+.g-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-strong); font: 700 12px/1 var(--text); color: var(--accent); }
+.account-me { border: 0; background: none; padding: 0; cursor: pointer; border-radius: 50%; }
+.avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 600 16px/1 var(--text); }
+.account-me:focus-visible .avatar { outline: 2px solid var(--ink); outline-offset: 2px; }
+.btn.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+/* finestra I miei piani */
+.plans-dialog {
+  width: min(760px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 0, 0, .3);
+}
+.plans-dialog::backdrop { background: rgba(15, 23, 42, .45); }
+.plans-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; padding: 16px 20px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.plans-head h2, .plans-ask h2 { font-size: 26px; }
+.plans-head p { margin: 4px 0 0; font-size: 14px; }
+.plans-current { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.plans-current p { margin: 0; }
+.plans-body { padding: 12px 20px 20px; }
+.plans-empty { color: var(--muted); }
+.plans-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.plans-item { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.plans-item.open { border-color: var(--accent); }
+.plans-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plans-info b { overflow-wrap: anywhere; }
+.plans-info .muted { font-size: 13px; }
+.plans-badge { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.plans-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.plans-versions { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; }
+.plans-versions ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.plans-versions li { display: list-item; }
+.plans-versions li .btn { margin-left: 10px; }
+.plans-versions .small { font-size: 12.5px; margin: 8px 0 0; }
+.plans-ask { padding: 20px; display: grid; gap: 12px; background: var(--surface); }
+.plans-ask p { margin: 0; line-height: 1.45; }
+.plans-ask label:not(.check-inline) { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.plans-ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 600px) { .plans-item { grid-template-columns: 1fr; } .plans-actions { justify-content: flex-start; } }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -782,3 +825,10 @@ table.params td.param-status { min-width: 200px; }
   .profile-chart { height: 110px; }
   .steps-table th:nth-child(4), .steps-table td:nth-child(4) { display: none; }
 }
+
+/* pagina Privacy */
+.doc-page { max-width: 72ch; margin: 0 auto; padding: 32px 24px 60px; line-height: 1.55; }
+.doc-page h2 { font-size: 34px; margin: 18px 0 8px; }
+.doc-page h3 { font-size: 22px; margin: 26px 0 6px; }
+.doc-page ul { padding-left: 22px; }
+.doc-page code { font: 13px var(--mono); }

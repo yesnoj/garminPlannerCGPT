@@ -1,0 +1,373 @@
+/*
+ * Worker di Garmin Planner: serve i file del sito (cartella sito/) e, sotto /auth e /api,
+ * gli account con «Accedi con Google» e i piani salvati online con le loro versioni.
+ *
+ * Dati (database D1, binding DB):
+ *   users          un utente per account Google (sub)
+ *   sessions       sessioni di accesso: nel cookie c'è un token casuale, qui solo il suo hash
+ *   plans          i piani di un utente (nome, data dell'ultima modifica)
+ *   plan_versions  le versioni di ogni piano: il piano intero in JSON (allenamenti, parametri, ...)
+ *
+ * Segreti (Cloudflare > Worker > Impostazioni > Variabili e segreti):
+ *   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+ * Senza DB o senza segreti il sito funziona come prima e /api/me risponde { enabled: false }.
+ */
+
+const SESSION_COOKIE = "__Host-gp_session";
+const STATE_COOKIE = "__Host-gp_oauth";
+const SESSION_DAYS = 60;
+const MAX_PLAN_BYTES = 4 * 1024 * 1024; // un piano (anche con il file Excel originale) sta ben sotto
+const MAX_PLANS = 300;
+const MAX_VERSIONS = 100; // per piano: le più vecchie si tolgono
+const VERSION_WINDOW_MS = 30 * 60 * 1000; // modifiche entro 30 minuti aggiornano la stessa versione
+
+const GOOGLE = {
+  auth: "https://accounts.google.com/o/oauth2/v2/auth",
+  token: "https://oauth2.googleapis.com/token",
+  issuers: ["https://accounts.google.com", "accounts.google.com"],
+};
+
+// ------------------------------------------------------------
+// Utilità
+// ------------------------------------------------------------
+
+const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {
+  status,
+  headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra },
+});
+const fail = (status, error) => json({ error }, status);
+
+function b64url(bytes) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const randomToken = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+async function sha256(text) {
+  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+}
+function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.get("cookie") || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+const setCookie = (name, value, maxAge) =>
+  `${name}=${encodeURIComponent(value)}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+
+function decodeJwtPayload(jwt) {
+  const part = String(jwt || "").split(".")[1];
+  if (!part) throw new Error("id_token mancante");
+  const s = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(s, (c) => c.charCodeAt(0))));
+}
+
+const now = () => Date.now();
+const configured = (env) => Boolean(env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+const google = (env) => ({ // solo per le prove in locale si può indicare un Google finto
+  auth: env.DEV_GOOGLE_AUTH_URL || GOOGLE.auth,
+  token: env.DEV_GOOGLE_TOKEN_URL || GOOGLE.token,
+});
+
+// ------------------------------------------------------------
+// Database
+// ------------------------------------------------------------
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+     id TEXT PRIMARY KEY, google_sub TEXT NOT NULL UNIQUE, email TEXT, name TEXT,
+     created_at INTEGER NOT NULL, last_login INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+     token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)`,
+  `CREATE TABLE IF NOT EXISTS plans (
+     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL,
+     created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS plans_user ON plans(user_id, updated_at)`,
+  `CREATE TABLE IF NOT EXISTS plan_versions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id TEXT NOT NULL, created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL, workouts INTEGER NOT NULL, bytes INTEGER NOT NULL, data TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS versions_plan ON plan_versions(plan_id, id)`,
+];
+
+let schemaReady = false;
+async function ensureSchema(db) {
+  if (schemaReady) return;
+  await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  schemaReady = true;
+}
+
+async function currentUser(req, env) {
+  const token = cookies(req)[SESSION_COOKIE];
+  if (!token) return null;
+  const hash = await sha256(token);
+  const row = await env.DB.prepare(
+    `SELECT u.id, u.email, u.name, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ?`).bind(hash).first();
+  if (!row) return null;
+  if (row.expires_at < now()) {
+    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(hash).run();
+    return null;
+  }
+  // sessione che scorre: si allunga se usata a metà della sua durata
+  if (row.expires_at - now() < (SESSION_DAYS / 2) * 86400000) {
+    await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?")
+      .bind(now() + SESSION_DAYS * 86400000, hash).run();
+  }
+  return { id: row.id, email: row.email, name: row.name, tokenHash: hash };
+}
+
+// ------------------------------------------------------------
+// Accesso con Google (OAuth 2.0, codice + PKCE)
+// ------------------------------------------------------------
+
+async function startLogin(req, env) {
+  const url = new URL(req.url);
+  const state = randomToken(24);
+  const verifier = randomToken(48);
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  const back = (url.searchParams.get("back") || "").startsWith("#") ? url.searchParams.get("back") : "";
+  const auth = new URL(google(env).auth);
+  auth.search = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID,
+    redirect_uri: `${url.origin}/auth/google/callback`,
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    prompt: "select_account",
+  }).toString();
+  return new Response(null, {
+    status: 302,
+    headers: { location: auth.toString(), "set-cookie": setCookie(STATE_COOKIE, JSON.stringify({ state, verifier, back }), 600), "cache-control": "no-store" },
+  });
+}
+
+function backHome(origin, note, extraCookies = []) {
+  const h = new Headers({ location: `${origin}/${note}`, "cache-control": "no-store" });
+  for (const c of extraCookies) h.append("set-cookie", c);
+  h.append("set-cookie", setCookie(STATE_COOKIE, "", 0));
+  return new Response(null, { status: 302, headers: h });
+}
+
+async function finishLogin(req, env) {
+  const url = new URL(req.url);
+  let saved = null;
+  try { saved = JSON.parse(cookies(req)[STATE_COOKIE] || "null"); } catch { saved = null; }
+  if (url.searchParams.get("error")) return backHome(url.origin, "#accesso-annullato");
+  if (!saved || !saved.state || saved.state !== url.searchParams.get("state")) return backHome(url.origin, "#accesso-fallito");
+
+  const res = await fetch(google(env).token, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code: url.searchParams.get("code") || "",
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${url.origin}/auth/google/callback`,
+      grant_type: "authorization_code",
+      code_verifier: saved.verifier,
+    }),
+  });
+  if (!res.ok) return backHome(url.origin, "#accesso-fallito");
+  let claims;
+  try {
+    // il token arriva direttamente da Google su HTTPS: basta controllarne destinatario, emittente e scadenza
+    claims = decodeJwtPayload((await res.json()).id_token);
+  } catch {
+    return backHome(url.origin, "#accesso-fallito");
+  }
+  const okIss = env.DEV_GOOGLE_ISSUER ? claims.iss === env.DEV_GOOGLE_ISSUER : GOOGLE.issuers.includes(claims.iss);
+  if (!okIss || claims.aud !== env.GOOGLE_CLIENT_ID || !claims.sub || claims.exp * 1000 < now() || claims.email_verified === false) {
+    return backHome(url.origin, "#accesso-fallito");
+  }
+
+  await ensureSchema(env.DB);
+  const t = now();
+  const existing = await env.DB.prepare("SELECT id FROM users WHERE google_sub = ?").bind(String(claims.sub)).first();
+  const userId = existing?.id || crypto.randomUUID();
+  if (existing) {
+    await env.DB.prepare("UPDATE users SET email = ?, name = ?, last_login = ? WHERE id = ?")
+      .bind(claims.email || null, claims.name || null, t, userId).run();
+  } else {
+    await env.DB.prepare("INSERT INTO users (id, google_sub, email, name, created_at, last_login) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(userId, String(claims.sub), claims.email || null, claims.name || null, t, t).run();
+  }
+  const token = randomToken(32);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND expires_at < ?").bind(userId, t),
+    env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
+      .bind(await sha256(token), userId, t, t + SESSION_DAYS * 86400000),
+  ]);
+  return backHome(url.origin, saved.back || "#accesso-ok", [setCookie(SESSION_COOKIE, token, SESSION_DAYS * 86400)]);
+}
+
+// ------------------------------------------------------------
+// API dei piani
+// ------------------------------------------------------------
+
+function planPayload(body) {
+  const data = body?.data;
+  if (!data || typeof data !== "object" || !Array.isArray(data.workouts)) return null;
+  return {
+    workouts: data.workouts, params: Array.isArray(data.params) ? data.params : [],
+    usePrefix: data.usePrefix !== false, fileName: String(data.fileName || "").slice(0, 200),
+    workbook: typeof data.workbook === "string" ? data.workbook : null,
+  };
+}
+const cleanName = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);
+
+async function ownPlan(env, user, id) {
+  return env.DB.prepare("SELECT id, name, created_at, updated_at FROM plans WHERE id = ? AND user_id = ?").bind(id, user.id).first();
+}
+
+async function saveVersion(env, planId, data, forceNew) {
+  const text = JSON.stringify(data);
+  const bytes = new TextEncoder().encode(text).length;
+  if (bytes > MAX_PLAN_BYTES) return { error: "Il piano è troppo grande per essere salvato online." };
+  const t = now();
+  const last = await env.DB.prepare("SELECT id, created_at FROM plan_versions WHERE plan_id = ? ORDER BY id DESC LIMIT 1").bind(planId).first();
+  let versionId;
+  if (last && !forceNew && t - last.created_at < VERSION_WINDOW_MS) {
+    await env.DB.prepare("UPDATE plan_versions SET data = ?, bytes = ?, workouts = ?, updated_at = ? WHERE id = ?")
+      .bind(text, bytes, data.workouts.length, t, last.id).run();
+    versionId = last.id;
+  } else {
+    const r = await env.DB.prepare("INSERT INTO plan_versions (plan_id, created_at, updated_at, workouts, bytes, data) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(planId, t, t, data.workouts.length, bytes, text).run();
+    versionId = r.meta.last_row_id;
+    await env.DB.prepare(`DELETE FROM plan_versions WHERE plan_id = ? AND id NOT IN
+      (SELECT id FROM plan_versions WHERE plan_id = ? ORDER BY id DESC LIMIT ?)`).bind(planId, planId, MAX_VERSIONS).run();
+  }
+  await env.DB.prepare("UPDATE plans SET updated_at = ? WHERE id = ?").bind(t, planId).run();
+  return { versionId, savedAt: t };
+}
+
+async function api(req, env, path, user) {
+  const method = req.method;
+  const body = method === "POST" || method === "PUT" ? await req.json().catch(() => null) : null;
+  let m;
+
+  if (path === "/api/plans" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT p.id, p.name, p.created_at, p.updated_at,
+              (SELECT COUNT(*) FROM plan_versions v WHERE v.plan_id = p.id) AS versions,
+              (SELECT workouts FROM plan_versions v WHERE v.plan_id = p.id ORDER BY id DESC LIMIT 1) AS workouts
+       FROM plans p WHERE p.user_id = ? ORDER BY p.updated_at DESC`).bind(user.id).all();
+    return json({ plans: results });
+  }
+
+  if (path === "/api/plans" && method === "POST") {
+    const data = planPayload(body);
+    const name = cleanName(body?.name);
+    if (!data || !name) return fail(400, "Mancano il nome o i dati del piano.");
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM plans WHERE user_id = ?").bind(user.id).first("n");
+    if (count >= MAX_PLANS) return fail(400, `Hai già ${MAX_PLANS} piani: eliminane qualcuno.`);
+    const id = crypto.randomUUID();
+    const t = now();
+    await env.DB.prepare("INSERT INTO plans (id, user_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").bind(id, user.id, name, t, t).run();
+    const v = await saveVersion(env, id, data, true);
+    if (v.error) { await env.DB.prepare("DELETE FROM plans WHERE id = ?").bind(id).run(); return fail(413, v.error); }
+    return json({ id, name, ...v }, 201);
+  }
+
+  if ((m = /^\/api\/plans\/([\w-]{36})$/.exec(path))) {
+    const plan = await ownPlan(env, user, m[1]);
+    if (!plan) return fail(404, "Piano non trovato.");
+    if (method === "GET") {
+      const v = await env.DB.prepare("SELECT id, created_at, updated_at, data FROM plan_versions WHERE plan_id = ? ORDER BY id DESC LIMIT 1").bind(plan.id).first();
+      return json({ ...plan, version: v ? { id: v.id, created_at: v.created_at, updated_at: v.updated_at } : null, data: v ? JSON.parse(v.data) : null });
+    }
+    if (method === "PUT") {
+      // salva il piano (nuova versione o aggiornamento dell'ultima) e/o lo rinomina
+      if (body?.name !== undefined) {
+        const name = cleanName(body.name);
+        if (!name) return fail(400, "Il nome non può essere vuoto.");
+        await env.DB.prepare("UPDATE plans SET name = ? WHERE id = ?").bind(name, plan.id).run();
+      }
+      if (body?.data !== undefined) {
+        const data = planPayload(body);
+        if (!data) return fail(400, "Dati del piano non validi.");
+        const v = await saveVersion(env, plan.id, data, Boolean(body.newVersion));
+        if (v.error) return fail(413, v.error);
+        return json({ id: plan.id, ...v });
+      }
+      return json({ id: plan.id });
+    }
+    if (method === "DELETE") {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM plan_versions WHERE plan_id = ?").bind(plan.id),
+        env.DB.prepare("DELETE FROM plans WHERE id = ?").bind(plan.id),
+      ]);
+      return json({ deleted: true });
+    }
+  }
+
+  if ((m = /^\/api\/plans\/([\w-]{36})\/versions$/.exec(path)) && method === "GET") {
+    const plan = await ownPlan(env, user, m[1]);
+    if (!plan) return fail(404, "Piano non trovato.");
+    const { results } = await env.DB.prepare(
+      "SELECT id, created_at, updated_at, workouts, bytes FROM plan_versions WHERE plan_id = ? ORDER BY id DESC").bind(plan.id).all();
+    return json({ versions: results });
+  }
+
+  if ((m = /^\/api\/plans\/([\w-]{36})\/versions\/(\d+)$/.exec(path)) && method === "GET") {
+    const plan = await ownPlan(env, user, m[1]);
+    if (!plan) return fail(404, "Piano non trovato.");
+    const v = await env.DB.prepare("SELECT id, created_at, updated_at, data FROM plan_versions WHERE plan_id = ? AND id = ?").bind(plan.id, Number(m[2])).first();
+    if (!v) return fail(404, "Versione non trovata.");
+    return json({ ...plan, version: { id: v.id, created_at: v.created_at, updated_at: v.updated_at }, data: JSON.parse(v.data) });
+  }
+
+  if (path === "/api/account" && method === "DELETE") {
+    // cancella tutto: piani, versioni, sessioni e l'utente
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM plan_versions WHERE plan_id IN (SELECT id FROM plans WHERE user_id = ?)").bind(user.id),
+      env.DB.prepare("DELETE FROM plans WHERE user_id = ?").bind(user.id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
+      env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
+    ]);
+    return json({ deleted: true }, 200, { "set-cookie": setCookie(SESSION_COOKIE, "", 0) });
+  }
+
+  return fail(404, "Richiesta sconosciuta.");
+}
+
+// ------------------------------------------------------------
+// Ingresso
+// ------------------------------------------------------------
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const path = url.pathname;
+    if (!path.startsWith("/api/") && !path.startsWith("/auth/")) return env.ASSETS.fetch(req);
+
+    if (path === "/api/me") {
+      if (!configured(env)) return json({ enabled: false });
+      await ensureSchema(env.DB);
+      const user = await currentUser(req, env);
+      return json({ enabled: true, user: user ? { email: user.email, name: user.name } : null });
+    }
+    if (!configured(env)) return fail(503, "Gli account non sono ancora attivi su questo sito.");
+
+    // le richieste che cambiano qualcosa devono venire da questo sito
+    if (req.method !== "GET" && req.headers.get("origin") !== url.origin) return fail(403, "Richiesta non consentita.");
+
+    if (path === "/auth/google" && req.method === "GET") return startLogin(req, env);
+    if (path === "/auth/google/callback" && req.method === "GET") return finishLogin(req, env);
+
+    await ensureSchema(env.DB);
+    const user = await currentUser(req, env);
+    if (path === "/auth/logout" && req.method === "POST") {
+      if (user) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(user.tokenHash).run();
+      return json({ ok: true }, 200, { "set-cookie": setCookie(SESSION_COOKIE, "", 0) });
+    }
+    if (!user) return fail(401, "Accedi per usare i piani online.");
+    if (path.startsWith("/api/")) return api(req, env, path, user);
+    return fail(404, "Richiesta sconosciuta.");
+  },
+};

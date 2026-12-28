@@ -10,6 +10,7 @@ import {
   removeNodes, duplicateNodes, insertNodes, cloneNodes, wrapInRepeat, unwrapRepeat,
 } from "./steps-tree.js";
 import { openMenu } from "./menu.js";
+import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans } from "./account.js";
 import { initPalette, renderPalette, templatesFor } from "./dsl-palette.js";
 import { initParams, renderParams } from "./params-ui.js";
 import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown } from "./garmin-panel.js";
@@ -25,6 +26,7 @@ const state = {
   usePrefix: true,
   workbook: null, // fogli extra del file originale (Info, Esempi DSL, ...)
   workbookB64: null, // lo stesso file, per ritrovarlo dopo aver ricaricato la pagina
+  cloud: null, // { id, name } se il piano aperto è collegato a un piano online (I miei piani)
 };
 
 // ------------------------------------------------------------
@@ -35,6 +37,7 @@ let saveTimer = null;
 function persist() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 300);
+  cloudChanged();
 }
 
 function flush() {
@@ -43,7 +46,7 @@ function flush() {
   try {
     const data = {
       workouts: state.workouts, params: state.params, selected: state.selected,
-      fileName: state.fileName, usePrefix: state.usePrefix, workbook: state.workbookB64,
+      fileName: state.fileName, usePrefix: state.usePrefix, workbook: state.workbookB64, cloud: state.cloud,
     };
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
   } catch { /* memoria del browser non disponibile o piena: si continua senza */ }
@@ -55,7 +58,7 @@ function restore() {
     if (!data) return false;
     Object.assign(state, {
       workouts: data.workouts || [], params: data.params || [], selected: data.selected ?? -1,
-      fileName: data.fileName || "", usePrefix: data.usePrefix ?? true,
+      fileName: data.fileName || "", usePrefix: data.usePrefix ?? true, cloud: data.cloud || null,
     });
     if (data.workbook && window.XLSX) {
       state.workbookB64 = data.workbook;
@@ -1007,6 +1010,25 @@ function duplicateWorkout() {
   select(state.selected + 1);
 }
 
+/** Dal calendario: toglie una riga del piano. */
+function deleteRow(row) {
+  const i = state.workouts.indexOf(row);
+  if (i < 0) return;
+  state.workouts.splice(i, 1);
+  if (state.selected > i) state.selected--;
+  select(Math.min(state.selected, state.workouts.length - 1));
+}
+
+/** Dal calendario: copia di una riga del piano, stessa data, non ancora su Garmin. */
+function duplicateRow(row) {
+  const i = state.workouts.indexOf(row);
+  if (i < 0) return;
+  state.workouts.splice(i + 1, 0, { ...row, WorkoutId: "", WorkoutScheduleId: "", ScheduledDate: "", Description: `${row.Description} (copia)`, _gcHash: undefined });
+  if (state.selected > i) state.selected++;
+  renderList();
+  persist();
+}
+
 function deleteWorkout() {
   const row = currentRow();
   if (!row) return toast("Seleziona prima un allenamento.");
@@ -1044,6 +1066,8 @@ function newPlan() {
   state.params = DEFAULT_PARAMS.map((p) => ({ ...p }));
   state.workbook = null;
   state.workbookB64 = null;
+  state.cloud = null;
+  planReplaced();
   setFileName("");
   addWorkout();
   renderParams();
@@ -1061,6 +1085,8 @@ async function openFile(file) {
     } catch {
       state.workbookB64 = null;
     }
+    state.cloud = null; // un Excel aperto è un piano nuovo: per averlo online si usa «Salva online»
+    planReplaced();
     setFileName(file.name);
     state.selected = -1;
     renderParams();
@@ -1070,6 +1096,30 @@ async function openFile(file) {
   } catch (e) {
     toast(`Non riesco ad aprire il file: ${e.message}`);
   }
+}
+
+/** Il piano da salvare online (lo stesso che resta nel browser). */
+function planSnapshot() {
+  return { workouts: state.workouts, params: state.params, usePrefix: state.usePrefix, fileName: state.fileName, workbook: state.workbookB64 };
+}
+
+/** Apre un piano arrivato da «I miei piani». */
+function loadPlan(data, cloud) {
+  state.workouts = data.workouts || [];
+  state.params = data.params?.length ? data.params : DEFAULT_PARAMS.map((p) => ({ ...p }));
+  state.usePrefix = data.usePrefix !== false;
+  state.workbookB64 = data.workbook || null;
+  state.workbook = null;
+  if (state.workbookB64 && window.XLSX) {
+    try { state.workbook = window.XLSX.read(state.workbookB64, { type: "base64" }); } catch { state.workbook = null; }
+  }
+  state.cloud = cloud;
+  setFileName(data.fileName || `${cloud.name}.xlsx`);
+  state.selected = -1;
+  renderParams();
+  select(state.workouts.length ? 0 : -1);
+  flush();
+  showTab("workouts");
 }
 
 function saveFile() {
@@ -1174,7 +1224,8 @@ function init() {
   if (state.selected >= state.workouts.length) state.selected = state.workouts.length - 1;
   setFileName(state.fileName);
   renderParams();
-  initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor });
+  initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor, deleteRow, duplicateRow });
+  initAccount({ state, h, toast, flush, snapshot: planSnapshot, load: loadPlan });
   renderList();
   renderEditor();
   document.body.classList.add("fit");

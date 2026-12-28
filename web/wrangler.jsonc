@@ -1,13 +1,17 @@
 // Pubblicazione su Cloudflare (Workers con file statici).
 // Cloudflare ricostruisce e pubblica il sito a ogni push su main: legge questo file
-// dalla cartella web/ e mette online solo web/sito/.
+// dalla cartella web/ e mette online web/sito/ più il Worker di web/src/ (account e piani online).
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "garmin-planner",
   "compatibility_date": "2026-12-01",
+  // Il Worker risponde solo a /api e /auth (account e piani online); tutto il resto sono i file del sito.
+  "main": "./src/worker.js",
   "assets": {
     "directory": "./sito",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/auth/*"]
   },
   "routes": [
     { "pattern": "garminplanner.frankprochilo.com", "custom_domain": true }

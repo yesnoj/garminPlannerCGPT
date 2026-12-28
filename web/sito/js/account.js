@@ -1,0 +1,385 @@
+/*
+ * Account e piani online: «Accedi con Google» nella barra in alto, «I miei piani» con le versioni,
+ * salvataggio automatico del piano aperto quando è collegato a un piano online.
+ *
+ * Il server (web/src/worker.js) risponde a /api/me con { enabled: false } finché gli account
+ * non sono configurati: in quel caso qui non si mostra niente e il sito resta come prima.
+ */
+
+let ctx = null; // { state, h, toast, flush, snapshot(), load(data, cloud) }
+const acc = { enabled: false, user: null, saving: false, savedAt: null, error: "", timer: null, dirty: false };
+const $ = (id) => document.getElementById(id);
+const AUTOSAVE_MS = 4000;
+
+async function call(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    headers: body ? { "content-type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { acc.user = null; renderAccount(); }
+  if (!res.ok) throw new Error(data.error || `errore ${res.status}`);
+  return data;
+}
+
+const nWorkouts = (n) => (Number(n) === 1 ? "1 allenamento" : `${n ?? 0} allenamenti`);
+const fmtWhen = (ms) => {
+  const d = new Date(ms);
+  const today = new Date();
+  const time = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === today.toDateString()) return `oggi alle ${time}`;
+  const y = new Date(today); y.setDate(today.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return `ieri alle ${time}`;
+  return `${d.toLocaleDateString("it-IT", { day: "numeric", month: "short", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" })} alle ${time}`;
+};
+
+// ------------------------------------------------------------
+// Barra in alto
+// ------------------------------------------------------------
+
+export async function initAccount(context) {
+  ctx = context;
+  // ritorno dall'accesso con Google
+  const notes = { "#accesso-ok": "Accesso effettuato.", "#accesso-annullato": "Accesso annullato.", "#accesso-fallito": "Accesso non riuscito: riprova." };
+  if (notes[location.hash]) {
+    ctx.toast(notes[location.hash]);
+    history.replaceState(null, "", location.pathname);
+  }
+  try {
+    const me = await (await fetch("/api/me", { credentials: "same-origin" })).json();
+    acc.enabled = Boolean(me.enabled);
+    acc.user = me.user || null;
+  } catch {
+    acc.enabled = false; // sito aperto senza il Worker (es. in locale): niente account
+  }
+  renderAccount();
+  if (acc.user && ctx.state.cloud) saveSoon(0); // modifiche fatte prima di ricaricare la pagina
+}
+
+function renderAccount() {
+  const box = $("account");
+  if (!box) return;
+  box.hidden = !acc.enabled;
+  if (!acc.enabled) return;
+  const { h } = ctx;
+  if (!acc.user) {
+    box.replaceChildren(h("a", { class: "btn ghost account-login", href: "/auth/google", title: "Accedi con il tuo account Google per salvare i piani online" },
+      h("span", { class: "g-mark", "aria-hidden": "true" }, "G"), "Accedi"));
+    renderCloudState();
+    return;
+  }
+  const who = acc.user.name || acc.user.email || "Account";
+  box.replaceChildren(
+    h("button", { type: "button", class: "btn ghost", id: "btn-myplans" , onclick: openPlans }, "I miei piani"),
+    h("button", { type: "button", class: "account-me", title: acc.user.email || "", "aria-haspopup": "menu", onclick: accountMenu },
+      h("span", { class: "avatar", "aria-hidden": "true" }, who.trim().charAt(0).toUpperCase()), h("span", { class: "sr-only" }, who)),
+  );
+  renderCloudState();
+}
+
+async function accountMenu(e) {
+  const r = e.currentTarget.getBoundingClientRect(); // prima dell'await: dopo currentTarget non c'è più
+  const { openMenu } = await import("./menu.js");
+  openMenu({ preventDefault() {}, clientX: r.right - 240, clientY: r.bottom + 6 }, [
+    { title: `${acc.user.name || ""} ${acc.user.email ? `(${acc.user.email})` : ""}`.trim(), row: [] },
+    { label: "I miei piani", action: openPlans },
+    { label: ctx.state.cloud ? "Salva una nuova versione" : "Salva online", action: () => saveOnline(true) },
+    "-",
+    { label: "Privacy e dati", action: () => window.open("/privacy", "_blank", "noopener") },
+    { label: "Esci", action: logout },
+    { label: "Elimina il mio account…", danger: true, action: confirmDeleteAccount },
+  ]);
+}
+
+/** Sotto il nome del file: «Salvato online oggi alle 18:02», «Salvataggio…», errori. */
+function renderCloudState() {
+  const el = $("cloud-state");
+  if (!el) return;
+  const cloud = ctx.state.cloud;
+  el.classList.remove("err");
+  if (!acc.enabled || !cloud) { el.textContent = ""; el.hidden = true; return; }
+  el.hidden = false;
+  if (!acc.user) { el.textContent = "Online: accedi per salvare"; return; }
+  if (acc.error) { el.textContent = `Non salvato online: ${acc.error}`; el.classList.add("err"); return; }
+  if (acc.saving || acc.dirty) { el.textContent = "Salvataggio online…"; return; }
+  el.textContent = acc.savedAt ? `Salvato online ${fmtWhen(acc.savedAt)}` : "Piano online";
+}
+
+// ------------------------------------------------------------
+// Salvataggio
+// ------------------------------------------------------------
+
+/** Da chiamare a ogni modifica del piano: se è collegato a un piano online, lo salva dopo qualche secondo. */
+export function planChanged() {
+  if (!acc.user || !ctx?.state.cloud) return;
+  acc.dirty = true;
+  saveSoon(AUTOSAVE_MS);
+}
+
+function saveSoon(ms) {
+  clearTimeout(acc.timer);
+  acc.dirty = true;
+  renderCloudState();
+  acc.timer = setTimeout(() => saveNow(false), ms);
+}
+
+async function saveNow(newVersion) {
+  const cloud = ctx.state.cloud;
+  if (!acc.user || !cloud) return;
+  if (acc.saving) { saveSoon(1000); return; }
+  clearTimeout(acc.timer);
+  acc.saving = true;
+  acc.dirty = false;
+  renderCloudState();
+  try {
+    const r = await call("PUT", `/api/plans/${cloud.id}`, { data: ctx.snapshot(), newVersion });
+    acc.savedAt = r.savedAt;
+    acc.error = "";
+  } catch (e) {
+    acc.error = e.message;
+    if (/non trovato/i.test(e.message)) { ctx.state.cloud = null; ctx.flush(); } // eliminato da un altro dispositivo
+  } finally {
+    acc.saving = false;
+    renderCloudState();
+  }
+}
+
+/** «Salva online»: la prima volta chiede il nome, poi salva una nuova versione. */
+export async function saveOnline(newVersion = true) {
+  if (!acc.user) { location.href = "/auth/google"; return; }
+  if (!ctx.state.workouts.length) { ctx.toast("Il piano è vuoto."); return; }
+  if (ctx.state.cloud) {
+    await saveNow(newVersion);
+    if (!acc.error) ctx.toast("Nuova versione salvata online.");
+    return;
+  }
+  const name = await askName("Salva online", "Nome del piano", defaultName());
+  if (!name) return;
+  try {
+    const r = await call("POST", "/api/plans", { name, data: ctx.snapshot() });
+    ctx.state.cloud = { id: r.id, name: r.name };
+    acc.savedAt = r.savedAt;
+    acc.error = "";
+    ctx.flush();
+    renderCloudState();
+    ctx.toast(`Salvato online come «${r.name}». Da ora le modifiche si salvano da sole.`);
+  } catch (e) {
+    ctx.toast(`Non riesco a salvare online: ${e.message}`);
+  }
+}
+
+function defaultName() {
+  const f = String(ctx.state.fileName || "").replace(/\.xlsx?$/i, "").replace(/[_-]+/g, " ").trim();
+  return f || `Piano del ${new Date().toLocaleDateString("it-IT")}`;
+}
+
+async function logout() {
+  if (acc.dirty) await saveNow(false);
+  try { await call("POST", "/auth/logout"); } catch { /* già uscito */ }
+  acc.user = null;
+  ctx.toast("Sei uscito. Il piano aperto resta in questo browser.");
+  renderAccount();
+}
+
+// ------------------------------------------------------------
+// Finestra «I miei piani»
+// ------------------------------------------------------------
+
+function dialog() {
+  let d = $("plans-dialog");
+  if (!d) {
+    d = ctx.h("dialog", { class: "plans-dialog", id: "plans-dialog", "aria-labelledby": "plans-title" });
+    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    document.body.append(d);
+  }
+  return d;
+}
+
+function askName(title, label, value) {
+  return new Promise((resolve) => {
+    const { h } = ctx;
+    const d = dialog();
+    const input = h("input", { type: "text", value, maxlength: "120", required: true, "aria-label": label });
+    const done = (v) => { d.close(); resolve(v); };
+    const form = h("form", { class: "plans-ask", onsubmit: (e) => { e.preventDefault(); const v = input.value.trim(); if (v) done(v); } },
+      h("h2", { id: "plans-title" }, title),
+      h("label", {}, label, input),
+      h("div", { class: "plans-ask-actions" },
+        h("button", { type: "button", class: "btn ghost", onclick: () => done(null) }, "Annulla"),
+        h("button", { type: "submit", class: "btn primary" }, title)));
+    d.onclose = () => resolve(null);
+    d.replaceChildren(form);
+    if (!d.open) d.showModal();
+    input.select();
+  });
+}
+
+export async function openPlans() {
+  if (!acc.user) { location.href = "/auth/google"; return; }
+  const { h } = ctx;
+  const d = dialog();
+  d.onclose = null;
+  const body = h("div", { class: "plans-body" }, h("p", { class: "muted" }, "Carico i tuoi piani…"));
+  const cloud = ctx.state.cloud;
+  d.replaceChildren(
+    h("header", { class: "plans-head" },
+      h("div", {}, h("h2", { id: "plans-title" }, "I miei piani"),
+        h("p", { class: "muted" }, "Salvati online nel tuo account: li apri da qualunque computer o telefono. Ogni piano tiene le versioni precedenti.")),
+      h("button", { type: "button", class: "btn ghost small", onclick: () => d.close() }, "Chiudi")),
+    h("div", { class: "plans-current" },
+      cloud
+        ? h("p", {}, "Il piano aperto è collegato a ", h("b", {}, cloud.name), ": le modifiche si salvano da sole.")
+        : h("p", {}, ctx.state.workouts.length ? "Il piano aperto è solo in questo browser." : "Nessun piano aperto."),
+      ctx.state.workouts.length
+        ? h("button", { type: "button", class: "btn primary small", onclick: async () => { await saveOnline(true); openPlans(); } },
+          cloud ? "Salva una nuova versione" : "Salva online il piano aperto")
+        : ""),
+    body,
+  );
+  if (!d.open) d.showModal();
+  try {
+    const { plans } = await call("GET", "/api/plans");
+    if (!plans.length) {
+      body.replaceChildren(h("p", { class: "plans-empty" }, "Non hai ancora piani online. Apri o crea un piano e premi «Salva online il piano aperto»."));
+      return;
+    }
+    body.replaceChildren(h("ul", { class: "plans-list" }, ...plans.map((p) => planItem(p))));
+  } catch (e) {
+    body.replaceChildren(h("p", { class: "gc-error" }, `Non riesco a leggere i piani: ${e.message}`));
+  }
+}
+
+function planItem(p) {
+  const { h } = ctx;
+  const isOpen = ctx.state.cloud?.id === p.id;
+  const versions = h("div", { class: "plans-versions", hidden: true });
+  const li = h("li", { class: `plans-item${isOpen ? " open" : ""}` },
+    h("div", { class: "plans-info" },
+      h("b", {}, p.name, isOpen ? h("span", { class: "plans-badge" }, "aperto") : ""),
+      h("span", { class: "muted" }, `${nWorkouts(p.workouts)}, modificato ${fmtWhen(p.updated_at)}`)),
+    h("div", { class: "plans-actions" },
+      isOpen ? "" : h("button", { type: "button", class: "btn small primary", onclick: () => openPlan(p.id) }, "Apri"),
+      h("button", { type: "button", class: "btn small ghost", onclick: () => toggleVersions(p, versions) }, `Versioni (${p.versions})`),
+      h("button", { type: "button", class: "btn small ghost", onclick: () => renamePlan(p) }, "Rinomina"),
+      h("button", { type: "button", class: "btn small ghost danger", onclick: (e) => deletePlan(p, e.currentTarget) }, "Elimina")),
+    versions);
+  return li;
+}
+
+async function toggleVersions(p, box) {
+  const { h } = ctx;
+  if (!box.hidden) { box.hidden = true; return; }
+  box.hidden = false;
+  box.replaceChildren(h("p", { class: "muted" }, "Carico le versioni…"));
+  try {
+    const { versions } = await call("GET", `/api/plans/${p.id}/versions`);
+    box.replaceChildren(h("ol", {}, ...versions.map((v, i) => h("li", {},
+      h("span", {}, i === 0 ? "Ultima: " : "", `${fmtWhen(v.updated_at)}, ${nWorkouts(v.workouts)}`),
+      i === 0 ? "" : h("button", { type: "button", class: "btn small ghost", onclick: () => openPlan(p.id, v.id) }, "Ripristina questa")))),
+    h("p", { class: "muted small" }, "Le modifiche fatte di seguito entro mezz'ora finiscono nella stessa versione. Ripristinandone una vecchia, diventa l'ultima e le altre restano."));
+  } catch (e) {
+    box.replaceChildren(h("p", { class: "gc-error" }, e.message));
+  }
+}
+
+async function openPlan(id, versionId = null) {
+  const current = ctx.state;
+  if (current.workouts.length && !current.cloud && !(await confirmStep(
+    "Il piano aperto è solo in questo browser: aprendone un altro lo perdi. Salvalo prima online o in Excel, se ti serve.", "Apri comunque"))) return;
+  if (acc.dirty) await saveNow(false);
+  try {
+    const r = await call("GET", versionId ? `/api/plans/${id}/versions/${versionId}` : `/api/plans/${id}`);
+    if (!r.data) throw new Error("piano vuoto");
+    ctx.load(r.data, { id: r.id, name: r.name });
+    acc.savedAt = r.version?.updated_at || null;
+    acc.error = "";
+    dialog().close();
+    if (versionId) {
+      await saveNow(true); // la versione ripristinata diventa l'ultima
+      ctx.toast(`«${r.name}»: ripristinata la versione salvata ${fmtWhen(r.version.updated_at)}.`);
+    } else {
+      ctx.toast(`Aperto «${r.name}».`);
+    }
+    renderCloudState();
+  } catch (e) {
+    ctx.toast(`Non riesco ad aprire il piano: ${e.message}`);
+  }
+}
+
+async function renamePlan(p) {
+  const name = await askName("Rinomina", "Nuovo nome", p.name);
+  if (name && name !== p.name) {
+    try {
+      await call("PUT", `/api/plans/${p.id}`, { name });
+      if (ctx.state.cloud?.id === p.id) { ctx.state.cloud.name = name; ctx.flush(); }
+    } catch (e) { ctx.toast(e.message); }
+  }
+  openPlans();
+}
+
+async function deletePlan(p, btn) {
+  // secondo clic per confermare, senza finestre del browser
+  if (btn.dataset.confirm !== "1") {
+    btn.dataset.confirm = "1";
+    btn.textContent = "Conferma: elimina";
+    setTimeout(() => { if (btn.isConnected) { btn.dataset.confirm = ""; btn.textContent = "Elimina"; } }, 4000);
+    return;
+  }
+  try {
+    await call("DELETE", `/api/plans/${p.id}`);
+    if (ctx.state.cloud?.id === p.id) { ctx.state.cloud = null; ctx.flush(); renderCloudState(); }
+    ctx.toast(`Eliminato «${p.name}» e le sue versioni. Il piano aperto nel browser resta.`);
+  } catch (e) { ctx.toast(e.message); }
+  openPlans();
+}
+
+function confirmStep(text, okLabel) {
+  return new Promise((resolve) => {
+    const { h } = ctx;
+    const d = dialog();
+    const done = (v) => { d.onclose = null; resolve(v); };
+    d.onclose = () => done(false);
+    d.replaceChildren(h("div", { class: "plans-ask" },
+      h("h2", { id: "plans-title" }, "Sei sicuro?"), h("p", {}, text),
+      h("div", { class: "plans-ask-actions" },
+        h("button", { type: "button", class: "btn ghost", onclick: () => { done(false); openPlans(); } }, "Annulla"),
+        h("button", { type: "button", class: "btn primary", onclick: () => done(true) }, okLabel))));
+    if (!d.open) d.showModal();
+  });
+}
+
+async function confirmDeleteAccount() {
+  const { h } = ctx;
+  const d = dialog();
+  const check = h("input", { type: "checkbox" });
+  const btn = h("button", { type: "button", class: "btn danger-solid", disabled: true, onclick: async () => {
+    try {
+      await call("DELETE", "/api/account");
+      acc.user = null;
+      ctx.state.cloud = null;
+      ctx.flush();
+      d.close();
+      renderAccount();
+      ctx.toast("Account eliminato con tutti i piani online. Il piano aperto resta in questo browser.");
+    } catch (e) { ctx.toast(e.message); }
+  } }, "Elimina account e piani");
+  check.addEventListener("change", () => { btn.disabled = !check.checked; });
+  d.onclose = null;
+  d.replaceChildren(h("div", { class: "plans-ask" },
+    h("h2", { id: "plans-title" }, "Elimina il mio account"),
+    h("p", {}, "Cancella il tuo account e tutti i piani salvati online, con tutte le versioni. Non si può annullare. Gli Excel sul tuo computer e il piano aperto in questo browser non vengono toccati."),
+    h("label", { class: "check-inline" }, check, "Ho capito, elimina tutto"),
+    h("div", { class: "plans-ask-actions" }, h("button", { type: "button", class: "btn ghost", onclick: () => d.close() }, "Annulla"), btn)));
+  if (!d.open) d.showModal();
+}
+
+/** Il piano aperto è cambiato del tutto (nuovo piano, Excel aperto): non è più collegato a quello online. */
+export function planReplaced() {
+  clearTimeout(acc.timer);
+  acc.dirty = false;
+  acc.error = "";
+  acc.savedAt = null;
+  renderCloudState();
+}

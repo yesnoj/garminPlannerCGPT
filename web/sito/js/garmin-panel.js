@@ -12,6 +12,7 @@ import { detect, call, GarminError } from "./garmin.js";
 import { fmtDuration, fmtKm } from "./profile.js";
 import { initDetail, showDetail } from "./garmin-detail.js";
 import { garminToDsl } from "./garmin-data.js";
+import { openMenu } from "./menu.js";
 
 let ctx = null; // { state, h, toast, persist, select, showTab, renderList, renderEditor }
 const $ = (id) => document.getElementById(id);
@@ -349,6 +350,7 @@ function renderCalendar() {
         type: "button", class: `gc-item activity${isSel(it) ? " sel" : ""}`,
         title: `${it.title}${activityText(it) ? `\n${activityText(it)}` : ""}`,
         onclick: () => pick({ kind: "garmin", item: it }),
+        oncontextmenu: (e) => calMenu(e, { kind: "garmin", item: it }),
       }, h("span", { class: "gc-tick", "aria-hidden": "true" }, "✓"), it.title));
     }
     for (const it of gItems.filter((i) => i.itemType === "workout")) {
@@ -360,6 +362,7 @@ function renderCalendar() {
         title: `${it.title}\nProgrammato su Garmin${row ? ", dal tuo piano" : ""}${changed ? " (modificato: da aggiornare)" : ""}\nTrascinalo su un altro giorno per spostarlo`,
         onclick: () => pick({ kind: "garmin", item: it }),
         onpointerdown: (e) => calPress(e, { kind: "garmin", item: it }),
+        oncontextmenu: (e) => calMenu(e, { kind: "garmin", item: it }),
       }, it.title));
     }
     for (const row of plan.get(key) || []) {
@@ -372,6 +375,7 @@ function renderCalendar() {
         title: `${row.Description || "(senza nome)"}\nDal piano: ${missing ? "non è nel calendario Garmin" : STATE_TEXT[st]}\nTrascinalo su un altro giorno per cambiare la data`,
         onclick: () => pick({ kind: "plan", row }),
         onpointerdown: (e) => calPress(e, { kind: "plan", row }),
+        oncontextmenu: (e) => calMenu(e, { kind: "plan", row }),
       }, String(row.Description || "(senza nome)")));
     }
     grid.append(cell);
@@ -380,6 +384,71 @@ function renderCalendar() {
   $("gc-cal-note").textContent = conn.status !== "ok"
     ? "Senza collegamento vedi solo gli allenamenti del piano (trascinali per cambiare data)."
     : cal.loading ? "Carico il calendario Garmin…" : cal.error || "";
+}
+
+// ------------------------------------------------------------
+// Menu del tasto destro sugli elementi del calendario
+// ------------------------------------------------------------
+
+function calMenu(e, sel) {
+  e.preventDefault();
+  if (cdrag) return;
+  selected = sel;
+  // evidenzia senza ridisegnare il calendario (ridisegnarlo farebbe scorrere e chiudere il menu)
+  for (const el of document.querySelectorAll("#gc-grid .gc-item.sel")) el.classList.remove("sel");
+  e.currentTarget?.classList.add("sel");
+  const online = conn.status === "ok" && !busy;
+  const offlineHint = conn.status === "ok" ? "" : "serve Garmin collegato";
+  const items = [{ label: "Dettagli", action: () => pick(sel) }];
+
+  if (sel.kind === "garmin" && sel.item.itemType === "activity") {
+    items.push({ label: "Apri su Garmin Connect", action: () => window.open(`https://connect.garmin.com/modern/activity/${sel.item.id}`, "_blank", "noopener") });
+  } else if (sel.kind === "garmin") {
+    const it = sel.item;
+    const row = linkedRow(it);
+    const changed = row && rowGarminState(row) === "changed";
+    if (row) items.push({ label: "Apri nel piano", action: () => openInPlan(row) });
+    else items.push({ label: "Copia nel piano", hint: offlineHint, disabled: !online, action: () => importFromGarmin(it) });
+    if (changed) items.push({ label: "Aggiorna su Garmin", hint: offlineHint, disabled: !online, action: () => uploadRows([row], "Aggiornamento") });
+    items.push({ label: "Apri su Garmin Connect", action: () => window.open(`https://connect.garmin.com/modern/workout/${idOf(it.workoutId)}`, "_blank", "noopener") });
+    items.push("-");
+    items.push({ label: "Togli dal calendario", hint: offlineHint || "resta su Garmin", disabled: !online, action: () => unscheduleItem(it) });
+    items.push({ label: "Elimina da Garmin Connect", hint: offlineHint, disabled: !online, danger: true, action: () => deleteItem(it) });
+    if (row) items.push({ label: "Elimina dal piano", danger: true, action: () => removeFromPlan(row) });
+  } else {
+    const row = sel.row;
+    const st = rowGarminState(row);
+    const missing = Boolean(cal.items) && st === "ok";
+    items.push({ label: "Apri nel piano", action: () => openInPlan(row) });
+    if (st === "invalid") items.push({ label: "Ha errori: correggilo nel piano", disabled: true, action: () => {} });
+    else if (st !== "ok" || missing) {
+      items.push({ label: missing ? "Ripianifica su Garmin" : st === "changed" ? "Aggiorna su Garmin" : "Carica e pianifica su Garmin",
+        hint: offlineHint, disabled: !online, action: () => uploadRows([row], "Caricamento") });
+    }
+    items.push({ label: "Duplica nello stesso giorno", action: () => { ctx.duplicateRow(row); renderAll(); } });
+    items.push("-");
+    items.push({ label: "Elimina dal piano", hint: isBlank(row.WorkoutId) ? "" : "su Garmin resta", danger: true, action: () => removeFromPlan(row) });
+  }
+  openMenu(e, items);
+}
+
+async function importFromGarmin(item) {
+  try {
+    const w = await call("getWorkout", { workoutId: idOf(item.workoutId) });
+    importWorkout(w, item);
+  } catch (err) {
+    ctx.toast(`Non riesco a leggere l'allenamento da Garmin: ${err.message}`);
+  }
+}
+
+function removeFromPlan(row) {
+  const name = isBlank(row.Description) ? "questo allenamento" : `«${row.Description}»`;
+  const note = isBlank(row.WorkoutId) ? "" : "\nSu Garmin Connect resta: per toglierlo anche da lì usa «Elimina da Garmin Connect».";
+  if (!window.confirm(`Eliminare ${name} dal piano?${note}`)) return;
+  if (selected?.row === row) selected = null;
+  ctx.deleteRow(row);
+  renderAll();
+  ctx.toast("Eliminato dal piano.");
 }
 
 const isSel = (it) => selected?.kind === "garmin" && selected.item.id === it.id && selected.item.itemType === it.itemType;
@@ -441,7 +510,7 @@ function renderSide(label = null) {
   side.append(sync);
 
   side.append(h("p", { class: "muted gc-hint" },
-    "Clicca un allenamento o un'attività nel calendario per vederne i dettagli; trascinalo per spostarlo."));
+    "Clicca un allenamento o un'attività nel calendario per vederne i dettagli, trascinalo per spostarlo, tasto destro per eliminarlo, toglierlo dal calendario o duplicarlo."));
 }
 
 /** Un allenamento che c'è su Garmin ma non nel piano diventa una riga del piano (testo DSL). */
