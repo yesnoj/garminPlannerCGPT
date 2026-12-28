@@ -4,7 +4,7 @@ JSON Garmin prodotto da dsl_parser.py, oppure il messaggio d'errore.
 Il test JavaScript (dsl.test.mjs) deve produrre esattamente lo stesso risultato.
 
 Uso (da qualsiasi cartella):
-    python3 web/tests/make_reference.py
+    python3 web/test/make_reference.py
 """
 import glob
 import json
@@ -14,7 +14,7 @@ import sys
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "desktop"))
+sys.path.insert(0, os.path.join(ROOT, "pc", "app"))
 import dsl_parser  # noqa: E402
 
 BASE_PARAMS = [
@@ -108,7 +108,7 @@ def run(steps, params, row_extra=None, prefix=False):
 
 def excel_cases():
     cases = []
-    for path in sorted(glob.glob(os.path.join(ROOT, "examples", "*.xlsx"))):
+    for path in sorted(glob.glob(os.path.join(ROOT, "esempi", "*.xlsx"))):
         try:
             w = pd.read_excel(path, sheet_name="Workouts")
         except Exception:

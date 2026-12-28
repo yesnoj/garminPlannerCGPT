@@ -1,12 +1,9 @@
-# -*- coding: utf-8 -*-
-
 """
-Training Planner - MULTI-SPORT GUI con Editor Visuale
-Versione completa con supporto per Running, Cycling e Swimming.
-Include preset specifici per ogni sport e gestione zone multi-sport.
+Training Planner - Advanced GUI con Editor Visuale
+Versione alternativa user-friendly con drag-and-drop per la costruzione degli allenamenti.
 """
 import os as _os, sys as _sys
-_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))  # moduli nella cartella principale
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "app"))  # moduli in pc/app
 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
@@ -33,325 +30,158 @@ from download_dialog import show_download_dialog
 # PRESET LIBRARY - Blocchi predefiniti comuni
 # ============================================================================
 
-# ============================================================================
-# PRESET LIBRARY - Blocchi predefiniti MULTI-SPORT
-# ============================================================================
-
-# Preset organizzati per sport
-PRESET_BLOCKS_BY_SPORT = {
-    "RUNNING": {
-        "🔥 Warmup 10min Z2": {
-            "type": "warmup",
-            "duration": "10min",
-            "target": "Z2",
-            "icon": "🔥"
-        },
-        "🔥 Warmup 15min Z2": {
-            "type": "warmup",
-            "duration": "15min",
-            "target": "Z2",
-            "icon": "🔥"
-        },
-        "⚡ 5min @ Z4": {
-            "type": "interval",
-            "duration": "5min",
-            "target": "Z4",
-            "icon": "⚡"
-        },
-        "🚀 1min @ Z5": {
-            "type": "interval",
-            "duration": "1min",
-            "target": "Z5",
-            "icon": "🚀"
-        },
-        "🏃 400m @ Z5": {
-            "type": "interval",
-            "duration": "400m",
-            "target": "Z5",
-            "icon": "🏃"
-        },
-        "🏃 1km @ Z4": {
-            "type": "interval",
-            "duration": "1km",
-            "target": "Z4",
-            "icon": "🏃"
-        },
-        "🧘 Recovery 2min Z1": {
-            "type": "recovery",
-            "duration": "2min",
-            "target": "Z1",
-            "icon": "🧘"
-        },
-        "❄️ Cooldown 10min Z1": {
-            "type": "cooldown",
-            "duration": "10min",
-            "target": "Z1",
-            "icon": "❄️"
-        },
+PRESET_BLOCKS = {
+    "Warmup 10min Z2": {
+        "type": "warmup",
+        "duration": "10min",
+        "target": "Z2",
+        "icon": "🔥"
     },
-    
-    "CYCLING": {
-        "🔥 Warmup 15min Power_Z2": {
-            "type": "warmup",
-            "duration": "15min",
-            "target": "Power_Z2",
-            "icon": "🔥"
-        },
-        "⚡ 8min @ Power_Z4 (FTP)": {
-            "type": "interval",
-            "duration": "8min",
-            "target": "Power_Z4",
-            "icon": "⚡"
-        },
-        "💪 10min @ Power_Z3 (Sweet Spot)": {
-            "type": "interval",
-            "duration": "10min",
-            "target": "Power_Z3",
-            "icon": "💪"
-        },
-        "🚀 5min @ Power_Z5 (VO2max)": {
-            "type": "interval",
-            "duration": "5min",
-            "target": "Power_Z5",
-            "icon": "🚀"
-        },
-        "🔁 3min @ Cadence_Sprint": {
-            "type": "interval",
-            "duration": "3min",
-            "target": "Cadence_Sprint",
-            "icon": "🔁"
-        },
-        "🧘 Recovery 4min Power_Z1": {
-            "type": "recovery",
-            "duration": "4min",
-            "target": "Power_Z1",
-            "icon": "🧘"
-        },
-        "❄️ Cooldown 10min Power_Z1": {
-            "type": "cooldown",
-            "duration": "10min",
-            "target": "Power_Z1",
-            "icon": "❄️"
-        },
+    "Warmup 15min Z2": {
+        "type": "warmup",
+        "duration": "15min",
+        "target": "Z2",
+        "icon": "🔥"
     },
-    
-    "SWIMMING": {
-        "🔥 Warmup 400m Swim_Z1": {
-            "type": "warmup",
-            "duration": "400m",
-            "target": "Swim_Z1",
-            "icon": "🔥"
-        },
-        "⚡ 200m @ Swim_Z3 (Tempo)": {
-            "type": "interval",
-            "duration": "200m",
-            "target": "Swim_Z3",
-            "icon": "⚡"
-        },
-        "💪 100m @ Swim_Z4 (Threshold)": {
-            "type": "interval",
-            "duration": "100m",
-            "target": "Swim_Z4",
-            "icon": "💪"
-        },
-        "🚀 50m @ Swim_Z5 (Sprint)": {
-            "type": "interval",
-            "duration": "50m",
-            "target": "Swim_Z5",
-            "icon": "🚀"
-        },
-        "🧘 100m @ swim_easy": {
-            "type": "recovery",
-            "duration": "100m",
-            "target": "swim_easy",
-            "icon": "🧘"
-        },
-        "❄️ Cooldown 200m Swim_Z1": {
-            "type": "cooldown",
-            "duration": "200m",
-            "target": "Swim_Z1",
-            "icon": "❄️"
-        },
+    "Cooldown 5min Z1": {
+        "type": "cooldown",
+        "duration": "5min",
+        "target": "Z1",
+        "icon": "❄️"
     },
-    
-    "COMMON": {
-        "⏸️ Rest 2min": {
-            "type": "rest",
-            "duration": "2min",
-            "target": "",
-            "icon": "⏸️"
-        },
-        "⏸️ Rest 60sec": {
-            "type": "rest",
-            "duration": "60sec",
-            "target": "",
-            "icon": "⏸️"
-        },
-        "⏸️ Rest 30sec": {
-            "type": "rest",
-            "duration": "30sec",
-            "target": "",
-            "icon": "⏸️"
-        },
-        "👆 Lap Button": {
-            "type": "interval",
-            "duration": "lap-button",
-            "target": "open",
-            "icon": "👆"
-        },
+    "Cooldown 10min Z1": {
+        "type": "cooldown",
+        "duration": "10min",
+        "target": "Z1",
+        "icon": "❄️"
+    },
+    "5min @ Z4": {
+        "type": "interval",
+        "duration": "5min",
+        "target": "Z4",
+        "icon": "⚡"
+    },
+    "1min @ Z5": {
+        "type": "interval",
+        "duration": "1min",
+        "target": "Z5",
+        "icon": "🚀"
+    },
+    "400m @ Z5": {
+        "type": "interval",
+        "duration": "400m",
+        "target": "Z5",
+        "icon": "🏃"
+    },
+    "1km @ Z4": {
+        "type": "interval",
+        "duration": "1km",
+        "target": "Z4",
+        "icon": "🏃"
+    },
+    "Recovery 2min Z1": {
+        "type": "recovery",
+        "duration": "2min",
+        "target": "Z1",
+        "icon": "🧘"
+    },
+    "Recovery 90sec": {
+        "type": "recovery",
+        "duration": "90sec",
+        "target": "open",
+        "icon": "🧘"
+    },
+    "Rest 2min": {
+        "type": "rest",
+        "duration": "2min",
+        "target": "",
+        "icon": "⏸️"
+    },
+    "Rest 60sec": {
+        "type": "rest",
+        "duration": "60sec",
+        "target": "",
+        "icon": "⏸️"
+    },
+    "Lap Button": {
+        "type": "interval",
+        "duration": "lap-button",
+        "target": "open",
+        "icon": "👆"
     }
 }
 
-# Compatibilità: mantieni PRESET_BLOCKS per codice esistente
-PRESET_BLOCKS = {}
-for sport_blocks in PRESET_BLOCKS_BY_SPORT.values():
-    PRESET_BLOCKS.update(sport_blocks)
-
-# Repeat blocks predefiniti MULTI-SPORT
-PRESET_REPEAT_BLOCKS_BY_SPORT = {
-    "RUNNING": {
-        "🔁 4x (1km Z4 + 2min rec)": {
-            "repetitions": 4,
-            "steps": [
-                {"type": "interval", "duration": "1km", "target": "Z4"},
-                {"type": "recovery", "duration": "2min", "target": "Z1"}
-            ],
-            "icon": "🔁",
-            "description": "Running: Ripetute classiche 4x1km"
-        },
-        "🔁 6x (400m Z5 + 90sec rest)": {
-            "repetitions": 6,
-            "steps": [
-                {"type": "interval", "duration": "400m", "target": "Z5"},
-                {"type": "rest", "duration": "90sec", "target": ""}
-            ],
-            "icon": "🔁",
-            "description": "Running: Sprint brevi 6x400m"
-        },
-        "🔁 10x (200m Z5 + 60sec rest)": {
-            "repetitions": 10,
-            "steps": [
-                {"type": "interval", "duration": "200m", "target": "Z5"},
-                {"type": "rest", "duration": "60sec", "target": ""}
-            ],
-            "icon": "🔁",
-            "description": "Running: Sprint molto brevi"
-        },
-        "🔁 2x [6x (1min Z5 + 1min rec) + 3min rest]": {
-            "repetitions": 2,
-            "steps": [
-                {
-                    "type": "nested_repeat",
-                    "repetitions": 6,
-                    "steps": [
-                        {"type": "interval", "duration": "1min", "target": "Z5"},
-                        {"type": "recovery", "duration": "1min", "target": "Z1"}
-                    ]
-                },
-                {"type": "rest", "duration": "3min", "target": ""}
-            ],
-            "icon": "🔁",
-            "description": "Running: 2 serie da 6 ripetute"
-        },
+# Repeat blocks predefiniti
+PRESET_REPEAT_BLOCKS = {
+    "4x (1km Z4 + 2min rec)": {
+        "repetitions": 4,
+        "steps": [
+            {"type": "interval", "duration": "1km", "target": "Z4"},
+            {"type": "recovery", "duration": "2min", "target": "Z1"}
+        ],
+        "icon": "🔁",
+        "description": "Ripetute classiche 4x1km"
     },
-    
-    "CYCLING": {
-        "🔁 4x (8min Power_Z4 + 4min rec)": {
-            "repetitions": 4,
-            "steps": [
-                {"type": "interval", "duration": "8min", "target": "Power_Z4"},
-                {"type": "recovery", "duration": "4min", "target": "Power_Z1"}
-            ],
-            "icon": "🔁",
-            "description": "Cycling: FTP intervals classici"
-        },
-        "🔁 3x (10min Power_Z3 + 5min rec)": {
-            "repetitions": 3,
-            "steps": [
-                {"type": "interval", "duration": "10min", "target": "Power_Z3"},
-                {"type": "recovery", "duration": "5min", "target": "Power_Z1"}
-            ],
-            "icon": "🔁",
-            "description": "Cycling: Sweet spot intervals"
-        },
-        "🔁 6x (3min Cadence_Sprint + 2min easy)": {
-            "repetitions": 6,
-            "steps": [
-                {"type": "interval", "duration": "3min", "target": "Cadence_Sprint"},
-                {"type": "recovery", "duration": "2min", "target": "Cadence_Easy"}
-            ],
-            "icon": "🔁",
-            "description": "Cycling: Cadence drills"
-        },
-        "🔁 3x [4x (2min Power_Z5 + 2min rec) + 5min rest]": {
-            "repetitions": 3,
-            "steps": [
-                {
-                    "type": "nested_repeat",
-                    "repetitions": 4,
-                    "steps": [
-                        {"type": "interval", "duration": "2min", "target": "Power_Z5"},
-                        {"type": "recovery", "duration": "2min", "target": "Power_Z2"}
-                    ]
-                },
-                {"type": "rest", "duration": "5min", "target": ""}
-            ],
-            "icon": "🔁",
-            "description": "Cycling: VO2max intervals"
-        },
+    "6x (400m Z5 + 90sec rest)": {
+        "repetitions": 6,
+        "steps": [
+            {"type": "interval", "duration": "400m", "target": "Z5"},
+            {"type": "rest", "duration": "90sec", "target": ""}
+        ],
+        "icon": "🔁",
+        "description": "Sprint brevi 6x400m"
     },
-    
-    "SWIMMING": {
-        "🔁 6x (100m Swim_Z4 + 20sec rest)": {
-            "repetitions": 6,
-            "steps": [
-                {"type": "interval", "duration": "100m", "target": "Swim_Z4"},
-                {"type": "rest", "duration": "20sec", "target": ""}
-            ],
-            "icon": "🔁",
-            "description": "Swimming: Threshold set"
-        },
-        "🔁 10x (50m Swim_Z5 + 30sec rest)": {
-            "repetitions": 10,
-            "steps": [
-                {"type": "interval", "duration": "50m", "target": "Swim_Z5"},
-                {"type": "rest", "duration": "30sec", "target": ""}
-            ],
-            "icon": "🔁",
-            "description": "Swimming: Sprint set"
-        },
-        "🔁 4x (200m Swim_Z3 + 45sec rest)": {
-            "repetitions": 4,
-            "steps": [
-                {"type": "interval", "duration": "200m", "target": "Swim_Z3"},
-                {"type": "rest", "duration": "45sec", "target": ""}
-            ],
-            "icon": "🔁",
-            "description": "Swimming: Tempo intervals"
-        },
-        "🔁 3x [4x (25m Swim_Z5 + 15sec) + 60sec rest]": {
-            "repetitions": 3,
-            "steps": [
-                {
-                    "type": "nested_repeat",
-                    "repetitions": 4,
-                    "steps": [
-                        {"type": "interval", "duration": "25m", "target": "Swim_Z5"},
-                        {"type": "rest", "duration": "15sec", "target": ""}
-                    ]
-                },
-                {"type": "rest", "duration": "60sec", "target": ""}
-            ],
-            "icon": "🔁",
-            "description": "Swimming: Sprint short bursts"
-        },
+    "8x (200m Z5 + 60sec rest)": {
+        "repetitions": 8,
+        "steps": [
+            {"type": "interval", "duration": "200m", "target": "Z5"},
+            {"type": "rest", "duration": "60sec", "target": ""}
+        ],
+        "icon": "🔁",
+        "description": "Sprint molto brevi"
+    },
+    "5x (5min Z4 + 2min rec)": {
+        "repetitions": 5,
+        "steps": [
+            {"type": "interval", "duration": "5min", "target": "Z4"},
+            {"type": "recovery", "duration": "2min", "target": "Z1"}
+        ],
+        "icon": "🔁",
+        "description": "Ripetute medie temporali"
+    },
+    "2x [6x (1min Z5 + 1min rec) + 3min rest]": {
+        "repetitions": 2,
+        "steps": [
+            {
+                "type": "nested_repeat",
+                "repetitions": 6,
+                "steps": [
+                    {"type": "interval", "duration": "1min", "target": "Z5"},
+                    {"type": "recovery", "duration": "1min", "target": "Z1"}
+                ]
+            },
+            {"type": "rest", "duration": "3min", "target": ""}
+        ],
+        "icon": "🔁🔁",
+        "description": "Ripetizioni annidate: 2 serie da 6 ripetute"
+    },
+    "3x [4x (30sec Z5 + 30sec rec) + 2min rest]": {
+        "repetitions": 3,
+        "steps": [
+            {
+                "type": "nested_repeat",
+                "repetitions": 4,
+                "steps": [
+                    {"type": "interval", "duration": "30sec", "target": "Z5"},
+                    {"type": "recovery", "duration": "30sec", "target": "Z1"}
+                ]
+            },
+            {"type": "rest", "duration": "2min", "target": ""}
+        ],
+        "icon": "🔁🔁",
+        "description": "Ripetizioni annidate: 3 serie da 4 sprint"
     }
 }
-
-# Compatibilità: mantieni PRESET_REPEAT_BLOCKS per codice esistente
-PRESET_REPEAT_BLOCKS = {}
-for sport_blocks in PRESET_REPEAT_BLOCKS_BY_SPORT.values():
-    PRESET_REPEAT_BLOCKS.update(sport_blocks)
 
 
 # ============================================================================
@@ -378,16 +208,15 @@ class WorkoutStep:
             return f"{indent_str}{self.step_type}: {self.duration}"
     
     def get_icon(self) -> str:
-            """Ritorna l'icona rappresentativa dello step."""
-            icons = {
-                "warmup": "🔥",
-                "cooldown": "❄️",
-                "interval": "⚡",
-                "recovery": "🧘",
-                "rest": "⏸️"
-            }
-            return icons.get(self.step_type, "▪️")
-
+        """Ritorna l'icona rappresentativa dello step."""
+        icons = {
+            "warmup": "🔥",
+            "cooldown": "❄️",
+            "interval": "⚡",
+            "recovery": "🧘",
+            "rest": "⏸️"
+        }
+        return icons.get(self.step_type, "▪️")
     
     def get_display_text(self) -> str:
         """Testo da mostrare nella lista visuale."""
@@ -492,7 +321,6 @@ class VisualWorkoutBuilder(tk.Toplevel):
         ttk.Separator(toolbar, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=10)
         ttk.Button(toolbar, text="🔁 Aggiungi Repeat Block", command=self._add_repeat_block).pack(side=tk.LEFT, padx=2)
         ttk.Button(toolbar, text="📄 Mostra DSL", command=self._show_dsl).pack(side=tk.LEFT, padx=2)
-
         
         # Main container
         main_container = ttk.PanedWindow(self, orient=tk.HORIZONTAL)
@@ -549,129 +377,49 @@ class VisualWorkoutBuilder(tk.Toplevel):
         ttk.Button(btn_frame, text="⬅️ Riduci Indent", command=self._decrease_indent).pack(side=tk.LEFT, padx=2)
     
     def _populate_preset_library(self):
-        """Popola la libreria di preset MULTI-SPORT organizzata per sport."""
-        
-        # ========== RUNNING ==========
+        """Popola la libreria di preset."""
+        # Sezione: Step singoli
         ttk.Label(
             self.preset_frame,
-            text="🏃 RUNNING",
-            font=("", 10, "bold"),
-            foreground="blue"
+            text="▼ STEP SINGOLI",
+            font=("", 9, "bold")
         ).pack(fill=tk.X, pady=(5, 2))
         
-        for name, config in PRESET_BLOCKS_BY_SPORT["RUNNING"].items():
+        for name, config in PRESET_BLOCKS.items():
             btn = ttk.Button(
                 self.preset_frame,
-                text=name,
+                text=f"{config['icon']} {name}",
                 command=lambda c=config: self._add_preset_step(c),
-                width=35
+                width=30
             )
-            btn.pack(fill=tk.X, pady=1, padx=5)
+            btn.pack(fill=tk.X, pady=2)
         
-        # Running repeat blocks
-        for name, config in PRESET_REPEAT_BLOCKS_BY_SPORT["RUNNING"].items():
+        # Separatore
+        ttk.Separator(self.preset_frame, orient=tk.HORIZONTAL).pack(fill=tk.X, pady=10)
+        
+        # Sezione: Repeat blocks
+        ttk.Label(
+            self.preset_frame,
+            text="▼ BLOCCHI REPEAT",
+            font=("", 9, "bold")
+        ).pack(fill=tk.X, pady=(5, 2))
+        
+        for name, config in PRESET_REPEAT_BLOCKS.items():
             btn = ttk.Button(
                 self.preset_frame,
-                text=name,
+                text=f"{config['icon']} {name}",
                 command=lambda c=config: self._add_preset_repeat(c),
-                width=35
+                width=30
             )
-            btn.pack(fill=tk.X, pady=1, padx=5)
+            btn.pack(fill=tk.X, pady=2)
+            
+            # Descrizione sotto il bottone
             ttk.Label(
                 self.preset_frame,
                 text=config['description'],
                 font=("", 7),
                 foreground="gray"
-            ).pack(fill=tk.X, padx=10)
-        
-        ttk.Separator(self.preset_frame, orient=tk.HORIZONTAL).pack(fill=tk.X, pady=8)
-        
-        # ========== CYCLING ==========
-        ttk.Label(
-            self.preset_frame,
-            text="🚴 CYCLING",
-            font=("", 10, "bold"),
-            foreground="green"
-        ).pack(fill=tk.X, pady=(5, 2))
-        
-        for name, config in PRESET_BLOCKS_BY_SPORT["CYCLING"].items():
-            btn = ttk.Button(
-                self.preset_frame,
-                text=name,
-                command=lambda c=config: self._add_preset_step(c),
-                width=35
-            )
-            btn.pack(fill=tk.X, pady=1, padx=5)
-        
-        # Cycling repeat blocks
-        for name, config in PRESET_REPEAT_BLOCKS_BY_SPORT["CYCLING"].items():
-            btn = ttk.Button(
-                self.preset_frame,
-                text=name,
-                command=lambda c=config: self._add_preset_repeat(c),
-                width=35
-            )
-            btn.pack(fill=tk.X, pady=1, padx=5)
-            ttk.Label(
-                self.preset_frame,
-                text=config['description'],
-                font=("", 7),
-                foreground="gray"
-            ).pack(fill=tk.X, padx=10)
-        
-        ttk.Separator(self.preset_frame, orient=tk.HORIZONTAL).pack(fill=tk.X, pady=8)
-        
-        # ========== SWIMMING ==========
-        ttk.Label(
-            self.preset_frame,
-            text="🏊 SWIMMING",
-            font=("", 10, "bold"),
-            foreground="teal"
-        ).pack(fill=tk.X, pady=(5, 2))
-        
-        for name, config in PRESET_BLOCKS_BY_SPORT["SWIMMING"].items():
-            btn = ttk.Button(
-                self.preset_frame,
-                text=name,
-                command=lambda c=config: self._add_preset_step(c),
-                width=35
-            )
-            btn.pack(fill=tk.X, pady=1, padx=5)
-        
-        # Swimming repeat blocks
-        for name, config in PRESET_REPEAT_BLOCKS_BY_SPORT["SWIMMING"].items():
-            btn = ttk.Button(
-                self.preset_frame,
-                text=name,
-                command=lambda c=config: self._add_preset_repeat(c),
-                width=35
-            )
-            btn.pack(fill=tk.X, pady=1, padx=5)
-            ttk.Label(
-                self.preset_frame,
-                text=config['description'],
-                font=("", 7),
-                foreground="gray"
-            ).pack(fill=tk.X, padx=10)
-        
-        ttk.Separator(self.preset_frame, orient=tk.HORIZONTAL).pack(fill=tk.X, pady=8)
-        
-        # ========== COMMON (Rest, Lap Button) ==========
-        ttk.Label(
-            self.preset_frame,
-            text="🧩 COMMON",
-            font=("", 10, "bold"),
-            foreground="gray"
-        ).pack(fill=tk.X, pady=(5, 2))
-        
-        for name, config in PRESET_BLOCKS_BY_SPORT["COMMON"].items():
-            btn = ttk.Button(
-                self.preset_frame,
-                text=name,
-                command=lambda c=config: self._add_preset_step(c),
-                width=35
-            )
-            btn.pack(fill=tk.X, pady=1, padx=5)
+            ).pack(fill=tk.X, padx=5)
     
     def _add_preset_step(self, config: Dict[str, str]):
         """Aggiunge uno step preset al workout."""
@@ -1235,7 +983,7 @@ class StepEditorDialog(tk.Toplevel):
         btn_frame = ttk.Frame(self)
         btn_frame.pack(fill=tk.X, padx=10, pady=10)
         
-        ttk.Button(btn_frame, text="[SAVE] Salva", command=self._save).pack(side=tk.RIGHT, padx=2)
+        ttk.Button(btn_frame, text="💾 Salva", command=self._save).pack(side=tk.RIGHT, padx=2)
         ttk.Button(btn_frame, text="❌ Annulla", command=self.destroy).pack(side=tk.RIGHT, padx=2)
     
     def _save(self):
@@ -1296,7 +1044,6 @@ class LoadingDialog:
 # ============================================================================
 # NEW WORKOUT DIALOG
 # ============================================================================
-
 
 
 class NewWorkoutDialog(tk.Toplevel):
@@ -1394,11 +1141,9 @@ class NewWorkoutDialog(tk.Toplevel):
         # Buttons
         btn_frame = ttk.Frame(self)
         btn_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
-
-        ttk.Button(btn_frame, text="✅Crea", command=self._create, width=10).pack(side=tk.RIGHT, padx=2, pady=10)
-        ttk.Button(btn_frame, text="❌Annulla", command=self.destroy, width=10).pack(side=tk.RIGHT, padx=2, pady=10)
         
-
+        ttk.Button(btn_frame, text="✅ Crea", command=self._create).pack(side=tk.RIGHT, padx=2)
+        ttk.Button(btn_frame, text="❌ Annulla", command=self.destroy).pack(side=tk.RIGHT, padx=2)
     
     def _create(self):
         """Crea il workout."""
@@ -1449,8 +1194,7 @@ class TrainingPlannerAdvancedGUI:
     
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Training Planner - Multi-Sport Edition 🏃🚴🏊")
-
+        self.root.title("Training Planner - Advanced Edition")
         
         self.excel_path: Optional[str] = None
         self.df_workouts: Optional[pd.DataFrame] = None
@@ -1475,7 +1219,6 @@ class TrainingPlannerAdvancedGUI:
         
         self.lbl_file = ttk.Label(toolbar, text="Nessun file caricato")
         self.lbl_file.pack(side=tk.LEFT, padx=10)
-
         
         # Garmin frame
         garmin_frame = ttk.LabelFrame(self.root, text="⌚ Garmin Connect", padding=10)
@@ -1499,7 +1242,7 @@ class TrainingPlannerAdvancedGUI:
         ttk.Button(btn_frame_login, text="🔐 Login", command=self._login_credentials).pack(side=tk.TOP, fill=tk.X, pady=(0, 5))
         ttk.Button(btn_frame_login, text="♻️ Usa Sessione", command=self._login_session).pack(side=tk.TOP, fill=tk.X)
         
-        self.lbl_garmin_status = ttk.Label(garmin_frame, text="⛔ Non connesso", foreground="red", font=("", 9, "bold"))
+        self.lbl_garmin_status = ttk.Label(garmin_frame, text="● Non connesso", foreground="red", font=("", 9, "bold"))
         self.lbl_garmin_status.grid(row=0, column=4, rowspan=2, sticky="w", padx=(15, 0))
         
         # Separator
@@ -1523,7 +1266,6 @@ class TrainingPlannerAdvancedGUI:
         ttk.Button(btn_ops, text="📅✖ Rimuovi Piano", command=self._unschedule).grid(row=0, column=2, sticky="ew", padx=(0, 5))
         ttk.Button(btn_ops, text="🗑 Cancella", command=self._delete_workouts).grid(row=0, column=3, sticky="ew", padx=(0, 5))
         ttk.Button(btn_ops, text="📥 Download", command=self._download_from_garmin).grid(row=0, column=4, sticky="ew")
-
         
         # Main container
         main_pane = ttk.PanedWindow(self.root, orient=tk.HORIZONTAL)
@@ -1563,7 +1305,6 @@ class TrainingPlannerAdvancedGUI:
         # Tab: Visual Editor
         visual_frame = ttk.Frame(notebook, padding=5)
         notebook.add(visual_frame, text="🎨 Editor Visuale")
-
         
         # Metadata
         meta_frame = ttk.Frame(visual_frame)
@@ -1607,7 +1348,7 @@ class TrainingPlannerAdvancedGUI:
         ttk.Label(visual_frame, text="Description:").pack(anchor="w")
         self.entry_description = ttk.Entry(visual_frame)
         self.entry_description.pack(fill=tk.X, pady=(0, 5))
-        
+
         # Bottoni Salva/Elimina (visibili anche in Editor Visuale)
         btn_frame_visual = ttk.Frame(visual_frame)
         btn_frame_visual.pack(fill=tk.X, pady=5)
@@ -1629,7 +1370,7 @@ class TrainingPlannerAdvancedGUI:
         # Visual builder button
         btn_visual = ttk.Button(
             visual_frame,
-            text="✏️ Apri Visual Builder",
+            text="🎨 Apri Visual Builder",
             command=self._open_visual_builder
         )
         btn_visual.pack(pady=5)
@@ -1675,7 +1416,6 @@ class TrainingPlannerAdvancedGUI:
         self.tree_params.pack(fill=tk.BOTH, expand=True)
         
         ttk.Button(params_frame, text="✏️ Modifica", command=self._edit_parameter).pack(pady=5)
-
     
     # ========== Excel Operations ==========
     
@@ -1747,7 +1487,7 @@ class TrainingPlannerAdvancedGUI:
             return
         
         try:
-            generate_training_excel(path, multisport=True)
+            generate_training_excel(path)
             messagebox.showinfo("OK", f"File di esempio creato:\n{path}")
         except Exception as e:
             messagebox.showerror("Errore", f"Errore nella generazione:\n{e}")
@@ -1941,6 +1681,7 @@ class TrainingPlannerAdvancedGUI:
                 workout_id = ""
         
         sched_date = str(row.get("ScheduledDate", "")).strip()
+        
         if sched_date.lower() in ("nan", "<na>"):
             sched_date = ""
         
@@ -2113,7 +1854,7 @@ class TrainingPlannerAdvancedGUI:
             "Conferma Eliminazione",
             "Vuoi eliminare questo workout dalla lista Excel?\n\n"
             "Nota: se il workout è già caricato su Garmin,\n"
-            "dovrai cancellarlo separatamente con il bottone '🗑️ Cancella'."
+            "dovrai cancellarlo separatamente con il bottone '🗑 Cancella'."
         ):
             return
         
@@ -2208,7 +1949,7 @@ class TrainingPlannerAdvancedGUI:
             self._autosave()
             win.destroy()
         
-        ttk.Button(win, text="[SAVE] Salva", command=save).grid(row=4, column=0, columnspan=2, pady=10)
+        ttk.Button(win, text="💾 Salva", command=save).grid(row=4, column=0, columnspan=2, pady=10)
     
     # ========== Garmin Operations ==========
     
@@ -2224,10 +1965,10 @@ class TrainingPlannerAdvancedGUI:
         
         try:
             self.garmin.login_with_credentials(email, password, parent=self.root)
-            self.lbl_garmin_status.config(text="✅ Connesso", foreground="green")
+            self.lbl_garmin_status.config(text="● Connesso", foreground="green")
             messagebox.showinfo("OK", "Login effettuato!")
         except Exception as e:
-            self.lbl_garmin_status.config(text="⛔ Non connesso", foreground="red")
+            self.lbl_garmin_status.config(text="● Non connesso", foreground="red")
             messagebox.showerror("Errore", f"Errore login:\n{e}")
     
     def _login_session(self):
@@ -2235,10 +1976,10 @@ class TrainingPlannerAdvancedGUI:
         try:
             self.garmin.login_with_saved_session()
             self._warn_legacy_tokens()
-            self.lbl_garmin_status.config(text="✅ Connesso", foreground="green")
+            self.lbl_garmin_status.config(text="● Connesso", foreground="green")
             messagebox.showinfo("OK", "Login con sessione effettuato!")
         except Exception as e:
-            self.lbl_garmin_status.config(text="⛔ Non connesso", foreground="red")
+            self.lbl_garmin_status.config(text="● Non connesso", foreground="red")
             messagebox.showerror("Errore", f"Errore sessione:\n{e}")
     
     def _get_selected_indices(self) -> List[int]:

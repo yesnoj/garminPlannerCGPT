@@ -64,13 +64,23 @@ pip install -r requirements.txt
 ### 1. Clona il repository
 ```bash
 git clone https://github.com/yesnoj/garminPlannerCGPT.git
-cd garminPlannerCGPT/desktop
+cd garminPlannerCGPT/pc
 ```
-L'app desktop sta nella cartella `desktop/`: tutti i comandi qui sotto si lanciano da lì.
+La versione PC sta nella cartella `pc/` (Windows, macOS e Linux):
+
+| Cartella | Cosa c'è |
+|---|---|
+| `pc/app/` | il programma (si avvia da qui) |
+| `pc/test/` | test automatici |
+| `pc/eseguibile/` | script per creare l'eseguibile (`.exe` su Windows, `.app` su Mac) |
+| `pc/vecchie-versioni/` | le interfacce v2 (Classic, Advanced, Multisport), solo di riserva |
+
 La versione web (nessuna installazione) è nella cartella `web/` del repository.
 
-### 2. Installa le dipendenze
+### 2. Installa le dipendenze (dalla cartella `pc/`)
 ```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
 ```
 Usa lo **stesso `python`** con cui avvii l'app (su Windows spesso `py -m pip install -r requirements.txt`).
@@ -78,9 +88,9 @@ Se il tema `sv-ttk` manca l'app funziona lo stesso, con un tema chiaro/scuro di 
 
 ### 3. Avvia l'applicazione
 ```bash
-python garmin_planner.py      # oppure: python launcher.py
+cd app
+python garmin_planner.py
 ```
-Le vecchie interfacce (Classic, Advanced, Multisport) restano per ora in `legacy/`.
 
 ---
 
@@ -91,6 +101,7 @@ Le vecchie interfacce (Classic, Advanced, Multisport) restano per ora in `legacy
 #### 1.1 Primo Avvio
 
 ```bash
+cd pc/app
 python garmin_planner.py
 ```
 
@@ -115,7 +126,7 @@ python garmin_planner.py
 #### 1.3 Creare Workout con Excel
 
 ##### Genera il Template
-1. Clicca su **"📄 Genera Excel"** (oppure parti da `../examples/esempio_running.xlsx`)
+1. Clicca su **"📄 Genera Excel"** (oppure parti da `esempi/esempio_running.xlsx`, nella cartella principale del repository)
 2. Salva il file template nella directory desiderata
 
 ##### Struttura Excel
@@ -585,7 +596,7 @@ L'AI può:
 - Verifica email e password
 - Controlla il codice MFA se abilitato
 - Elimina la cartella `~/.garminplanner/tokens` e rifai il login con email e password
-- Per vedere i JSON scambiati con Garmin avvia con `GARMINPLANNER_DEBUG=1 python launcher.py`
+- Per vedere i JSON scambiati con Garmin avvia con `GARMINPLANNER_DEBUG=1 python garmin_planner.py` (dalla cartella `pc/app`)
 
 ### Workout Non Visibile su Garmin
 - Verifica di aver fatto il login
@@ -622,26 +633,31 @@ pip install tkcalendar
 ## 📁 Struttura Progetto
 
 ```
-garminPlannerCGPT/desktop/
-├── garmin_planner.py                   # App (finestra principale)
-├── workout_editor.py                   # Editor allenamento: profilo, step, testo DSL
-├── workout_model.py                    # Albero step <-> DSL, stime durata/km/intensità
-├── app_theme.py                        # Tema chiaro/scuro e colori
-├── launcher.py                         # Avvio (compatibilità)
-├── GarminTrainingPlanner.spec          # Ricetta PyInstaller per l'eseguibile
-├── build_exe.bat / build_app.sh        # Script di build (Windows / macOS-Linux)
-├── assets/                             # Icona dell'app
-├── gui_helpers.py                      # Finestra errori di validazione
-├── legacy/                             # Vecchie interfacce v2 (riserva)
-├── download_dialog.py                  # Dialog download
-├── garmin_service.py                   # Login/sessione Garmin Connect
-├── garmin_client.py                    # Chiamate API workout-service
-├── dsl_parser.py                       # Parser DSL + validazione
-├── excel_utils.py                      # Template e formattazione Excel
+garminPlannerCGPT/pc/
+├── README.md, COME_TESTARE.md          # questa guida e la checklist di prova
 ├── requirements.txt / requirements-dev.txt
-└── tests/                              # Test pytest (parser, token)
+├── app/                                # il programma
+│   ├── garmin_planner.py               # avvio e finestra principale
+│   ├── workout_editor.py               # editor allenamento: profilo, step, testo DSL
+│   ├── workout_model.py                # albero step <-> DSL, stime durata/km/intensità
+│   ├── app_theme.py                    # tema chiaro/scuro e colori
+│   ├── tree_dnd.py                     # trascinamento nelle liste
+│   ├── gui_helpers.py                  # finestra errori di validazione
+│   ├── download_dialog.py              # dialog download
+│   ├── garmin_service.py               # login/sessione Garmin Connect
+│   ├── garmin_client.py                # chiamate API workout-service
+│   ├── dsl_parser.py                   # parser DSL + validazione (riferimento anche per il web)
+│   ├── excel_utils.py                  # modello e formattazione Excel
+│   ├── launcher.py                     # avvio (compatibilità)
+│   └── assets/                         # icona dell'app
+├── test/                               # test pytest (parser, modello, token)
+├── eseguibile/                         # creazione dell'eseguibile
+│   ├── build_exe.bat / build_app.sh    # Windows / macOS-Linux
+│   ├── GarminTrainingPlanner.spec      # ricetta PyInstaller
+│   └── build_hooks/
+└── vecchie-versioni/                   # interfacce v2 (riserva)
 ```
-Gli Excel di esempio sono nella cartella condivisa `../examples/`.
+Gli Excel di esempio sono nella cartella condivisa `esempi/`, nella cartella principale del repository.
 
 ---
 
@@ -650,10 +666,10 @@ Gli Excel di esempio sono nella cartella condivisa `../examples/`.
 ### Setup Ambiente di Sviluppo
 
 ```bash
-# Crea virtual environment
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-venv\Scripts\activate     # Windows
+# dalla cartella pc/
+python -m venv .venv
+source .venv/bin/activate  # Linux/Mac
+.venv\Scripts\activate     # Windows
 
 # Installa dipendenze
 pip install -r requirements.txt
@@ -665,11 +681,13 @@ pip install -r requirements-dev.txt
 ### Eseguire i Test
 
 ```bash
-python -m pytest -q
+python -m pytest -q        # dalla cartella pc/
 ```
 I test non richiedono né la GUI né la connessione a Garmin.
 
 ### Build Eseguibile (un unico file con tutte le dipendenze)
+
+Gli script sono nella cartella `pc/eseguibile/` e creano l'eseguibile in `pc/eseguibile/dist/`.
 
 **Windows:** doppio clic su `build_exe.bat` (serve Python 3.10–3.13 da python.org, solo per la build).
 Lo script crea un ambiente pulito `.venv-build`, installa le dipendenze e PyInstaller e produce
@@ -724,7 +742,7 @@ I contributi sono benvenuti! Per favore:
 
 
 ### v3.0.0 (2026-09-30)
-- 🎨 Nuova interfaccia unica al posto di Classic/Advanced/Multisport (spostate in `legacy/`)
+- 🎨 Nuova interfaccia unica al posto di Classic/Advanced/Multisport (oggi in `vecchie-versioni/`)
 - 🌗 Tema chiaro/scuro (sv-ttk), segue le impostazioni del sistema
 - 📅 Lista per settimane con durata, km stimati e stato di ogni allenamento; ricerca e filtri
 - ✏️ Editor integrato: profilo grafico dell'intensità, step con dialog guidato, modelli rapidi, testo DSL evidenziato con controllo live
@@ -747,7 +765,7 @@ I contributi sono benvenuti! Per favore:
 - ✅ Durate decimali e in ore, indentazione libera sotto `repeat`, step `rest` inviati come Riposo
 - ✅ Il download genera il DSL nel formato reale (ricaricabile)
 - 🧹 Rimossi `dsl_parser_multisport.py` ed `excel_utils_multisport.py` (duplicati mai usati); caratteri accentati corretti
-- 🧪 Test automatici (`tests/`)
+- 🧪 Test automatici (`test/`)
 
 
 ### v2.0.0 (2026-01-26) ⭐ MAJOR RELEASE

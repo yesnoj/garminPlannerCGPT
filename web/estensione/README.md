@@ -9,7 +9,7 @@ ed eliminarli.
 Per sicurezza un sito non può usare il tuo account di un altro sito. L'estensione fa da ponte:
 esegue le richieste **dentro una scheda di connect.garmin.com**, con l'accesso che hai già fatto lì,
 proprio come fa il sito di Garmin. La password non passa mai da Garmin Planner, e non c'è un login
-"imitato" che Garmin possa bloccare (il problema della libreria `garth` usata dall'app desktop).
+"imitato" che Garmin possa bloccare (il problema della libreria `garth` usata dall'app per PC).
 
 ## Installazione (Chrome o Edge, una volta sola)
 
@@ -31,4 +31,6 @@ proprio come fa il sito di Garmin. La password non passa mai da Garmin Planner, 
 - `manifest.json` – permessi: `scripting` e l'accesso a `connect.garmin.com`.
 - `bridge.js` – sul sito: passa le richieste della pagina all'estensione e le risposte alla pagina.
 - `background.js` – esegue le richieste nella scheda di Garmin Connect (`/gc-api/...` con il token anti-CSRF della pagina).
-- `pack.py` – crea lo zip che si scarica dal sito (`web/download/garmin-planner-estensione.zip`).
+- `crea_zip.py` – crea lo zip che si scarica dal sito (`web/sito/download/garmin-planner-estensione.zip`).
+
+Per provarla senza zip: `chrome://extensions` → **Carica estensione non pacchettizzata** → scegli questa cartella (`web/estensione`).

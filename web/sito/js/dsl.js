@@ -1,6 +1,6 @@
 /*
  * Parser del DSL dei workout (colonna "Steps") -> JSON Garmin Connect.
- * Port fedele di desktop/dsl_parser.py: per lo stesso input produce lo stesso JSON
+ * Port fedele di pc/app/dsl_parser.py: per lo stesso input produce lo stesso JSON
  * e gli stessi messaggi d'errore (verificato dai test in web/tests).
  *
  *   warmup: 15min @ Z2

@@ -27,8 +27,9 @@ e permettono di accedere al tuo account Garmin.
 Copia il contenuto dello zip nella cartella del progetto (sovrascrivendo), poi:
 
 ```bash
-cd desktop
+cd pc
 python -m pip install -r requirements.txt   # su Windows: py -m pip install -r requirements.txt
+cd app
 python garmin_planner.py
 ```
 
@@ -45,14 +46,14 @@ python garmin_planner.py
 | 7 | Accedi… → Usa sessione salvata | "● Connesso a Garmin" in verde |
 | 8 | Seleziona **un** allenamento futuro → Carica e pianifica | stato "✓ Pianificato", visibile nel calendario Garmin |
 | 9 | Stesso allenamento → Elimina da Garmin | stato torna "○ Da caricare" |
-| 10 | `python -m pytest -q` | tutti i test passano |
+| 10 | `python -m pytest -q` (dalla cartella `pc/`) | tutti i test passano |
 | 11 | Tema scuro: apri il calendario della data, "Modelli rapidi", la tendina Sport | tutto scuro |
 | 12 | Nell'editor trascina il Defaticamento al centro della riga "Ripeti" | lo step entra nella ripetizione (bordo evidenziato mentre trascini) |
 | 13 | Nella lista trascina un allenamento su un'altra riga della stessa settimana | cambia solo l'ordine |
 | 14 | Trascinalo sull'intestazione di un'altra settimana | passa a quella settimana, data spostata di conseguenza |
 | 15 | Tasto destro su "Settimana 3" → Duplica nella settimana successiva | le 3 sedute copiate nella settimana 4, 7 giorni dopo |
 
-Le vecchie interfacce restano disponibili in `legacy/` se ti servisse tornare indietro.
+Le vecchie interfacce restano disponibili in `vecchie-versioni/` se ti servisse tornare indietro.
 
 ## 4. Cosa è cambiato nella v2.1 (sicurezza e parser)
 
@@ -69,7 +70,7 @@ Le vecchie interfacce restano disponibili in `legacy/` se ti servisse tornare in
 - **Log** dei JSON Garmin solo con `GARMINPLANNER_DEBUG=1`.
 - **Repo**: rimossi token, dati personali, file di sistema e i due moduli duplicati mai usati
   (`dsl_parser_multisport.py`, `excel_utils_multisport.py`); aggiunti `.gitignore`,
-  `requirements.txt`, `LICENSE` (MIT), `examples/` anonimi e `tests/`.
+  `requirements.txt`, `LICENSE` (MIT), `esempi/` anonimi e `test/`.
 - Caratteri accentati "rotti" (Ã¨ → è) corretti nei messaggi.
 
 ## 5. Novità della v3.0 (interfaccia)

@@ -2,10 +2,12 @@
 # Crea un unico eseguibile con tutte le dipendenze (Python compreso).
 #   Windows:  build_exe.bat          ->  dist\GarminTrainingPlanner.exe
 #   macOS/Linux:  ./build_app.sh     ->  dist/GarminTrainingPlanner(.app)
+import os
 import sys
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
-datas = [("assets/app.png", "assets"), ("assets/app.ico", "assets")]
+APP = os.path.join(SPECPATH, "..", "app")  # codice dell'app: pc/app
+datas = [(os.path.join(APP, "assets", "app.png"), "assets"), (os.path.join(APP, "assets", "app.ico"), "assets")]
 datas += collect_data_files("sv_ttk")        # file del tema grafico
 datas += collect_data_files("tkcalendar")
 datas += collect_data_files("babel")         # nomi di giorni/mesi in italiano per il calendario
@@ -18,13 +20,13 @@ excludes = ["matplotlib", "scipy", "IPython", "notebook", "pytest", "PyQt5", "Py
             "PySide2", "PySide6", "sphinx", "docutils"]
 
 a = Analysis(
-    ["garmin_planner.py"],
-    pathex=[],
+    [os.path.join(APP, "garmin_planner.py")],
+    pathex=[APP],
     binaries=[],
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],
-    runtime_hooks=["build_hooks/rthook_env.py"],
+    runtime_hooks=[os.path.join(SPECPATH, "build_hooks", "rthook_env.py")],
     excludes=excludes,
     noarchive=False,
 )
@@ -37,7 +39,7 @@ exe = EXE(
     a.datas,
     [],
     name="GarminTrainingPlanner",
-    icon="assets/app.ico",
+    icon=os.path.join(APP, "assets", "app.ico"),
     debug=False,
     strip=False,
     upx=False,          # UPX fa scattare piu' spesso i falsi allarmi degli antivirus
@@ -46,5 +48,5 @@ exe = EXE(
 )
 
 if sys.platform == "darwin":
-    app = BUNDLE(exe, name="GarminTrainingPlanner.app", icon="assets/app.png",
+    app = BUNDLE(exe, name="GarminTrainingPlanner.app", icon=os.path.join(APP, "assets", "app.png"),
                  bundle_identifier="it.garminplanner.app")

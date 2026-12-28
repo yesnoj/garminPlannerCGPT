@@ -1,7 +1,7 @@
 /*
  * Gli step come albero modificabile (step e ripetizioni annidate), per riordinarli
  * col trascinamento. Equivalente di from_dsl / to_dsl / move_to dell'app desktop
- * (desktop/workout_model.py).
+ * (pc/app/workout_model.py).
  *
  * Nodo step:       { kind: "step", text }
  * Nodo ripetizione: { kind: "repeat", count, skipLast, children: [...] }

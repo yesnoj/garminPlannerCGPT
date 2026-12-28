@@ -1,11 +1,12 @@
 // Pubblicazione su Cloudflare (Workers con file statici).
-// Cloudflare ricostruisce e pubblica il sito a ogni push su main (cartella web/).
+// Cloudflare ricostruisce e pubblica il sito a ogni push su main: legge questo file
+// dalla cartella web/ e mette online solo web/sito/.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "garmin-planner",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": ".",
+    "directory": "./sito",
     "not_found_handling": "404-page"
   },
   "routes": [

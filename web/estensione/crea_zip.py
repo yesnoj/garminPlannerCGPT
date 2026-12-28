@@ -1,16 +1,16 @@
 """
-Crea web/download/garmin-planner-estensione.zip con i file di questa cartella
+Crea web/sito/download/garmin-planner-estensione.zip con i file di questa cartella
 (quello che si scarica dalla scheda Garmin Connect del sito).
 
-    python3 extension/pack.py          # rigenera lo zip
-    python3 extension/pack.py --check  # controlla che lo zip sia aggiornato (usato da npm test)
+    python3 web/estensione/crea_zip.py          # rigenera lo zip
+    python3 web/estensione/crea_zip.py --check  # controlla che lo zip sia aggiornato (usato da npm test)
 """
 import sys
 import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ZIP = HERE.parent / "web" / "download" / "garmin-planner-estensione.zip"
+ZIP = HERE.parent / "sito" / "download" / "garmin-planner-estensione.zip"
 FOLDER = "garmin-planner-estensione"
 FILES = ["manifest.json", "background.js", "bridge.js", "icon16.png", "icon48.png", "icon128.png"]
 
@@ -30,7 +30,7 @@ def check() -> bool:
 if __name__ == "__main__":
     if "--check" in sys.argv:
         if not check():
-            sys.exit("Lo zip dell'estensione non è aggiornato: lancia  python3 extension/pack.py")
+            sys.exit("Lo zip dell'estensione non è aggiornato: lancia  python3 web/estensione/crea_zip.py")
         print("zip dell'estensione aggiornato")
         sys.exit(0)
     ZIP.parent.mkdir(parents=True, exist_ok=True)

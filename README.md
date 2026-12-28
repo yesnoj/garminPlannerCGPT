@@ -13,57 +13,79 @@ cooldown: 10min @ Z1
 
 Esistono due versioni, che usano **lo stesso file Excel** e lo stesso linguaggio:
 
-| | Versione web | App desktop |
+| | Versione web | Versione PC |
 |---|---|---|
 | Dove | **https://garminplanner.frankprochilo.com** | Windows, macOS, Linux |
 | Installazione | nessuna, si apre nel browser | Python oppure eseguibile |
 | Crea e modifica piani, apri/salva Excel | ✅ | ✅ |
 | Calendario Garmin, carica e pianifica, togli, elimina | ✅ con l'estensione per Chrome/Edge | ✅ (libreria `garth`) |
 | Download di allenamenti e attività in Excel/JSON | — | ✅ |
-| Cartella | [`web/`](web/) | [`desktop/`](desktop/) |
+| Cartella | [`web/`](web/) | [`pc/`](pc/) |
 
-## Struttura del repository
+## Dove trovo cosa
 
 ```
 garminPlannerCGPT/
-├── web/          versione web: sito statico pubblicato su Cloudflare Pages
-│   ├── index.html, css/, js/     interfaccia; js/dsl.js è il parser in JavaScript
-│   ├── tests/                    test: il parser JS deve dare lo stesso JSON di quello Python
+├── web/                     VERSIONE WEB
+│   ├── sito/                il sito che va online (pagina, stile, codice JavaScript)
+│   ├── estensione/          estensione Chrome/Edge per collegare il sito a Garmin Connect
+│   ├── test/                test (il parser JavaScript deve dare lo stesso risultato di quello Python)
 │   └── README.md
-├── extension/    estensione Chrome/Edge che collega il sito a Garmin Connect
-│   └── pack.py                   crea web/download/garmin-planner-estensione.zip
-├── desktop/      app desktop in Python (Tkinter)
-│   ├── garmin_planner.py         avvio dell'app
-│   ├── dsl_parser.py             parser di riferimento del linguaggio
-│   ├── tests/                    test pytest
-│   ├── build_app.sh / build_exe.bat   creazione dell'eseguibile
-│   └── README.md                 guida completa
-├── examples/     piani Excel di esempio, usati da entrambe le versioni e dai test
+├── pc/                      VERSIONE PC (Windows, macOS, Linux)
+│   ├── app/                 il programma: si avvia con  python garmin_planner.py
+│   ├── test/                test pytest
+│   ├── eseguibile/          crea l'.exe (Windows) o l'.app (Mac)
+│   ├── vecchie-versioni/    interfacce v2, solo di riserva
+│   ├── requirements.txt
+│   └── README.md            guida completa
+├── esempi/                  piani Excel di esempio, usati da entrambe le versioni e dai test
+├── README.md                questo file
 └── LICENSE
+```
+
+Il criterio: **tutto quello che riguarda una versione sta nella sua cartella**; in cima restano
+solo le cose comuni (esempi, licenza, questo README).
+
+### Comandi più usati
+
+```bash
+# Versione PC: avvio
+cd pc
+python -m pip install -r requirements.txt     # la prima volta
+cd app && python garmin_planner.py
+
+# Versione PC: eseguibile
+pc/eseguibile/build_exe.bat                    # Windows (doppio clic)
+pc/eseguibile/build_app.sh                     # macOS / Linux
+
+# Versione web: provarla in locale e test
+cd web
+npm run serve                                  # http://localhost:8000
+npm test
 ```
 
 ## Per chi sviluppa
 
 Il linguaggio degli step ha **un solo comportamento** in due implementazioni:
-`desktop/dsl_parser.py` (riferimento) e `web/js/dsl.js` (port fedele).
+`pc/app/dsl_parser.py` (riferimento) e `web/sito/js/dsl.js` (port fedele).
 Se cambi il parser Python:
 
 ```bash
-cd desktop
+cd pc
 python -m pytest -q        # test Python
 cd ../web
 npm run reference          # rigenera i risultati attesi dal parser Python
 npm test                   # il parser JavaScript deve dare lo stesso risultato
 ```
 
-Se cambi l'estensione, rigenera lo zip che si scarica dal sito con `python3 extension/pack.py`
-(`npm test` controlla che sia aggiornato).
+Se cambi l'estensione, rigenera lo zip che si scarica dal sito con `npm run zip-estensione`
+(dalla cartella `web/`; `npm test` controlla che sia aggiornato).
 
-Ogni push su `main` ripubblica automaticamente la versione web.
+Ogni push su `main` ripubblica automaticamente la versione web (solo il contenuto di `web/sito/`).
 
 ## Sicurezza
 
-La sessione Garmin dell'app desktop si salva in `~/.garminplanner/tokens`, fuori dal repository.
+La sessione Garmin della versione PC si salva in `~/.garminplanner/tokens`, fuori dal repository.
 Non aggiungere mai file `*token*.json` o la cartella `garminconnect/`: chi li ha entra nell'account Garmin.
 
 ## Licenza

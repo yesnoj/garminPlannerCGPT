@@ -1,5 +1,5 @@
 import os as _os, sys as _sys
-_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))  # moduli nella cartella principale
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "app"))  # moduli in pc/app
 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox

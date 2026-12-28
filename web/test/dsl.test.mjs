@@ -1,10 +1,10 @@
-// Test del parser JavaScript.  Uso:  node --test web/tests/
+// Test del parser JavaScript.  Uso:  node --test web/test/
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   buildGarminWorkout, DSLError, validateWorkoutRows, describeTarget, describeDuration, summarize,
-} from "../js/dsl.js";
+} from "../sito/js/dsl.js";
 
 const cases = JSON.parse(readFileSync(new URL("./reference.json", import.meta.url), "utf-8"));
 

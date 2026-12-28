@@ -10,7 +10,7 @@ from dsl_parser import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLES = ROOT.parent / "examples"  # cartella condivisa con la versione web
+EXAMPLES = ROOT.parent / "esempi"  # cartella condivisa con la versione web
 ROW = pd.Series({"Description": "Test", "Sport": "Running", "Week": 1.0, "Session": 2.0})
 PARAMS = pd.DataFrame([
     {"Key": "Z1", "Metric": "pace", "Expression": "7:00-7:30"},

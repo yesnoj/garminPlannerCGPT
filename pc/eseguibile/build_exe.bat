@@ -1,7 +1,7 @@
 @echo off
 REM ============================================================
 REM  Crea dist\GarminTrainingPlanner.exe (un unico file, niente Python da installare)
-REM  Uso: doppio clic su questo file, oppure da terminale nella cartella del progetto.
+REM  Uso: doppio clic su questo file (cartella pc\eseguibile).
 REM ============================================================
 cd /d "%~dp0"
 
@@ -16,7 +16,7 @@ call .venv-build\Scripts\activate.bat || goto :errore
 echo.
 echo [2/3] Installazione dipendenze...
 python -m pip install --upgrade pip >nul
-python -m pip install -r requirements.txt pyinstaller || goto :errore
+python -m pip install -r ..\requirements.txt pyinstaller || goto :errore
 
 echo.
 echo [3/3] Creazione dell'eseguibile (qualche minuto)...

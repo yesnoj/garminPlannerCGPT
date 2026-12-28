@@ -1,7 +1,7 @@
-// Test del riordino degli step.  Uso:  node --test tests/
+// Test del riordino degli step.  Uso:  node --test test/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromDsl, toDsl, moveNode, nudge, canMove } from "../js/steps-tree.js";
+import { fromDsl, toDsl, moveNode, nudge, canMove } from "../sito/js/steps-tree.js";
 
 const BASE = "warmup: 15min @ Z2\nrepeat 4:\n  interval: 1km @ 5:00 -- spingi\n  recovery: 2min @ Z1\ncooldown: 10min @ Z1";
 
@@ -47,7 +47,7 @@ test("su e giù con la tastiera", () => {
 });
 
 test("salta l'ultimo recupero: andata e ritorno e interruttore", async () => {
-  const { toggleSkipLast } = await import("../js/steps-tree.js");
+  const { toggleSkipLast } = await import("../sito/js/steps-tree.js");
   const text = "repeat 4 skip-last:\n  interval: 1km\n  recovery: 2min\ncooldown: 10min";
   const t = fromDsl(text);
   assert.equal(t[0].skipLast, true);

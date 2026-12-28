@@ -1,7 +1,7 @@
 /*
  * Stima di durata, distanza e intensità degli step e grafico del profilo.
- * Stessi calcoli dell'app desktop (desktop/workout_model.py, segments) e stesso
- * grafico (desktop/workout_editor.py, WorkoutGraph): larghezza = durata,
+ * Stessi calcoli dell'app desktop (pc/app/workout_model.py, segments) e stesso
+ * grafico (pc/app/workout_editor.py, WorkoutGraph): larghezza = durata,
  * altezza = intensità, colore = tipo di step.
  */
 import { getParameterValue, parseTarget, STEP_LABELS, describeDuration, describeTarget } from "./dsl.js";

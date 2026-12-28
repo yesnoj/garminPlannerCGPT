@@ -3,11 +3,11 @@ garminconnect/
 .garminplanner/
 *token*.json
 
-# Dati personali (export Garmin in JSON). Gli esempi stanno in examples/
+# Dati personali (export Garmin in JSON). Gli esempi stanno in esempi/
 *.json
 !web/package.json
-!web/tests/reference.json
-!extension/manifest.json
+!web/test/reference.json
+!web/estensione/manifest.json
 ~$*
 
 # Python
