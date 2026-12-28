@@ -825,6 +825,18 @@ function init() {
   $("steps").addEventListener("keydown", onStepsKey);
   $("use-prefix").addEventListener("change", (e) => { state.usePrefix = e.target.checked; renderCheck(); persist(); });
 
+  // Indirizzi come chrome://extensions: un sito non può aprirli, quindi un clic li copia
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-copy]");
+    if (!b) return;
+    try {
+      await navigator.clipboard.writeText(b.dataset.copy);
+      toast(`Copiato ${b.dataset.copy}: incollalo nella barra degli indirizzi e premi Invio.`);
+    } catch {
+      toast(`Scrivi ${b.dataset.copy} nella barra degli indirizzi e premi Invio.`);
+    }
+  });
+
   // Le barre del grafico si trascinano come le righe; un clic seleziona lo step
   $("profile-chart").addEventListener("pointerdown", (e) => {
     const hit = chartSegAt(e);

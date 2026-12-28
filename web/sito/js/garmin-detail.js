@@ -70,7 +70,10 @@ function needsUpdate() {
 }
 
 function errorBox(msg) {
-  return h("p", { class: "gc-error" }, msg);
+  // gli indirizzi chrome:// diventano pulsanti che li copiano (un sito non può aprirli)
+  const parts = String(msg).split(/(chrome:\/\/extensions)/);
+  return h("p", { class: "gc-error" }, parts.map((t) => (t === "chrome://extensions"
+    ? h("button", { type: "button", class: "copy-addr", "data-copy": t, title: "Clic per copiare l'indirizzo" }, t) : t)));
 }
 
 /** Apre il dettaglio di un elemento del calendario: { kind: "garmin", item } oppure { kind: "plan", row }. */

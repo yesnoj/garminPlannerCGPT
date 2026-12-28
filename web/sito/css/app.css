@@ -428,6 +428,13 @@ body.dragging .steps-table .drop-end { display: table-row; }
   .gc-chart-row { grid-template-columns: 1fr; gap: 4px; }
 }
 
+/* indirizzi da copiare (chrome://extensions) */
+.copy-addr {
+  font: .9em/1.3 var(--mono); color: var(--accent); background: var(--sunken); border: 1px solid var(--line);
+  border-radius: 3px; padding: 0 5px; cursor: copy; text-decoration: underline dotted; text-underline-offset: 2px;
+}
+.copy-addr:hover { border-color: var(--accent); background: var(--accent-soft); }
+
 .snippets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
 .chip {
   border: 1px solid var(--line); background: var(--surface); color: var(--muted);
