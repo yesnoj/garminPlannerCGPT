@@ -390,7 +390,7 @@ function chartsView(details, sport, track) {
   const W = 1000;
   const H = 90;
 
-  const readout = h("div", { class: "gc-readout" }, "Passa sopra i grafici per leggere i valori; trascina per ingrandire un tratto.");
+  const readout = h("div", { class: "gc-readout" }, "Passa sopra i grafici per leggere i valori. Per ingrandire un tratto trascina o pizzica sul trackpad; con due dita in orizzontale lo sposti.");
   const now = h("span", { class: "gc-axis-now", hidden: true }); // tempo sotto la linea del cursore
   const resetBtn = h("button", { type: "button", class: "btn small ghost", hidden: true, onclick: () => setView([tMin, tMax]) }, "Mostra tutto");
   const chips = h("div", { class: "gc-chips", role: "group", "aria-label": "Grafici da mostrare" },
@@ -473,10 +473,16 @@ function chartsView(details, sport, track) {
     resetBtn.hidden = view[0] === tMin && view[1] === tMax;
   }
 
-  function setView(v) {
+  let fitTimer = null;
+  function setView(v, fit = true) {
     view = v;
     draw();
-    track?.highlight(v[0] === tMin && v[1] === tMax ? null : pos.filter((p, i) => p && time[i] >= v[0] && time[i] <= v[1]));
+    const all = v[0] <= tMin && v[1] >= tMax;
+    track?.highlight(all ? null : pos.filter((p, i) => p && time[i] >= v[0] && time[i] <= v[1]), fit);
+    if (!fit) { // durante il pizzico la mappa si adatta solo quando ci si ferma
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(() => track?.fit(), 350);
+    }
   }
 
   // posizione del mouse -> istante
@@ -557,6 +563,28 @@ function chartsView(details, sport, track) {
   area.addEventListener("pointerup", endDrag);
   area.addEventListener("pointercancel", () => { dragFrom = null; sel.hidden = true; });
   area.addEventListener("dblclick", () => setView([tMin, tMax]));
+  // pizzico sul trackpad (arriva come rotellina con Ctrl): zoom attorno al punto sotto le dita;
+  // scorrimento orizzontale con due dita: sposta il tratto ingrandito
+  area.addEventListener("wheel", (e) => {
+    const r = plotRect();
+    if (!r || e.clientX < r.left) return;
+    const span = view[1] - view[0];
+    const full = tMax - tMin;
+    if (e.ctrlKey) {
+      e.preventDefault();
+      const t = tAt(e.clientX);
+      const k = Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * 0.01)));
+      let s2 = Math.min(full, Math.max(30, span * k));
+      let a = t - (t - view[0]) * (s2 / span);
+      a = Math.min(Math.max(a, tMin), tMax - s2);
+      setView([a, a + s2], false);
+    } else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && span < full) {
+      e.preventDefault();
+      let a = view[0] + (e.deltaX / r.width) * span;
+      a = Math.min(Math.max(a, tMin), tMax - span);
+      setView([a, a + span], false);
+    }
+  }, { passive: false });
   area.addEventListener("pointerleave", () => {
     if (dragFrom !== null) return;
     for (const c of box.querySelectorAll(".gc-cursor")) { c.setAttribute("x1", "-10"); c.setAttribute("x2", "-10"); }
@@ -587,12 +615,15 @@ function mapTrack() {
       if (!dot) dot = L.circleMarker(p, { radius: 8, color: "#1c1c1c", weight: 3, fillColor: "#facc15", fillOpacity: 1, interactive: false }).addTo(map);
       else dot.setLatLng(p);
     },
-    highlight(points) {
+    fit() {
+      if (map && hl) map.fitBounds(hl.getBounds(), { padding: [24, 24], maxZoom: 17 });
+    },
+    highlight(points, fit = true) {
       if (!map) return;
       if (hl) { hl.remove(); hl = null; }
       if (!points || points.length < 2) return;
       hl = L.polyline(points, { color: "#f59e0b", weight: 7, opacity: 0.95, interactive: false }).addTo(map);
-      map.fitBounds(hl.getBounds(), { padding: [24, 24], maxZoom: 17 });
+      if (fit) map.fitBounds(hl.getBounds(), { padding: [24, 24], maxZoom: 17 });
     },
   };
 }
@@ -618,7 +649,14 @@ async function drawMap(points, token, track) {
   try {
     const L = await loadLeaflet();
     if (!stillOpen(token) || !$("gc-map")) return;
-    const map = L.map("gc-map", { scrollWheelZoom: false, attributionControl: true });
+    // la rotellina scorre la finestra; il pizzico sul trackpad (Ctrl+rotellina) fa lo zoom della mappa
+    const map = L.map("gc-map", { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0, zoomDelta: 0.5 });
+    map.getContainer().addEventListener("wheel", (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const z = Math.min(map.getMaxZoom(), Math.max(3, map.getZoom() - Math.max(-1, Math.min(1, e.deltaY * 0.02))));
+      map.setZoomAround(map.mouseEventToContainerPoint(e), z, { animate: false });
+    }, { passive: false });
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19, attribution: "© <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a>",
     }).addTo(map);
