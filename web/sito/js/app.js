@@ -10,6 +10,7 @@ import {
   removeNodes, duplicateNodes, insertNodes, cloneNodes, wrapInRepeat, unwrapRepeat,
 } from "./steps-tree.js";
 import { openMenu } from "./menu.js";
+import { combo, keyName, isTouchOnly, SUGGEST_KEYS } from "./keys.js";
 import { confirmDialog, formDialog } from "./dialog.js";
 import {
   athleteName, cleanAthlete, validateAthlete, applyAthleteToParams, athleteFormFields, athleteFileName, exportFileName,
@@ -824,17 +825,17 @@ function stepMenu(e, id) {
   const one = sel.length === 1 ? sel[0] : null;
   const isRepeat = one !== null && (() => { let l = nodes; let n = null; for (const k of one.split(".").map(Number)) { n = l[k]; l = n?.children || []; } return n?.kind === "repeat"; })();
   const hs = row ? histOf(row) : null;
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const k = (x) => (mac ? `⌘${x}` : `Ctrl+${x}`);
+  const k = (x) => (isTouchOnly ? "" : combo("mod", x));
+  const kk = (...p) => (isTouchOnly ? "" : combo(...p));
   openMenu(e, [
     { label: sel.length > 1 ? `Duplica ${sel.length} step` : "Duplica", hint: k("D"), action: () => applyMove((n) => duplicateNodes(n, sel)) },
     { label: "Taglia", hint: k("X"), action: () => copySel(true) },
     { label: "Copia", hint: k("C"), action: () => copySel(false) },
     { label: "Incolla dopo", hint: k("V"), action: pasteSel },
-    { label: sel.length > 1 ? `Elimina ${sel.length} step` : "Elimina", hint: mac ? "⌫" : "Canc", danger: true, action: () => applyMove((n) => removeNodes(n, sel)) },
+    { label: sel.length > 1 ? `Elimina ${sel.length} step` : "Elimina", hint: kk("del"), danger: true, action: () => applyMove((n) => removeNodes(n, sel)) },
     "-",
-    { label: "Sposta su", hint: "Alt+↑", disabled: !one, action: () => applyMove((n) => nudge(n, one, -1)) },
-    { label: "Sposta giù", hint: "Alt+↓", disabled: !one, action: () => applyMove((n) => nudge(n, one, 1)) },
+    { label: "Sposta su", hint: kk("alt", "↑"), disabled: !one, action: () => applyMove((n) => nudge(n, one, -1)) },
+    { label: "Sposta giù", hint: kk("alt", "↓"), disabled: !one, action: () => applyMove((n) => nudge(n, one, 1)) },
     { label: sel.length > 1 ? "Metti in una ripetizione" : "Metti in una ripetizione (2×)", disabled: new Set(sel.map(parentOf)).size > 1, action: () => applyMove((n) => wrapInRepeat(n, sel, 2)) },
     isRepeat ? { label: "Togli la ripetizione (lascia gli step)", action: () => applyMove((n) => unwrapRepeat(n, one)) } : null,
     one && !isRepeat ? { label: "Modifica nel testo", action: () => editInText(one) } : null,
@@ -848,8 +849,22 @@ function stepMenu(e, id) {
     ] },
     "-",
     { label: "Annulla", hint: k("Z"), disabled: !hs?.undo.length, action: undo },
-    { label: "Ripeti", hint: mac ? "⇧⌘Z" : "Ctrl+Y", disabled: !hs?.redo.length, action: redo },
+    { label: "Ripeti", hint: kk("shift", "mod", "Z"), disabled: !hs?.redo.length, action: redo },
   ].filter(Boolean));
+}
+
+/** Testi di aiuto con i tasti giusti per Mac, Windows o telefono. */
+function keyHints() {
+  $("btn-undo").title = isTouchOnly ? "Annulla l'ultima modifica" : `Annulla l'ultima modifica (${combo("mod", "Z")})`;
+  $("btn-redo").title = isTouchOnly ? "Ripeti" : `Ripeti (${combo("shift", "mod", "Z")})`;
+  const sh = $("steps-help");
+  sh.textContent = isTouchOnly
+    ? "Trascina uno step per spostarlo; tieni premuto su uno step per duplicarlo, eliminarlo o metterlo in una ripetizione. Durata e obiettivo si cambiano in «Scrivi l'allenamento»."
+    : `Trascina uno step (dalla lista o dalle barre del grafico) per spostarlo. Per prenderne più di uno: clic sul primo, poi ${keyName("shift")}+clic sull'ultimo (o ${keyName("mod")}+clic per aggiungerli uno a uno). Tasto destro per duplicare, eliminare, copiare o mettere in una ripetizione. Durata e obiettivo si cambiano in «Scrivi l'allenamento».`;
+  const th = $("text-help-keys");
+  th.textContent = isTouchOnly
+    ? "Mentre scrivi compaiono i suggerimenti: toccane uno per inserirlo."
+    : `Mentre scrivi compaiono i suggerimenti; per farli comparire quando vuoi premi ${SUGGEST_KEYS}. Si sceglie con le frecce ↑ ↓ e si inserisce con ${combo("enter")}.`;
 }
 
 /** Pulsante «+ Aggiungi step» dell'elenco: dopo gli step selezionati, altrimenti in fondo. */
@@ -962,7 +977,6 @@ function renderCheck(preview = null) {
 }
 
 function showSub(name) {
-  $("btn-add-step").addEventListener("click", addStepMenu);
   for (const t of document.querySelectorAll(".subtab")) t.setAttribute("aria-selected", String(t.dataset.sub === name));
   $("sub-steps").hidden = name !== "steps";
   $("sub-text").hidden = name !== "text";
@@ -1440,6 +1454,8 @@ function init() {
   // tasto destro sulle barre del grafico
   $("profile-chart").addEventListener("contextmenu", (e) => { const hit = chartSegAt(e); if (hit) stepMenu(e, hit.seg.id); });
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));
+  $("btn-add-step").addEventListener("click", addStepMenu);
+  keyHints();
   for (const t of document.querySelectorAll(".subtab")) t.addEventListener("click", () => showSub(t.dataset.sub));
 
   // Trascina un Excel sulla pagina per aprirlo

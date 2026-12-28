@@ -91,8 +91,8 @@
               <button type="button" role="tab" class="subtab" data-sub="text" aria-selected="true">Scrivi l'allenamento</button>
               <button type="button" role="tab" class="subtab" data-sub="steps" aria-selected="false">Elenco step</button>
               <span class="spacer"></span>
-              <button type="button" class="btn small ghost undo-btn" id="btn-undo" title="Annulla l'ultima modifica (⌘Z / Ctrl+Z)" disabled>↶ Annulla</button>
-              <button type="button" class="btn small ghost undo-btn" id="btn-redo" title="Ripeti (⇧⌘Z / Ctrl+Y)" disabled>↷ Ripeti</button>
+              <button type="button" class="btn small ghost undo-btn" id="btn-undo" title="Annulla l'ultima modifica" disabled>↶ Annulla</button>
+              <button type="button" class="btn small ghost undo-btn" id="btn-redo" title="Ripeti" disabled>↷ Ripeti</button>
             </div>
 
             <div class="subpanel" id="sub-steps" role="tabpanel" hidden>
@@ -101,14 +101,14 @@
                 <tbody id="steps-body"></tbody>
                 <tfoot><tr class="drop-end" id="drop-end"><td colspan="4">Rilascia qui per metterlo in fondo</td></tr></tfoot>
               </table>
-              <p class="hint steps-hint"><button type="button" class="btn small" id="btn-add-step">+ Aggiungi step</button> Trascina uno step (dalla lista o dalle barre del grafico) per spostarlo; Shift o ⌘ per prenderne più di uno. Tasto destro per duplicare, eliminare, copiare o mettere in una ripetizione. Durata e obiettivo si cambiano in «Scrivi l'allenamento».</p>
+              <p class="hint steps-hint"><button type="button" class="btn small" id="btn-add-step">+ Aggiungi step</button> <span id="steps-help"></span></p>
             </div>
 
             <div class="subpanel" id="sub-text" role="tabpanel">
               <div class="dsl-main">
                 <label for="steps" class="sr-only">Step dell'allenamento</label>
                 <textarea id="steps" name="Steps" spellcheck="false" rows="12" autocomplete="off"></textarea>
-                <p class="hint">Una riga per step: <code>tipo: durata @ obiettivo</code>. Mentre scrivi compaiono i suggerimenti (⌃Spazio per aprirli); a destra trovi tutto quello che puoi inserire con un clic.</p>
+                <p class="hint">Una riga per step: <code>tipo: durata @ obiettivo</code>. <span id="text-help-keys"></span> A destra trovi tutto quello che puoi inserire con un clic.</p>
               </div>
               <aside class="dsl-palette" id="dsl-palette" aria-label="Cosa puoi inserire"></aside>
             </div>

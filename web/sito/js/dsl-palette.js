@@ -11,6 +11,7 @@
  * sono pure e si provano in Node.
  */
 import { metricOf } from "./params-ui.js";
+import { combo, isTouchOnly, isSuggestKey } from "./keys.js";
 
 // ------------------------------------------------------------
 // Modelli per sport
@@ -296,7 +297,9 @@ function showSuggestions() {
     document.body.append(ac.box);
   }
   const title = { type: "Tipo di step", duration: "Durata", target: "Obiettivo" }[sug.kind];
-  ac.box.replaceChildren(ctx.h("div", { class: "ac-title" }, title, ctx.h("span", {}, "↑↓ scegli, Invio o Tab inserisci, Esc chiudi")),
+  const help = isTouchOnly ? "tocca per inserire"
+    : `frecce ↑ ↓ per scegliere, ${combo("enter")} o ${combo("tab")} per inserire, ${combo("esc")} per chiudere`;
+  ac.box.replaceChildren(ctx.h("div", { class: "ac-title" }, title, ctx.h("span", {}, help)),
     ...ac.items.map((it, i) => ctx.h("div", {
       class: "ac-item", role: "option", "data-i": i,
       onmousedown: (e) => { e.preventDefault(); ac.index = i; acceptSuggestion(); },
@@ -343,7 +346,7 @@ function acceptSuggestion() {
 }
 
 function acKeys(e) {
-  if ((e.ctrlKey || e.metaKey) && e.key === " ") { e.preventDefault(); showSuggestions(); return; }
+  if (isSuggestKey(e)) { e.preventDefault(); showSuggestions(); return; }
   if (!ac.open) return;
   const n = ac.items.length;
   if (e.key === "ArrowDown") { ac.index = (ac.index + 1) % n; paintAc(); }
