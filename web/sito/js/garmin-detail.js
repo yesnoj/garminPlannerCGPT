@@ -557,7 +557,7 @@ function mapTrack() {
     point(p) {
       if (!map) return;
       if (!p) { if (dot) { dot.remove(); dot = null; } return; }
-      if (!dot) dot = L.circleMarker(p, { radius: 7, color: "#ffffff", weight: 3, fillColor: "#ef4444", fillOpacity: 1, interactive: false }).addTo(map);
+      if (!dot) dot = L.circleMarker(p, { radius: 8, color: "#1c1c1c", weight: 3, fillColor: "#facc15", fillOpacity: 1, interactive: false }).addTo(map);
       else dot.setLatLng(p);
     },
     highlight(points) {
