@@ -391,6 +391,7 @@ function chartsView(details, sport, track) {
   const H = 90;
 
   const readout = h("div", { class: "gc-readout" }, "Passa sopra i grafici per leggere i valori; trascina per ingrandire un tratto.");
+  const now = h("span", { class: "gc-axis-now", hidden: true }); // tempo sotto la linea del cursore
   const resetBtn = h("button", { type: "button", class: "btn small ghost", hidden: true, onclick: () => setView([tMin, tMax]) }, "Mostra tutto");
   const chips = h("div", { class: "gc-chips", role: "group", "aria-label": "Grafici da mostrare" },
     series.map((s) => {
@@ -433,6 +434,7 @@ function chartsView(details, sport, track) {
           const f = (Math.min(Math.max(v, lo - pad), hi + pad) - (lo - pad)) / (hi - lo + 2 * pad);
           return (s.invert ? f : 1 - f) * H;
         };
+        s.y = y;
         let d = "";
         let pen = false;
         s.values.forEach((v, i) => {
@@ -452,12 +454,17 @@ function chartsView(details, sport, track) {
       svg.append(cursor);
       const name = h("b", {}, s.name);
       name.style.color = s.color;
-      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, h("span", { class: "muted" }, label)), svg);
+      const dot = h("span", { class: "gc-pdot", hidden: true });
+      dot.style.background = s.color;
+      const badge = h("span", { class: "gc-badge", hidden: true });
+      badge.style.borderColor = s.color;
+      const plot = h("div", { class: "gc-plot", "data-sid": s.id }, svg, dot, badge);
+      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, h("span", { class: "muted" }, label)), plot);
     }));
     // tacche dei minuti
     const span = view[1] - view[0];
     const step = [30, 60, 120, 300, 600, 1200, 1800].find((s) => span / s <= 10) || 3600;
-    axis.replaceChildren();
+    axis.replaceChildren(now);
     for (let t = Math.ceil(view[0] / step) * step; t <= view[1]; t += step) {
       const tick = h("span", {}, formatSeconds(Math.round(t)));
       tick.style.left = `${((t - view[0]) / span) * 100}%`;
@@ -506,9 +513,27 @@ function chartsView(details, sport, track) {
     const i = nearest(t);
     const x = String(xOf(time[i]));
     for (const c of box.querySelectorAll(".gc-cursor")) { c.setAttribute("x1", x); c.setAttribute("x2", x); }
-    const bits = [formatSeconds(Math.round(time[i] || 0))];
-    for (const s of series) if (shown.has(s.id) && s.values[i] !== null) bits.push(`${s.name}: ${s.fmt(s.values[i])}`);
-    readout.textContent = bits.join("   ·   ");
+    const xf = xOf(time[i]) / W;
+    // su ogni grafico: pallino sulla linea e valore accanto
+    for (const plot of box.querySelectorAll(".gc-plot")) {
+      const s = series.find((x) => x.id === plot.dataset.sid);
+      const v = s?.values[i];
+      const dot = plot.querySelector(".gc-pdot");
+      const badge = plot.querySelector(".gc-badge");
+      if (v === null || v === undefined || !s.y) { dot.hidden = true; badge.hidden = true; continue; }
+      const yf = s.y(v) / H;
+      dot.hidden = false;
+      dot.style.left = `${xf * 100}%`;
+      dot.style.top = `${yf * 100}%`;
+      badge.hidden = false;
+      badge.textContent = s.fmt(v);
+      badge.classList.toggle("left", xf > 0.8); // verso il bordo destro l'etichetta va a sinistra del punto
+      badge.style.left = `${xf * 100}%`;
+      badge.style.top = `${Math.min(Math.max(yf, 0.18), 0.82) * 100}%`;
+    }
+    now.hidden = false;
+    now.textContent = formatSeconds(Math.round(time[i] || 0));
+    now.style.left = `${xf * 100}%`;
     track?.point(pos[i]);
     if (dragFrom !== null) {
       const a = Math.max(Math.min(dragFrom, e.clientX), r.left);
@@ -535,6 +560,8 @@ function chartsView(details, sport, track) {
   area.addEventListener("pointerleave", () => {
     if (dragFrom !== null) return;
     for (const c of box.querySelectorAll(".gc-cursor")) { c.setAttribute("x1", "-10"); c.setAttribute("x2", "-10"); }
+    for (const el of box.querySelectorAll(".gc-pdot, .gc-badge")) el.hidden = true;
+    now.hidden = true;
     track?.point(null);
   });
 
