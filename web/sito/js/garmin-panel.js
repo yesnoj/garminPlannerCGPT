@@ -252,6 +252,7 @@ function renderStatus() {
   const { h } = ctx;
   const btn = $("gc-conn");
   const who = $("gc-who");
+  if (!btn || !who) return; // pagina di una versione precedente, ancora in cache durante un aggiornamento
   $("gc-setup").hidden = conn.status !== "noext";
   btn.hidden = false;
   btn.disabled = false;
