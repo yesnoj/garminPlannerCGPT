@@ -43,6 +43,45 @@ function cellText(v) {
   return String(v);
 }
 
+// Nomi di colonna accettati oltre a quelli giusti (maiuscole e spazi non contano)
+const WORKOUT_ALIASES = {
+  week: "Week", settimana: "Week", sett: "Week",
+  date: "Date", data: "Date", giorno: "Date",
+  session: "Session", sessione: "Session", sess: "Session",
+  sport: "Sport", attivita: "Sport", "attività": "Sport",
+  description: "Description", descrizione: "Description", nome: "Description", titolo: "Description", name: "Description",
+  steps: "Steps", step: "Steps", passi: "Steps", fasi: "Steps", allenamento: "Steps", dsl: "Steps",
+  workoutid: "WorkoutId", workoutscheduleid: "WorkoutScheduleId", scheduleddate: "ScheduledDate",
+};
+const PARAM_ALIASES = {
+  key: "Key", chiave: "Key", nome: "Key", name: "Key", parametro: "Key",
+  metric: "Metric", metrica: "Metric", tipo: "Metric", type: "Metric",
+  expression: "Expression", valore: "Expression", value: "Expression", espressione: "Expression",
+  notes: "Notes", note: "Notes", nota: "Notes", descrizione: "Notes",
+};
+const norm = (h) => String(h ?? "").trim().toLowerCase().replace(/[\s_]+/g, "");
+
+/** Intestazioni del foglio: { map: colonna originale -> nome giusto, renamed, unknown, missing }. */
+function readHeaders(ws, columns, aliases) {
+  const XLSX = window.XLSX;
+  const head = (XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false })[0] || []).map((h) => String(h ?? "").trim()).filter(Boolean);
+  const map = {};
+  const renamed = [];
+  const unknown = [];
+  for (const h of head) {
+    const exact = columns.find((c) => c === h);
+    const to = exact || aliases[norm(h)] || columns.find((c) => norm(c) === norm(h));
+    if (to && !Object.values(map).includes(to)) {
+      map[h] = to;
+      if (to !== h) renamed.push({ from: h, to });
+    } else {
+      unknown.push(h);
+    }
+  }
+  const found = new Set(Object.values(map));
+  return { head, map, renamed, unknown, missing: columns.filter((c) => !found.has(c)) };
+}
+
 function sheetRows(ws, raw) {
   return window.XLSX.utils.sheet_to_json(ws, { raw, defval: "", blankrows: false });
 }
@@ -55,9 +94,13 @@ export async function readPlan(file) {
   if (!sheetName) {
     throw new Error(`nel file manca il foglio "Workouts" (fogli trovati: ${wb.SheetNames.join(", ")})`);
   }
+  const wHead = readHeaders(wb.Sheets[sheetName], WORKOUT_COLUMNS, WORKOUT_ALIASES);
   const workouts = sheetRows(wb.Sheets[sheetName], true).map((r) => {
     const row = {};
-    for (const [k, v] of Object.entries(r)) row[String(k).trim()] = v;
+    for (const [k, v] of Object.entries(r)) {
+      const key = String(k).trim();
+      row[wHead.map[key] || key] = v;
+    }
     for (const col of WORKOUT_COLUMNS) if (!(col in row)) row[col] = "";
     row.Date = normalizeDate(row.Date);
     row.ScheduledDate = normalizeDate(row.ScheduledDate);
@@ -68,14 +111,21 @@ export async function readPlan(file) {
   }).filter((r) => WORKOUT_COLUMNS.some((c) => String(r[c]).trim() !== ""));
 
   const pName = wb.SheetNames.find((n) => n.toLowerCase() === "parameters");
+  const pHead = pName ? readHeaders(wb.Sheets[pName], PARAM_COLUMNS, PARAM_ALIASES) : null;
   const params = pName
     ? sheetRows(wb.Sheets[pName], false).map((r) => {
       const p = {};
-      for (const col of PARAM_COLUMNS) p[col] = cellText(r[col] ?? "").trim();
+      for (const [k, v] of Object.entries(r)) {
+        const col = pHead.map[String(k).trim()];
+        if (col) p[col] = cellText(v ?? "").trim();
+      }
+      for (const col of PARAM_COLUMNS) if (!(col in p)) p[col] = "";
       return p;
     }).filter((p) => p.Key !== "")
     : [];
-  return { workouts, params, workbook: wb, sheetName };
+  // com'era fatto il file, per il controllo del piano (plan-check.js)
+  const report = { sheetNames: wb.SheetNames, workoutSheet: sheetName, workoutHeaders: wHead, paramSheet: pName || null, paramHeaders: pHead };
+  return { workouts, params, workbook: wb, sheetName, report };
 }
 
 function buildWorkoutSheet(workouts) {

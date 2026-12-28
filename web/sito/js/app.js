@@ -1,6 +1,6 @@
 import {
   buildGarminWorkout, workoutProblems, workoutName, mapSportType, describeDuration, describeTarget,
-  STEP_LABELS, isBlank,
+  STEP_LABELS, isBlank, isValidDate,
 } from "./dsl.js";
 import { readPlan, downloadPlan, WORKOUT_COLUMNS } from "./excel.js";
 import { DEFAULT_PARAMS, NEW_WORKOUT_STEPS, SPORTS } from "./defaults.js";
@@ -10,6 +10,7 @@ import {
   removeNodes, duplicateNodes, insertNodes, cloneNodes, wrapInRepeat, unwrapRepeat,
 } from "./steps-tree.js";
 import { openMenu } from "./menu.js";
+import { checkPlan, summary as checkSummary, lineOf, showDate } from "./plan-check.js";
 import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans } from "./account.js";
 import { initPalette, renderPalette, templatesFor } from "./dsl-palette.js";
 import { initParams, renderParams, fillEmptyGroups, addDefaults } from "./params-ui.js";
@@ -27,6 +28,7 @@ const state = {
   workbook: null, // fogli extra del file originale (Info, Esempi DSL, ...)
   workbookB64: null, // lo stesso file, per ritrovarlo dopo aver ricaricato la pagina
   cloud: null, // { id, name } se il piano aperto è collegato a un piano online (I miei piani)
+  report: null, // com'era fatto l'Excel aperto (colonne, fogli), per il controllo del piano
 };
 
 // ------------------------------------------------------------
@@ -117,15 +119,23 @@ function sortKey(w) {
 
 const GARMIN_META = { ok: ", su Garmin", changed: ", da aggiornare su Garmin", unscheduled: ", da mettere nel calendario Garmin" };
 
+/** Problemi di un allenamento: quelli degli step più una data scritta male. */
+function rowProblems(w) {
+  const out = workoutProblems(w, state.params);
+  if (!isBlank(w.Date) && !isValidDate(w.Date)) out.push(`data non valida «${showDate(w.Date)}»`);
+  return out;
+}
+
 function renderList() {
   const list = $("workout-list");
   list.replaceChildren();
   const n = state.workouts.length;
-  const bad = state.workouts.filter((w) => workoutProblems(w, state.params).length).length;
+  const bad = state.workouts.filter((w) => rowProblems(w).length).length;
 
   const summary = $("list-summary");
   summary.replaceChildren(`${n} ${n === 1 ? "allenamento" : "allenamenti"}`);
   if (bad) summary.append(", ", h("span", { class: "bad" }, `${bad} da correggere`));
+  if (n) summary.append(h("button", { type: "button", class: "link-btn", onclick: () => showPlanCheck(), title: "Controlla tutto il piano: step, date, sport, colonne e parametri" }, "Controlla il piano"));
 
   if (!n) {
     list.append(h("p", { class: "list-empty" }, "Ancora nessun allenamento."));
@@ -149,13 +159,13 @@ function renderList() {
       list.append(h("div", { class: "week-label" }, week ? `Settimana ${week}` : "Senza settimana"));
       lastWeek = week;
     }
-    const d = shortDate(w.Date);
-    const problems = workoutProblems(w, state.params);
+    const problems = rowProblems(w);
+    const d = isBlank(w.Date) || isValidDate(w.Date) ? shortDate(w.Date) : null;
     list.append(h("button", {
       type: "button", class: "item", "aria-current": i === state.selected ? "true" : "false",
       onclick: () => select(i),
     },
-    h("span", { class: "when" }, d ? [h("b", {}, d.day), d.rest] : "—"),
+    h("span", { class: `when${!d && !isBlank(w.Date) ? " bad" : ""}` }, d ? [h("b", {}, d.day), d.rest] : isBlank(w.Date) ? "—" : "data?"),
     h("span", { class: "text" },
       h("span", { class: "name" }, isBlank(w.Description) ? "(senza nome)" : String(w.Description)),
       h("span", { class: "meta" }, `${sportLabel(w)}${isBlank(w.Session) ? "" : `, sessione ${w.Session}`}`,
@@ -886,7 +896,12 @@ function renderCheck(preview = null) {
   if (problems.length) {
     if (preview) return false;
     check.className = "check bad";
-    check.replaceChildren(h("ul", {}, problems.map((p) => h("li", {}, p))));
+    check.replaceChildren(h("ul", {}, problems.map((p) => {
+      const line = lineOf(p);
+      return h("li", {}, line
+        ? h("button", { type: "button", class: "link-btn err", title: "Vai alla riga nel testo", onclick: () => gotoLine(line) }, p)
+        : p);
+    })));
     $("steps-body").replaceChildren();
     lastSegs = [];
     drawProfile($("profile-chart"), $("profile-ticks"), [], null);
@@ -899,8 +914,13 @@ function renderCheck(preview = null) {
   const w = buildGarminWorkout(shown, state.params, state.usePrefix);
   const sport = w.sportType.sportTypeKey;
   const steps = w.workoutSegments[0].workoutSteps;
-  check.className = "check ok";
-  check.textContent = "Allenamento valido, pronto per Garmin.";
+  if (!isBlank(row.Date) && !isValidDate(row.Date)) {
+    check.className = "check bad";
+    check.textContent = `Gli step vanno bene, ma la data «${showDate(row.Date)}» non è valida: sceglila nel campo Data.`;
+  } else {
+    check.className = "check ok";
+    check.textContent = "Allenamento valido, pronto per Garmin.";
+  }
 
   lastSegs = segments(w, state.params);
   if (!preview) selection = selection.filter((p) => lastSegs.some((x) => within(x.id, p)));
@@ -1067,6 +1087,7 @@ function newPlan() {
   state.workbook = null;
   state.workbookB64 = null;
   state.cloud = null;
+  state.report = null;
   planReplaced();
   setFileName("");
   addWorkout();
@@ -1077,6 +1098,7 @@ async function openFile(file) {
   if (!file) return;
   try {
     const plan = await readPlan(file);
+    state.report = plan.report;
     state.workouts = plan.workouts;
     state.params = plan.params;
     state.workbook = plan.workbook;
@@ -1092,8 +1114,10 @@ async function openFile(file) {
     state.selected = -1;
     renderParams();
     select(plan.workouts.length ? 0 : -1);
-    const bad = plan.workouts.filter((w) => workoutProblems(w, state.params).length).length;
-    toast(`Aperto: ${plan.workouts.length} allenamenti${bad ? `, ${bad} da correggere` : ""}.${filled.length ? ` Aggiunte le zone predefinite per ${filled.join(", ")} (le trovi in Parametri).` : ""}`);
+    const issues = checkPlan({ workouts: state.workouts, params: state.params, report: plan.report });
+    const sum = checkSummary(issues);
+    toast(`Aperto: ${plan.workouts.length} allenamenti${sum ? `, ${sum}` : ", nessun problema"}.${filled.length ? ` Aggiunte le zone predefinite per ${filled.join(", ")} (le trovi in Parametri).` : ""}`);
+    if (sum) showPlanCheck(issues, file.name);
   } catch (e) {
     toast(`Non riesco ad aprire il file: ${e.message}`);
   }
@@ -1110,7 +1134,82 @@ async function excelToPlan(file) {
   fillEmptyGroups(plan.params);
   let workbook = null;
   try { workbook = window.XLSX.write(plan.workbook, { type: "base64", bookType: "xlsx" }); } catch { workbook = null; }
-  return { workouts: plan.workouts, params: plan.params, usePrefix: true, fileName: file.name, workbook };
+  const data = { workouts: plan.workouts, params: plan.params, usePrefix: true, fileName: file.name, workbook };
+  Object.defineProperty(data, "issues", { value: checkPlan({ workouts: plan.workouts, params: plan.params, report: plan.report }), enumerable: false });
+  return data;
+}
+
+// ------------------------------------------------------------
+// Controllo del piano (finestra con tutti i problemi, cliccabili)
+// ------------------------------------------------------------
+
+/** Seleziona nel testo degli step la riga `n` (da 1). */
+function gotoLine(n) {
+  showSub("text");
+  const ta = $("steps");
+  const lines = ta.value.split("\n");
+  const i = Math.max(0, Math.min(n - 1, lines.length - 1));
+  const start = lines.slice(0, i).reduce((t, l) => t + l.length + 1, 0);
+  ta.focus();
+  ta.setSelectionRange(start, start + lines[i].length);
+  // porta la riga in vista
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 22;
+  ta.scrollTop = Math.max(0, i * lh - ta.clientHeight / 3);
+}
+
+function goToIssue(it) {
+  const w = it.where;
+  if (w.kind === "workout") {
+    showTab("workouts");
+    select(w.index);
+    if (w.line) gotoLine(w.line);
+    else if (/data/i.test(it.text)) $("editor").Date.focus();
+    else if (/sport/i.test(it.text)) $("editor").Sport.focus();
+    else if (/settimana|sessione/i.test(it.text)) $("editor").Week.focus();
+    else showSub("text");
+  } else if (w.kind === "param") {
+    showTab("params");
+    const input = document.querySelector(`#params-groups tr[data-index="${w.index}"] .param-value`);
+    input?.scrollIntoView({ block: "center" });
+    input?.focus();
+    input?.select();
+  }
+}
+
+function showPlanCheck(issues = null, title = "") {
+  issues = issues || checkPlan({ workouts: state.workouts, params: state.params, report: state.report });
+  let d = $("check-dialog");
+  if (!d) {
+    d = h("dialog", { class: "plans-dialog check-dialog", id: "check-dialog", "aria-labelledby": "check-title" });
+    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    document.body.append(d);
+  }
+  const groups = [
+    ["error", "Da correggere", "Finché non li sistemi, gli allenamenti interessati non si possono caricare su Garmin."],
+    ["warn", "Da controllare", "Non bloccano niente, ma probabilmente non è quello che volevi."],
+    ["info", "Sistemato da solo", ""],
+  ];
+  const body = groups.map(([level, head, sub]) => {
+    const list = issues.filter((i) => i.level === level);
+    if (!list.length) return null;
+    return h("section", { class: `check-group ${level}` },
+      h("h3", {}, `${head} (${list.length})`), sub ? h("p", { class: "muted" }, sub) : "",
+      h("ul", {}, ...list.map((it) => {
+        const clickable = it.where.kind !== "file";
+        const content = [h("b", {}, it.title), h("span", {}, it.text)];
+        return h("li", {}, clickable
+          ? h("button", { type: "button", class: "check-item", title: "Vai al punto da correggere", onclick: () => { d.close(); goToIssue(it); } }, ...content, h("span", { class: "check-go", "aria-hidden": "true" }, "Correggi"))
+          : h("div", { class: "check-item static" }, ...content));
+      })));
+  }).filter(Boolean);
+  const sum = checkSummary(issues);
+  d.replaceChildren(
+    h("header", { class: "plans-head" },
+      h("div", {}, h("h2", { id: "check-title" }, "Controllo del piano"),
+        h("p", { class: "muted" }, sum ? `${title ? `${title}: ` : ""}${sum}. Clicca un problema per andare dritto al punto da correggere.` : "Nessun problema: il piano è a posto.")),
+      h("button", { type: "button", class: "btn ghost small", onclick: () => d.close() }, "Chiudi")),
+    h("div", { class: "plans-body" }, ...(body.length ? body : [h("p", { class: "plans-empty" }, "Step, date, sport, colonne e parametri sono tutti a posto.")])));
+  if (!d.open) d.showModal();
 }
 
 /** Apre un piano arrivato da «I miei piani». */
@@ -1124,6 +1223,7 @@ function loadPlan(data, cloud) {
     try { state.workbook = window.XLSX.read(state.workbookB64, { type: "base64" }); } catch { state.workbook = null; }
   }
   fillEmptyGroups(state.params);
+  state.report = null;
   state.cloud = cloud;
   setFileName(data.fileName || `${cloud.name}.xlsx`);
   state.selected = -1;
@@ -1131,6 +1231,8 @@ function loadPlan(data, cloud) {
   select(state.workouts.length ? 0 : -1);
   flush();
   showTab("workouts");
+  const issues = checkPlan({ workouts: state.workouts, params: state.params });
+  if (checkSummary(issues)) setTimeout(() => showPlanCheck(issues, cloud.name), 300);
 }
 
 function saveFile() {

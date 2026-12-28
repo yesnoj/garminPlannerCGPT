@@ -251,7 +251,7 @@ function paramRow(p, i, g) {
   } else if (g.id === "other") {
     typeCell = h("td", {}, input("Metric", { placeholder: "pace" }));
   }
-  return h("tr", {},
+  return h("tr", { "data-index": String(i) },
     h("td", {}, input("Key", { class: "param-key" })),
     typeCell,
     h("td", {}, value),

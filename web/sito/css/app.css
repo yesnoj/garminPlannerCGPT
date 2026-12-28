@@ -844,3 +844,25 @@ table.params td.param-status { min-width: 200px; }
 .doc-page h3 { font-size: 22px; margin: 26px 0 6px; }
 .doc-page ul { padding-left: 22px; }
 .doc-page code { font: 13px var(--mono); }
+
+/* controllo del piano */
+.link-btn { border: 0; background: none; padding: 0; margin-left: 10px; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.link-btn.err { margin-left: 0; color: inherit; text-align: left; }
+.check-dialog { width: min(820px, 94vw); }
+.check-group { margin-bottom: 18px; }
+.check-group h3 { font-size: 20px; margin: 0 0 2px; }
+.check-group > p { margin: 0 0 8px; font-size: 14px; }
+.check-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.check-item {
+  display: grid; grid-template-columns: 1fr auto; column-gap: 12px; width: 100%; text-align: left;
+  padding: 9px 12px; border-radius: 7px; border: 1px solid var(--line); border-left: 4px solid var(--danger);
+  background: var(--surface); color: var(--ink); font: 14px/1.4 var(--text); cursor: pointer;
+}
+.check-item b { grid-column: 1; }
+.check-item > span:not(.check-go) { grid-column: 1; color: var(--muted); overflow-wrap: anywhere; }
+.check-go { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--accent); font-weight: 600; font-size: 13px; }
+button.check-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+.check-group.warn .check-item { border-left-color: #f59e0b; }
+.check-group.info .check-item { border-left-color: var(--ok); }
+.check-item.static { cursor: default; }
+.item .when.bad { color: var(--danger); font-weight: 600; }

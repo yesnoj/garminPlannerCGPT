@@ -290,17 +290,21 @@ async function uploadExcels(files) {
   if (!files.length) return;
   let ok = 0;
   const errors = [];
+  const problems = [];
   for (const f of files) {
     try {
       const data = await ctx.readExcel(f);
       const name = f.name.replace(/\.xlsx?$/i, "").replace(/[_]+/g, " ").trim() || f.name;
       await call("POST", "/api/plans", { name, data });
       ok++;
+      const bad = (data.issues || []).filter((i) => i.level === "error").length;
+      if (bad) problems.push(`«${name}» ha ${bad === 1 ? "1 errore" : `${bad} errori`}`);
     } catch (e) {
       errors.push(`${f.name}: ${e.message}`);
     }
   }
   if (ok) ctx.toast(ok === 1 ? "Excel caricato tra i tuoi piani online." : `${ok} Excel caricati tra i tuoi piani online.`);
+  if (problems.length) ctx.toast(`${problems.join(", ")}: aprilo da qui e ti mostro cosa correggere.`);
   if (errors.length) ctx.toast(`Non caricati: ${errors.join("; ")}`);
   openPlans();
 }
