@@ -489,10 +489,31 @@ function onDragMove(e) {
   }
   e.preventDefault();
   moveGhost(e);
+  autoScroll(e);
   const overChart = chartSegAt(e) && e.clientY < $("profile-chart").getBoundingClientRect().bottom + 30;
   const target = overChart ? chartTarget(e) : listTarget(e);
   if (target === undefined || sameTarget(target, drag.target)) return;
   showPreview(target);
+}
+
+/** Trascinando vicino al bordo alto o basso della tabella degli step, la tabella scorre da sola. */
+let scrollTimer = null;
+function autoScroll(e) {
+  clearInterval(scrollTimer);
+  const box = $("sub-steps");
+  if (!box || box.scrollHeight <= box.clientHeight) return;
+  const r = box.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right) return;
+  const edge = 36;
+  const dir = e.clientY < r.top + edge && e.clientY > r.top - edge ? -1 : e.clientY > r.bottom - edge && e.clientY < r.bottom + edge ? 1 : 0;
+  if (!dir) return;
+  const last = { clientX: e.clientX, clientY: e.clientY };
+  scrollTimer = setInterval(() => {
+    if (!drag?.started) { clearInterval(scrollTimer); return; }
+    box.scrollTop += dir * 10;
+    const target = listTarget(last);
+    if (target !== undefined && !sameTarget(target, drag.target)) showPreview(target);
+  }, 30);
 }
 
 function dragKey(e) {
@@ -500,6 +521,7 @@ function dragKey(e) {
 }
 
 function stopDrag() {
+  clearInterval(scrollTimer);
   window.removeEventListener("pointermove", onDragMove);
   window.removeEventListener("pointerup", endDrag);
   window.removeEventListener("pointercancel", cancelDrag);
@@ -809,6 +831,7 @@ function showTab(name) {
   history.replaceState(null, "", name === "workouts" ? window.location.pathname : `#${name}`);
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.tab === name));
   for (const p of document.querySelectorAll(".panel")) p.hidden = p.id !== `tab-${name}`;
+  document.body.classList.toggle("fit", name === "workouts"); // Allenamenti: tutto dentro lo schermo
   if (name === "calendario") garminShown();
 }
 
@@ -877,6 +900,7 @@ function init() {
   initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor });
   renderList();
   renderEditor();
+  document.body.classList.add("fit");
   if (window.location.hash) showTab(window.location.hash.slice(1));
   window.addEventListener("hashchange", () => showTab(window.location.hash.slice(1) || "workouts"));
 }
