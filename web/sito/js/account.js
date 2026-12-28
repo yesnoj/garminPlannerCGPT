@@ -6,6 +6,8 @@
  * non sono configurati: in quel caso qui non si mostra niente e il sito resta come prima.
  */
 
+import { confirmDialog, formDialog } from "./dialog.js";
+
 let ctx = null; // { state, h, toast, flush, snapshot(), load(data, cloud) }
 const acc = { enabled: false, user: null, saving: false, savedAt: null, error: "", timer: null, dirty: false };
 const $ = (id) => document.getElementById(id);
@@ -177,6 +179,11 @@ async function saveNow(newVersion) {
   }
 }
 
+/** Salva subito le modifiche in attesa (prima di sostituire il piano aperto). */
+export async function saveCloudNow() {
+  if (acc.user && ctx.state.cloud && (acc.dirty || acc.saving)) await saveNow(false);
+}
+
 /** «Salva online»: la prima volta chiede il nome, poi salva una nuova versione. */
 export async function saveOnline(newVersion = true) {
   if (!acc.user) { location.href = "/auth/google"; return; }
@@ -202,6 +209,8 @@ export async function saveOnline(newVersion = true) {
 }
 
 function defaultName() {
+  const who = ctx.athleteName?.(ctx.state.athlete);
+  if (who) return `${who}${ctx.state.athlete.obiettivo ? ` - ${ctx.state.athlete.obiettivo}` : ""}`;
   const f = String(ctx.state.fileName || "").replace(/\.xlsx?$/i, "").replace(/[_-]+/g, " ").trim();
   return f || `Piano del ${new Date().toLocaleDateString("it-IT")}`;
 }
@@ -229,22 +238,7 @@ function dialog() {
 }
 
 function askName(title, label, value) {
-  return new Promise((resolve) => {
-    const { h } = ctx;
-    const d = dialog();
-    const input = h("input", { type: "text", value, maxlength: "120", required: true, "aria-label": label });
-    const done = (v) => { d.close(); resolve(v); };
-    const form = h("form", { class: "plans-ask", onsubmit: (e) => { e.preventDefault(); const v = input.value.trim(); if (v) done(v); } },
-      h("h2", { id: "plans-title" }, title),
-      h("label", {}, label, input),
-      h("div", { class: "plans-ask-actions" },
-        h("button", { type: "button", class: "btn ghost", onclick: () => done(null) }, "Annulla"),
-        h("button", { type: "submit", class: "btn primary" }, title)));
-    d.onclose = () => resolve(null);
-    d.replaceChildren(form);
-    if (!d.open) d.showModal();
-    input.select();
-  });
+  return formDialog({ title, fields: [{ name: "v", label, value, required: true, autofocus: true }], ok: title }).then((r) => r?.v || null);
 }
 
 export async function openPlans() {
@@ -394,43 +388,25 @@ async function deletePlan(p, btn) {
 }
 
 function confirmStep(text, okLabel) {
-  return new Promise((resolve) => {
-    const { h } = ctx;
-    const d = dialog();
-    const done = (v) => { d.onclose = null; resolve(v); };
-    d.onclose = () => done(false);
-    d.replaceChildren(h("div", { class: "plans-ask" },
-      h("h2", { id: "plans-title" }, "Sei sicuro?"), h("p", {}, text),
-      h("div", { class: "plans-ask-actions" },
-        h("button", { type: "button", class: "btn ghost", onclick: () => { done(false); openPlans(); } }, "Annulla"),
-        h("button", { type: "button", class: "btn primary", onclick: () => done(true) }, okLabel))));
-    if (!d.open) d.showModal();
-  });
+  return confirmDialog({ title: "Sei sicuro?", text, ok: okLabel });
 }
 
 async function confirmDeleteAccount() {
-  const { h } = ctx;
-  const d = dialog();
-  const check = h("input", { type: "checkbox" });
-  const btn = h("button", { type: "button", class: "btn danger-solid", disabled: true, onclick: async () => {
-    try {
-      await call("DELETE", "/api/account");
-      acc.user = null;
-      ctx.state.cloud = null;
-      ctx.flush();
-      d.close();
-      renderAccount();
-      ctx.toast("Account eliminato con tutti i piani online. Il piano aperto resta in questo browser.");
-    } catch (e) { ctx.toast(e.message); }
-  } }, "Elimina account e piani");
-  check.addEventListener("change", () => { btn.disabled = !check.checked; });
-  d.onclose = null;
-  d.replaceChildren(h("div", { class: "plans-ask" },
-    h("h2", { id: "plans-title" }, "Elimina il mio account"),
-    h("p", {}, "Cancella il tuo account e tutti i piani salvati online, con tutte le versioni. Non si può annullare. Gli Excel sul tuo computer e il piano aperto in questo browser non vengono toccati."),
-    h("label", { class: "check-inline" }, check, "Ho capito, elimina tutto"),
-    h("div", { class: "plans-ask-actions" }, h("button", { type: "button", class: "btn ghost", onclick: () => d.close() }, "Annulla"), btn)));
-  if (!d.open) d.showModal();
+  const v = await formDialog({
+    title: "Elimina il mio account",
+    intro: "Cancella il tuo account e tutti i piani salvati online, con tutte le versioni. Non si può annullare. Gli Excel sul tuo computer e il piano aperto in questo browser non vengono toccati.",
+    fields: [{ name: "sure", type: "checkbox", label: "Ho capito, elimina tutto", required: true }],
+    ok: "Elimina account e piani",
+  });
+  if (!v) return;
+  try {
+    await call("DELETE", "/api/account");
+    acc.user = null;
+    ctx.state.cloud = null;
+    ctx.flush();
+    renderAccount();
+    ctx.toast("Account eliminato con tutti i piani online. Il piano aperto resta in questo browser.");
+  } catch (e) { ctx.toast(e.message); }
 }
 
 /** Il piano aperto è cambiato del tutto (nuovo piano, Excel aperto): non è più collegato a quello online. */

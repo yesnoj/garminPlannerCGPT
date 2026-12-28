@@ -1,0 +1,171 @@
+/*
+ * Dati dell'atleta di un piano (per l'allenatore che prepara il piano e lo manda in Excel).
+ *
+ * Nel piano: state.athlete = { nome, cognome, email, sport, obiettivo, gara, fcmax, ftp, soglia, allenatore, note } | null
+ * Nell'Excel: foglio "Atleta" con due colonne, Campo | Valore.
+ * I valori utili per le zone finiscono anche nei Parametri: FC massima -> HR_max, FTP -> FTP (e zone di potenza),
+ * ritmo soglia -> threshold (e, se richiesto, zone di corsa Z1-Z5).
+ */
+
+export const ATHLETE_FIELDS = [
+  { name: "nome", label: "Nome", sheet: "Nome" },
+  { name: "cognome", label: "Cognome", sheet: "Cognome" },
+  { name: "email", label: "Email", sheet: "Email" },
+  { name: "sport", label: "Sport principale", sheet: "Sport" },
+  { name: "obiettivo", label: "Obiettivo", sheet: "Obiettivo" },
+  { name: "gara", label: "Data della gara", sheet: "Data gara" },
+  { name: "fcmax", label: "FC massima (bpm)", sheet: "FC massima" },
+  { name: "ftp", label: "FTP (watt)", sheet: "FTP" },
+  { name: "soglia", label: "Ritmo soglia (min/km)", sheet: "Ritmo soglia" },
+  { name: "allenatore", label: "Allenatore", sheet: "Allenatore" },
+  { name: "note", label: "Note", sheet: "Note" },
+];
+
+const SPORTS = [["", "—"], ["corsa", "Corsa"], ["bici", "Bici"], ["nuoto", "Nuoto"], ["triathlon", "Triathlon"], ["altro", "Altro"]];
+
+export const athleteName = (a) => (a ? [a.nome, a.cognome].filter(Boolean).join(" ").trim() : "");
+
+/** Pulisce i dati (solo testo, lunghezze ragionevoli); null se non c'è niente. */
+export function cleanAthlete(a) {
+  if (!a || typeof a !== "object") return null;
+  const out = {};
+  for (const f of ATHLETE_FIELDS) {
+    const v = String(a[f.name] ?? "").trim().slice(0, f.name === "note" ? 2000 : 200);
+    if (v) out[f.name] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// ------------------------------------------------------------
+// Controlli e zone
+// ------------------------------------------------------------
+
+const paceSec = (s) => {
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec(String(s ?? "").trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+const fmtPace = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+
+/** Messaggio d'errore per i valori del modulo, oppure "". */
+export function validateAthlete(v) {
+  if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return "L'email non sembra giusta (es. mario.rossi@gmail.com).";
+  if (v.fcmax && !(Number(v.fcmax) >= 120 && Number(v.fcmax) <= 230)) return "La FC massima va da 120 a 230 battiti.";
+  if (v.ftp && !(Number(v.ftp) >= 50 && Number(v.ftp) <= 700)) return "L'FTP va da 50 a 700 watt.";
+  if (v.soglia && paceSec(v.soglia) === null) return "Scrivi il ritmo soglia come minuti:secondi al km, es. 4:45.";
+  if (v.soglia && !(paceSec(v.soglia) >= 150 && paceSec(v.soglia) <= 600)) return "Il ritmo soglia va da 2:30 a 10:00 al km.";
+  return "";
+}
+
+const setParam = (params, key, metric, expr, notes) => {
+  const p = params.find((q) => String(q.Key ?? "").trim().toLowerCase() === key.toLowerCase());
+  if (p) { p.Expression = expr; if (!p.Metric) p.Metric = metric; if (notes && !p.Notes) p.Notes = notes; }
+  else params.push({ Key: key, Metric: metric, Expression: expr, Notes: notes || "" });
+};
+
+/** Zone di potenza dall'FTP (Coggan): Z1 < 55%, Z2 56-75%, Z3 76-90%, Z4 91-105%, Z5 106-120%. */
+export function powerZones(ftp) {
+  const f = Number(ftp);
+  const w = (x) => Math.round(f * x);
+  return [
+    ["Power_Z1", `0-${w(0.55)}W`, "Recupero (fino al 55% FTP)"],
+    ["Power_Z2", `${w(0.55) + 1}-${w(0.75)}W`, "Fondo (56-75% FTP)"],
+    ["Power_Z3", `${w(0.75) + 1}-${w(0.9)}W`, "Medio / sweet spot (76-90% FTP)"],
+    ["Power_Z4", `${w(0.9) + 1}-${w(1.05)}W`, "Soglia (91-105% FTP)"],
+    ["Power_Z5", `${w(1.05) + 1}-${w(1.2)}W`, "VO2max (106-120% FTP)"],
+  ];
+}
+
+/** Zone di corsa dal ritmo soglia (più lento = numero più alto in secondi). */
+export function paceZones(soglia) {
+  const t = paceSec(soglia);
+  const r = (a, b) => `${fmtPace(t * a)}-${fmtPace(t * b)}`;
+  return [
+    ["Z1", r(1.35, 1.25), "Zona 1: recupero (dal ritmo soglia)"],
+    ["Z2", r(1.25, 1.15), "Zona 2: fondo (dal ritmo soglia)"],
+    ["Z3", r(1.14, 1.06), "Zona 3: medio (dal ritmo soglia)"],
+    ["Z4", r(1.05, 0.99), "Zona 4: soglia (dal ritmo soglia)"],
+    ["Z5", r(0.98, 0.9), "Zona 5: ripetute (dal ritmo soglia)"],
+  ];
+}
+
+/**
+ * Porta nei Parametri i valori dell'atleta. opts.zones: ricalcola anche le zone (potenza dall'FTP,
+ * corsa dal ritmo soglia). Ritorna l'elenco di cosa ha cambiato, per dirlo all'utente.
+ */
+export function applyAthleteToParams(a, params, opts = { zones: true }) {
+  const changed = [];
+  if (!a) return changed;
+  if (a.fcmax) { setParam(params, "HR_max", "hr", String(Number(a.fcmax)), "FC massima dell'atleta"); changed.push("FC massima"); }
+  if (a.ftp) {
+    setParam(params, "FTP", "power", String(Number(a.ftp)), "FTP dell'atleta");
+    changed.push("FTP");
+    if (opts.zones) { for (const [k, e, n] of powerZones(a.ftp)) setParam(params, k, "power", e, n); changed.push("zone di potenza"); }
+  }
+  if (a.soglia && paceSec(a.soglia)) {
+    setParam(params, "threshold", "pace", a.soglia, "Ritmo soglia dell'atleta");
+    changed.push("ritmo soglia");
+    if (opts.zones) {
+      for (const [k, e, n] of paceZones(a.soglia)) {
+        const p = params.find((q) => String(q.Key ?? "").trim().toLowerCase() === k.toLowerCase());
+        if (p) { p.Expression = e; p.Notes = n; } else params.push({ Key: k, Metric: "pace", Expression: e, Notes: n });
+      }
+      changed.push("zone di corsa");
+    }
+  }
+  return changed;
+}
+
+// ------------------------------------------------------------
+// Modulo
+// ------------------------------------------------------------
+
+/** Campi del modulo (per formDialog), con i valori attuali. */
+export function athleteFormFields(a = {}, { start = false, withZones = true } = {}) {
+  a = a || {};
+  const fields = [
+    { section: "Atleta" },
+    { name: "nome", label: "Nome", value: a.nome, half: true, autofocus: true },
+    { name: "cognome", label: "Cognome", value: a.cognome, half: true },
+    { name: "email", label: "Email", type: "email", value: a.email, half: true, placeholder: "facoltativa" },
+    { name: "sport", label: "Sport principale", type: "select", options: SPORTS, value: a.sport || "", half: true },
+    { name: "obiettivo", label: "Obiettivo", value: a.obiettivo, half: true, placeholder: "es. Mezza di Roma sotto 1h45" },
+    { name: "gara", label: "Data della gara", type: "date", value: a.gara, half: true },
+  ];
+  if (start) fields.push({ name: "inizio", label: "Inizio del piano", type: "date", half: true, hint: "Data del primo allenamento." });
+  fields.push(
+    { name: "allenatore", label: "Allenatore", value: a.allenatore, half: true, placeholder: "il tuo nome, lo vede l'atleta" },
+    { section: "Valori per le zone (facoltativi)" },
+    { name: "fcmax", label: "FC massima (bpm)", type: "number", value: a.fcmax, half: true, min: 120, max: 230, placeholder: "es. 185" },
+    { name: "ftp", label: "FTP (watt)", type: "number", value: a.ftp, half: true, min: 50, max: 700, placeholder: "es. 250" },
+    { name: "soglia", label: "Ritmo soglia (min/km)", value: a.soglia, half: true, placeholder: "es. 4:45" },
+  );
+  if (withZones) fields.push({ name: "zones", type: "checkbox", value: true, label: "Calcola le zone di potenza dall'FTP e quelle di corsa dal ritmo soglia" });
+  fields.push({ name: "note", label: "Note", type: "textarea", value: a.note, rows: 2, placeholder: "infortuni, giorni liberi, preferenze…" });
+  return fields;
+}
+
+// ------------------------------------------------------------
+// Excel (foglio "Atleta")
+// ------------------------------------------------------------
+
+/** Dal foglio "Atleta" (righe [campo, valore]) ai dati. */
+export function athleteFromRows(rows) {
+  const out = {};
+  const norm = (s) => String(s ?? "").trim().toLowerCase().replace(/[\s_]+/g, " ");
+  for (const [k, v] of rows) {
+    const f = ATHLETE_FIELDS.find((x) => norm(x.sheet) === norm(k) || norm(x.name) === norm(k) || norm(x.label) === norm(k));
+    if (f && String(v ?? "").trim()) out[f.name] = String(v).trim();
+  }
+  return cleanAthlete(out);
+}
+
+/** Dai dati alle righe del foglio "Atleta". */
+export function athleteToRows(a) {
+  return [["Campo", "Valore"], ...ATHLETE_FIELDS.filter((f) => a?.[f.name]).map((f) => [f.sheet, a[f.name]])];
+}
+
+/** Nome del file Excel da dare all'atleta. */
+export function athleteFileName(a) {
+  const n = athleteName(a).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "_").replace(/^_|_$/g, "");
+  return n ? `Piano_${n}.xlsx` : "";
+}

@@ -11,6 +11,8 @@ export const WORKOUT_COLUMNS = [
 ];
 export const PARAM_COLUMNS = ["Key", "Metric", "Expression", "Notes"];
 
+import { athleteFromRows, athleteToRows } from "./athlete.js";
+
 const pad = (n) => String(n).padStart(2, "0");
 
 /** Data Excel (numero seriale) -> "YYYY-MM-DD". */
@@ -123,9 +125,13 @@ export async function readPlan(file) {
       return p;
     }).filter((p) => p.Key !== "")
     : [];
+  const aName = wb.SheetNames.find((n) => n.trim().toLowerCase() === "atleta");
+  const athlete = aName
+    ? athleteFromRows(XLSX.utils.sheet_to_json(wb.Sheets[aName], { header: 1, raw: false, blankrows: false }).slice(1))
+    : null;
   // com'era fatto il file, per il controllo del piano (plan-check.js)
   const report = { sheetNames: wb.SheetNames, workoutSheet: sheetName, workoutHeaders: wHead, paramSheet: pName || null, paramHeaders: pHead };
-  return { workouts, params, workbook: wb, sheetName, report };
+  return { workouts, params, workbook: wb, sheetName, report, athlete };
 }
 
 function buildWorkoutSheet(workouts) {
@@ -172,14 +178,19 @@ function buildParamSheet(params) {
 }
 
 /** Crea il file .xlsx e lo fa scaricare. `baseWorkbook` conserva gli altri fogli. */
-export function downloadPlan(filename, workouts, params, baseWorkbook = null) {
+export function downloadPlan(filename, workouts, params, baseWorkbook = null, athlete = null) {
   const XLSX = window.XLSX;
   const wb = XLSX.utils.book_new();
   const others = baseWorkbook
-    ? baseWorkbook.SheetNames.filter((n) => !["workouts", "parameters"].includes(n.toLowerCase()))
+    ? baseWorkbook.SheetNames.filter((n) => !["workouts", "parameters", "atleta"].includes(n.trim().toLowerCase()))
     : [];
   XLSX.utils.book_append_sheet(wb, buildWorkoutSheet(workouts), "Workouts");
   XLSX.utils.book_append_sheet(wb, buildParamSheet(params), "Parameters");
+  if (athlete) {
+    const ws = XLSX.utils.aoa_to_sheet(athleteToRows(athlete));
+    ws["!cols"] = [{ wch: 16 }, { wch: 50 }];
+    XLSX.utils.book_append_sheet(wb, ws, "Atleta");
+  }
   for (const name of others) XLSX.utils.book_append_sheet(wb, baseWorkbook.Sheets[name], name);
   XLSX.writeFile(wb, filename.endsWith(".xlsx") ? filename : `${filename}.xlsx`);
 }

@@ -209,6 +209,18 @@ async function finishLogin(req, env) {
 // API dei piani
 // ------------------------------------------------------------
 
+/** Dati dell'atleta: solo campi noti, solo testo. */
+const ATHLETE_KEYS = ["nome", "cognome", "email", "sport", "obiettivo", "gara", "fcmax", "ftp", "soglia", "allenatore", "note"];
+function cleanAthlete(a) {
+  if (!a || typeof a !== "object") return null;
+  const out = {};
+  for (const k of ATHLETE_KEYS) {
+    const v = String(a[k] ?? "").trim().slice(0, k === "note" ? 2000 : 200);
+    if (v) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function planPayload(body) {
   const data = body?.data;
   if (!data || typeof data !== "object" || !Array.isArray(data.workouts)) return null;
@@ -216,6 +228,7 @@ function planPayload(body) {
     workouts: data.workouts, params: Array.isArray(data.params) ? data.params : [],
     usePrefix: data.usePrefix !== false, fileName: String(data.fileName || "").slice(0, 200),
     workbook: typeof data.workbook === "string" ? data.workbook : null,
+    athlete: cleanAthlete(data.athlete),
   };
 }
 const cleanName = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);

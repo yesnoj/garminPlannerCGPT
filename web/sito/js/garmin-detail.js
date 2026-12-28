@@ -172,7 +172,7 @@ async function showGarminWorkout(item) {
       ? btn(st === "changed" ? "Aggiorna su Garmin" : "Sposta alla data del piano", () => { close(); api.uploadRows([row], "Aggiornamento"); }, "primary") : null,
     row ? btn("Apri nel piano", () => { close(); api.openInPlan(row); }) : null,
     btn("Togli dal calendario", () => { close(); api.unscheduleItem(item); }),
-    btn("Elimina da Garmin", () => { if (api.deleteItem(item)) close(); }, "ghost danger"));
+    btn("Elimina da Garmin", async () => { if (await api.deleteItem(item)) close(); }, "ghost danger"));
   const problem = needsUpdate();
   if (problem) { body().replaceChildren(errorBox(problem), acts); return; }
   try {

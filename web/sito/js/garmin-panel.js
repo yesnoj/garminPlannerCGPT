@@ -13,6 +13,7 @@ import { fmtDuration, fmtKm } from "./profile.js";
 import { initDetail, showDetail } from "./garmin-detail.js";
 import { garminToDsl } from "./garmin-data.js";
 import { openMenu } from "./menu.js";
+import { confirmDialog } from "./dialog.js";
 
 let ctx = null; // { state, h, toast, persist, select, showTab, renderList, renderEditor }
 const $ = (id) => document.getElementById(id);
@@ -170,15 +171,21 @@ function unscheduleItem(item) {
   });
 }
 
-function deleteItem(item) {
-  if (!window.confirm(`Eliminare «${item.title}» da Garmin Connect?\nVa via dal calendario e dalla libreria degli allenamenti. Nel piano resta.`)) return null;
-  return guarded("Elimino…", async () => {
+async function deleteItem(item) {
+  const ok = await confirmDialog({
+    title: "Eliminare da Garmin Connect?",
+    text: [`«${item.title}» va via dal calendario e dalla libreria degli allenamenti di Garmin Connect.`, "Nel piano resta: potrai ricaricarlo quando vuoi."],
+    ok: "Elimina da Garmin", danger: true,
+  });
+  if (!ok) return false;
+  guarded("Elimino…", async () => {
     await call("deleteWorkout", { workoutId: item.workoutId });
     const row = linkedRow(item);
     if (row) { row.WorkoutId = ""; row.WorkoutScheduleId = ""; row.ScheduledDate = ""; delete row._gcHash; }
     selected = null;
     ctx.toast("Eliminato da Garmin Connect.");
   });
+  return true; // confermato: l'eliminazione è partita
 }
 
 // ------------------------------------------------------------
@@ -460,10 +467,14 @@ async function importFromGarmin(item) {
   }
 }
 
-function removeFromPlan(row) {
+async function removeFromPlan(row) {
   const name = isBlank(row.Description) ? "questo allenamento" : `«${row.Description}»`;
-  const note = isBlank(row.WorkoutId) ? "" : "\nSu Garmin Connect resta: per toglierlo anche da lì usa «Elimina da Garmin Connect».";
-  if (!window.confirm(`Eliminare ${name} dal piano?${note}`)) return;
+  const ok = await confirmDialog({
+    title: "Eliminare dal piano?",
+    text: [`${name} viene tolto dal piano.`, isBlank(row.WorkoutId) ? "" : "Su Garmin Connect resta: per toglierlo anche da lì usa «Elimina da Garmin Connect»."],
+    ok: "Elimina dal piano", danger: true,
+  });
+  if (!ok) return;
   if (selected?.row === row) selected = null;
   ctx.deleteRow(row);
   renderAll();

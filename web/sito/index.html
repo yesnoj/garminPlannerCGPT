@@ -18,6 +18,7 @@
       <h1>Garmin Planner</h1>
       <p class="file" id="file-name">Nessun piano aperto</p>
       <p class="cloud-state" id="cloud-state" hidden></p>
+      <button type="button" class="athlete-chip empty" id="athlete-chip">+ Atleta</button>
     </div>
     <div class="actions">
       <button type="button" class="btn ghost" id="btn-new">Nuovo piano</button>
@@ -276,6 +277,19 @@ cooldown: 200m @ Swim_Z1</pre>
 interval: 2h @ HR_Z2
 cooldown: 15min @ 120-135</pre>
         </div>
+      </div>
+
+      <div class="gc-setup" id="guida-allenatori">
+        <h2>Se prepari i piani per i tuoi atleti</h2>
+        <ol class="gc-steps">
+          <li>Premi <b>Nuovo piano</b> e scrivi nome, cognome e obiettivo dell'atleta. Se metti FC massima, FTP o ritmo soglia,
+            il sito calcola le sue zone nei <b>Parametri</b> (potenza dall'FTP, corsa dal ritmo soglia).</li>
+          <li>Scrivi gli allenamenti come al solito. I dati dell'atleta li rivedi o cambi cliccando <b>Atleta: …</b> in alto.</li>
+          <li>Premi <b>Salva Excel</b>: il file si chiama già <i>Piano_Nome_Cognome.xlsx</i> e contiene un foglio <b>Atleta</b> con i suoi dati.</li>
+          <li>Manda il file all'atleta. Lui lo apre su questo sito con <b>Apri Excel</b>, vede di chi è il piano e chi l'ha preparato,
+            e con l'estensione lo carica sul suo Garmin Connect dalla scheda <b>Calendario</b>.</li>
+        </ol>
+        <p class="muted">Con <b>Accedi</b> puoi tenere online tutti i piani dei tuoi atleti, con le versioni precedenti, in <b>I miei piani</b>.</p>
       </div>
 
       <div class="gc-setup" id="guida-garmin">
