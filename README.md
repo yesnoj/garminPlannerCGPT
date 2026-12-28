@@ -39,12 +39,14 @@ garminPlannerCGPT/
 │   ├── requirements.txt
 │   └── README.md            guida completa
 ├── esempi/                  piani Excel di esempio, usati da entrambe le versioni e dai test
+├── piani/                   i tuoi piani personali: git la ignora, resta solo sul tuo computer
 ├── README.md                questo file
 └── LICENSE
 ```
 
 Il criterio: **tutto quello che riguarda una versione sta nella sua cartella**; in cima restano
-solo le cose comuni (esempi, licenza, questo README).
+solo le cose comuni (esempi, licenza, questo README) e la cartella `piani/` per i tuoi Excel personali,
+che non finisce mai su GitHub.
 
 ### Comandi più usati
 

@@ -3,6 +3,9 @@ garminconnect/
 .garminplanner/
 *token*.json
 
+# Piani personali: restano solo sul tuo computer, mai su GitHub (il repository è pubblico)
+piani/
+
 # Dati personali (export Garmin in JSON). Gli esempi stanno in esempi/
 *.json
 !web/package.json
