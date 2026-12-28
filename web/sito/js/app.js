@@ -10,6 +10,7 @@ import {
   removeNodes, duplicateNodes, insertNodes, cloneNodes, wrapInRepeat, unwrapRepeat,
 } from "./steps-tree.js";
 import { openMenu } from "./menu.js";
+import { VERSION, CHANGES } from "./version.js";
 import { combo, keyName, isTouchOnly, isMac, SUGGEST_KEYS } from "./keys.js";
 import { confirmDialog, formDialog } from "./dialog.js";
 import {
@@ -853,6 +854,47 @@ function stepMenu(e, id) {
   ].filter(Boolean));
 }
 
+// ---------- versione del sito ----------
+
+let deployedAt = null; // data e ora della pubblicazione su Cloudflare (dal Worker)
+
+const fmtStamp = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("it-IT", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+
+async function initVersion() {
+  const chip = $("version-chip");
+  chip.textContent = `v${VERSION}`;
+  chip.addEventListener("click", showVersion);
+  try {
+    const r = await (await fetch("/api/version", { cache: "no-store" })).json();
+    if (r.timestamp) {
+      deployedAt = r.timestamp;
+      chip.title = `Versione ${VERSION}, pubblicata il ${fmtStamp(r.timestamp)}: clic per le novità`;
+    }
+  } catch { /* sito senza Worker (prove in locale): solo il numero */ }
+}
+
+function showVersion() {
+  let d = $("version-dialog");
+  if (!d) {
+    d = h("dialog", { class: "plans-dialog version-dialog", id: "version-dialog", "aria-labelledby": "version-title" });
+    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    document.body.append(d);
+  }
+  const ext = document.documentElement.dataset.gpExtension;
+  d.replaceChildren(
+    h("header", { class: "plans-head" },
+      h("div", {}, h("h2", { id: "version-title" }, `Versione ${VERSION}`),
+        h("p", { class: "muted" }, deployedAt ? `Pubblicata il ${fmtStamp(deployedAt)}.` : "", ext ? ` Estensione per Garmin: ${ext}.` : "")),
+      h("button", { type: "button", class: "btn ghost small", onclick: () => d.close() }, "Chiudi")),
+    h("div", { class: "plans-body" }, ...CHANGES.map((c) => h("section", { class: "version-entry" },
+      h("h3", {}, `${c.version}`, h("span", { class: "muted" }, ` ${new Date(c.date).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}`)),
+      h("ul", {}, ...c.notes.map((n) => h("li", {}, n)))))));
+  if (!d.open) d.showModal();
+}
+
 /** Testi di aiuto con i tasti giusti per Mac, Windows o telefono. */
 function keyHints() {
   $("btn-undo").title = isTouchOnly ? "Annulla l'ultima modifica" : `Annulla l'ultima modifica (${combo("mod", "Z")})`;
@@ -1456,6 +1498,7 @@ function init() {
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));
   $("btn-add-step").addEventListener("click", addStepMenu);
   keyHints();
+  initVersion();
   $("btn-suggest").addEventListener("mousedown", (e) => e.preventDefault()); // il cursore resta nel testo
   $("btn-suggest").addEventListener("click", showSuggestionsNow);
   for (const t of document.querySelectorAll(".subtab")) t.addEventListener("click", () => showSub(t.dataset.sub));

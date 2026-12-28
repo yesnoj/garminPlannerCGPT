@@ -360,6 +360,11 @@ export default {
     const path = url.pathname;
     if (!path.startsWith("/api/") && !path.startsWith("/auth/")) return env.ASSETS.fetch(req);
 
+    if (path === "/api/version") {
+      // quando è stata pubblicata la versione del sito che risponde (si aggiorna a ogni push)
+      const m = env.CF_VERSION_METADATA || {};
+      return json({ id: m.id || null, tag: m.tag || null, timestamp: m.timestamp || null });
+    }
     if (path === "/api/me") {
       if (!configured(env)) return json({ enabled: false });
       await ensureSchema(env.DB);

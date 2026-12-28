@@ -22,6 +22,8 @@
   "vars": {
     "GOOGLE_CLIENT_ID": "924188480650-c8ou3aied26pbhc81ubtfmufnlpfrkq0.apps.googleusercontent.com"
   },
+  // Data e identificativo di ogni pubblicazione (mostrati accanto al numero di versione del sito)
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "routes": [
     { "pattern": "garminplanner.frankprochilo.com", "custom_domain": true }
   ]

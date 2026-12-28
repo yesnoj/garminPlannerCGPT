@@ -911,3 +911,10 @@ button.check-item:hover { border-color: var(--accent); background: var(--accent-
   .plans-head, .plans-current, .plans-upload, .plans-body { padding-left: 14px; padding-right: 14px; }
   .plans-head { position: sticky; top: 0; z-index: 2; }
 }
+.version-chip { border: 1px solid var(--line); background: var(--sunken); color: var(--muted); border-radius: 999px; padding: 1px 8px; font: 500 12px/1.4 var(--mono); cursor: pointer; flex: none; }
+.version-chip:hover { color: var(--ink); border-color: var(--line-strong); }
+.version-dialog { width: min(620px, 94vw); }
+.version-entry { margin-bottom: 14px; }
+.version-entry h3 { font-size: 19px; margin: 0 0 4px; }
+.version-entry h3 span { font: 400 13px var(--text); }
+.version-entry ul { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 14px; }

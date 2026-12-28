@@ -1,0 +1,36 @@
+/*
+ * Versione del sito. A ogni modifica pubblicata si aumenta VERSION e si aggiunge una riga in CHANGES
+ * (la prima riga è sempre la versione attuale: lo controlla web/test/version.test.mjs).
+ *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
+ * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
+ */
+export const VERSION = "2.4.0";
+
+export const CHANGES = [
+  { version: "2.4.0", date: "2026-12-28", notes: [
+    "Numero di versione accanto al titolo, con l'elenco delle novità.",
+    "Suggerimenti: pulsante «Mostra suggerimenti»; su Mac ⌥ Spazio o ⌃ Spazio; funzionano anche su una riga vuota.",
+    "Tasti spiegati in base a Mac, Windows o telefono.",
+    "Telefono: finestre e menu sempre interi, pagina senza scorrimento laterale.",
+  ] },
+  { version: "2.3.0", date: "2026-12-28", notes: [
+    "Piani per un atleta: si creano e si esportano, ma non si caricano sul proprio Garmin.",
+    "Domanda «Sei tu?» quando si apre l'Excel di un atleta.",
+    "«Esporta Excel» con nome dell'atleta, obiettivo e data-ora nel nome del file.",
+    "Controllo dell'email dell'atleta, con suggerimento sugli errori di battitura.",
+  ] },
+  { version: "2.2.0", date: "2026-12-28", notes: [
+    "Nuovo piano con i dati dell'atleta (foglio «Atleta» nell'Excel), zone da FTP e ritmo soglia.",
+    "Finestre del sito al posto di quelle di Chrome.",
+    "Controllo del piano: errori e avvisi dell'Excel cliccabili, con «Correggi».",
+  ] },
+  { version: "2.1.0", date: "2026-12-28", notes: [
+    "Accesso con Google e «I miei piani» online con le versioni precedenti.",
+    "Zone predefinite per bici, nuoto e frequenza cardiaca; «Carica Excel dal computer».",
+    "Stato di Garmin nel cerchio dell'account; tasto destro sugli allenamenti del Calendario.",
+  ] },
+  { version: "2.0.0", date: "2026-12-28", notes: [
+    "Scrivi l'allenamento: pannello con tutto quello che si può inserire e suggerimenti mentre si scrive.",
+    "Elenco step: selezione multipla, blocchi delle ripetizioni sul grafico, menu del tasto destro, Annulla/Ripeti.",
+  ] },
+];
