@@ -19,8 +19,9 @@ function numParam(params, key) {
 
 /** Velocità "facile" di riferimento: easy_range o Z2 del foglio Parameters, se ci sono. */
 export function easySpeed(sport, params) {
-  if (sport === "running") {
-    for (const key of ["easy_range", "Z2"]) {
+  const keys = { running: ["easy_range", "Z2"], swimming: ["swim_easy", "Swim_Z2"] }[sport];
+  if (keys) {
+    for (const key of keys) {
       if (!getParameterValue(key, params)) continue;
       try {
         const t = parseTarget(key, params);

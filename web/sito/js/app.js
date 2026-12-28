@@ -12,8 +12,8 @@ import {
 import { openMenu } from "./menu.js";
 import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans } from "./account.js";
 import { initPalette, renderPalette, templatesFor } from "./dsl-palette.js";
-import { initParams, renderParams } from "./params-ui.js";
-import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown } from "./garmin-panel.js";
+import { initParams, renderParams, fillEmptyGroups, addDefaults } from "./params-ui.js";
+import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown, garminStatus } from "./garmin-panel.js";
 
 const STORE_KEY = "garmin-planner:v1";
 const $ = (id) => document.getElementById(id);
@@ -769,7 +769,7 @@ function addStepAfter(kind) {
   const row = currentRow();
   if (!row) return;
   const sport = mapSportType(row).sportTypeKey;
-  const text = templatesFor(sport)[kind];
+  const text = templatesFor(sport, state.params)[kind];
   const after = selection.length ? normalizeSelection(safeNodes(row.Steps), selection).pop() : null;
   applyMove((n) => insertNodes(n, after, fromDsl(text)));
 }
@@ -1085,6 +1085,7 @@ async function openFile(file) {
     } catch {
       state.workbookB64 = null;
     }
+    const filled = fillEmptyGroups(state.params);
     state.cloud = null; // un Excel aperto è un piano nuovo: per averlo online si usa «Salva online»
     planReplaced();
     setFileName(file.name);
@@ -1092,7 +1093,7 @@ async function openFile(file) {
     renderParams();
     select(plan.workouts.length ? 0 : -1);
     const bad = plan.workouts.filter((w) => workoutProblems(w, state.params).length).length;
-    toast(`Aperto: ${plan.workouts.length} allenamenti${bad ? `, ${bad} da correggere` : ""}.`);
+    toast(`Aperto: ${plan.workouts.length} allenamenti${bad ? `, ${bad} da correggere` : ""}.${filled.length ? ` Aggiunte le zone predefinite per ${filled.join(", ")} (le trovi in Parametri).` : ""}`);
   } catch (e) {
     toast(`Non riesco ad aprire il file: ${e.message}`);
   }
@@ -1101,6 +1102,15 @@ async function openFile(file) {
 /** Il piano da salvare online (lo stesso che resta nel browser). */
 function planSnapshot() {
   return { workouts: state.workouts, params: state.params, usePrefix: state.usePrefix, fileName: state.fileName, workbook: state.workbookB64 };
+}
+
+/** Legge un Excel e lo restituisce come piano da salvare online (senza aprirlo). */
+async function excelToPlan(file) {
+  const plan = await readPlan(file);
+  fillEmptyGroups(plan.params);
+  let workbook = null;
+  try { workbook = window.XLSX.write(plan.workbook, { type: "base64", bookType: "xlsx" }); } catch { workbook = null; }
+  return { workouts: plan.workouts, params: plan.params, usePrefix: true, fileName: file.name, workbook };
 }
 
 /** Apre un piano arrivato da «I miei piani». */
@@ -1113,6 +1123,7 @@ function loadPlan(data, cloud) {
   if (state.workbookB64 && window.XLSX) {
     try { state.workbook = window.XLSX.read(state.workbookB64, { type: "base64" }); } catch { state.workbook = null; }
   }
+  fillEmptyGroups(state.params);
   state.cloud = cloud;
   setFileName(data.fileName || `${cloud.name}.xlsx`);
   state.selected = -1;
@@ -1167,6 +1178,12 @@ function init() {
   initPalette({
     state, h, toast, currentRow, apply: setStepsText,
     sportOf: (row) => mapSportType(row).sportTypeKey,
+    addDefaults: (gid) => {
+      const n = addDefaults(state.params, gid);
+      if (n) toast(`Aggiunte ${n} zone predefinite: personalizzale nella scheda Parametri.`);
+      paramsChanged();
+      renderParams();
+    },
   });
 
   form.addEventListener("input", onFieldInput);
@@ -1221,11 +1238,13 @@ function init() {
   document.addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) flush(); });
 
   if (!restore()) state.params = DEFAULT_PARAMS.map((p) => ({ ...p }));
+  const filled = fillEmptyGroups(state.params);
+  if (filled.length) setTimeout(() => toast(`Aggiunte le zone predefinite per ${filled.join(", ")}: le trovi in Parametri.`), 600);
   if (state.selected >= state.workouts.length) state.selected = state.workouts.length - 1;
   setFileName(state.fileName);
   renderParams();
   initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor, deleteRow, duplicateRow });
-  initAccount({ state, h, toast, flush, snapshot: planSnapshot, load: loadPlan });
+  initAccount({ state, h, toast, flush, garminStatus, snapshot: planSnapshot, load: loadPlan, readExcel: excelToPlan });
   renderList();
   renderEditor();
   document.body.classList.add("fit");

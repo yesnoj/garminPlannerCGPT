@@ -297,6 +297,25 @@ function renderStatus() {
     set("busy", "Controllo l'accesso a Garmin Connect…", null, dot(), "Collegamento…");
     btn.disabled = true;
   }
+  // lo stesso stato per il menu dell'account (cerchio colorato attorno all'iniziale)
+  const ACTIONS = {
+    login: ["Accedi a Garmin Connect", openGarmin], noext: ["Come collegare Garmin (Guida)", showGarminGuide],
+    stale: ["Ricarica la pagina", () => window.location.reload()], error: ["Riprova il collegamento a Garmin", connect],
+    unknown: ["Collega Garmin", connect],
+  };
+  document.dispatchEvent(new CustomEvent("garmin-status", {
+    detail: lastGarminStatus = {
+      status: conn.status, name: conn.name || "", text: btn.title,
+      action: ACTIONS[conn.status] ? { label: ACTIONS[conn.status][0], run: ACTIONS[conn.status][1] } : null,
+      open: () => window.open("https://connect.garmin.com/app/calendar", "_blank", "noopener"),
+    },
+  }));
+}
+
+let lastGarminStatus = null;
+/** Ultimo stato del collegamento (per chi si mette in ascolto dopo). */
+export function garminStatus() {
+  return lastGarminStatus;
 }
 
 function planRowsByDate() {

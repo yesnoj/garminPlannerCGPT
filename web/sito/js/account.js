@@ -39,8 +39,31 @@ const fmtWhen = (ms) => {
 // Barra in alto
 // ------------------------------------------------------------
 
+// stato del collegamento a Garmin, dal pannello Garmin (evento "garmin-status")
+let garmin = null;
+const GARMIN_LINE = {
+  ok: (g) => `Garmin collegato${g.name ? `: ${g.name}` : ""}`,
+  login: () => "Garmin: non hai fatto l'accesso a Garmin Connect",
+  noext: () => "Garmin: serve l'estensione per Chrome o Edge",
+  stale: () => "Garmin: ricarica la pagina",
+  error: () => "Garmin non risponde",
+  unknown: () => "Garmin non collegato",
+};
+const ringClass = (st) => (st === "ok" ? "ok" : st === "login" || st === "stale" || st === "error" ? "warn" : st === "unknown" || st === "noext" ? "off" : "busy");
+
+function paintGarmin() {
+  document.body.classList.toggle("account-on", Boolean(acc.enabled && acc.user));
+  const me = document.querySelector(".account-me");
+  if (!me) return;
+  const st = garmin?.status || "checking";
+  me.dataset.garmin = ringClass(st);
+  me.title = `${acc.user?.email || ""}\n${(GARMIN_LINE[st] || (() => "Garmin: collegamento…"))(garmin || {})}`.trim();
+}
+
 export async function initAccount(context) {
   ctx = context;
+  document.addEventListener("garmin-status", (e) => { garmin = e.detail; paintGarmin(); });
+  garmin = ctx.garminStatus?.() || null;
   // ritorno dall'accesso con Google
   const notes = { "#accesso-ok": "Accesso effettuato.", "#accesso-annullato": "Accesso annullato.", "#accesso-fallito": "Accesso non riuscito: riprova." };
   if (notes[location.hash]) {
@@ -65,6 +88,7 @@ function renderAccount() {
   if (!acc.enabled) return;
   const { h } = ctx;
   if (!acc.user) {
+    paintGarmin();
     box.replaceChildren(h("a", { class: "btn ghost account-login", href: "/auth/google", title: "Accedi con il tuo account Google per salvare i piani online" },
       h("span", { class: "g-mark", "aria-hidden": "true" }, "G"), "Accedi"));
     renderCloudState();
@@ -77,20 +101,27 @@ function renderAccount() {
       h("span", { class: "avatar", "aria-hidden": "true" }, who.trim().charAt(0).toUpperCase()), h("span", { class: "sr-only" }, who)),
   );
   renderCloudState();
+  paintGarmin();
 }
 
 async function accountMenu(e) {
   const r = e.currentTarget.getBoundingClientRect(); // prima dell'await: dopo currentTarget non c'è più
   const { openMenu } = await import("./menu.js");
-  openMenu({ preventDefault() {}, clientX: r.right - 240, clientY: r.bottom + 6 }, [
+  const st = garmin?.status || "checking";
+  const gLine = (GARMIN_LINE[st] || (() => "Garmin: collegamento…"))(garmin || {});
+  openMenu({ preventDefault() {}, clientX: r.right - 260, clientY: r.bottom + 6 }, [
     { title: `${acc.user.name || ""} ${acc.user.email ? `(${acc.user.email})` : ""}`.trim(), row: [] },
+    { title: gLine, row: [] },
+    garmin?.action ? { label: garmin.action.label, action: garmin.action.run } : null,
+    { label: "Apri Garmin Connect", action: () => (garmin?.open || (() => window.open("https://connect.garmin.com/app/calendar", "_blank", "noopener")))() },
+    "-",
     { label: "I miei piani", action: openPlans },
     { label: ctx.state.cloud ? "Salva una nuova versione" : "Salva online", action: () => saveOnline(true) },
     "-",
     { label: "Privacy e dati", action: () => window.open("/privacy", "_blank", "noopener") },
     { label: "Esci", action: logout },
     { label: "Elimina il mio account…", danger: true, action: confirmDeleteAccount },
-  ]);
+  ].filter(Boolean));
 }
 
 /** Sotto il nome del file: «Salvato online oggi alle 18:02», «Salvataggio…», errori. */
@@ -228,6 +259,10 @@ export async function openPlans() {
       h("div", {}, h("h2", { id: "plans-title" }, "I miei piani"),
         h("p", { class: "muted" }, "Salvati online nel tuo account: li apri da qualunque computer o telefono. Ogni piano tiene le versioni precedenti.")),
       h("button", { type: "button", class: "btn ghost small", onclick: () => d.close() }, "Chiudi")),
+    h("div", { class: "plans-upload" },
+      h("p", {}, "Hai dei piani in Excel sul computer? Caricali qui: ognuno diventa un piano online (puoi sceglierne più di uno)."),
+      h("label", { class: "btn small ghost" }, "Carica Excel dal computer",
+        h("input", { type: "file", accept: ".xlsx,.xls", multiple: true, hidden: true, onchange: (e) => uploadExcels([...e.target.files]) }))),
     h("div", { class: "plans-current" },
       cloud
         ? h("p", {}, "Il piano aperto è collegato a ", h("b", {}, cloud.name), ": le modifiche si salvano da sole.")
@@ -249,6 +284,25 @@ export async function openPlans() {
   } catch (e) {
     body.replaceChildren(h("p", { class: "gc-error" }, `Non riesco a leggere i piani: ${e.message}`));
   }
+}
+
+async function uploadExcels(files) {
+  if (!files.length) return;
+  let ok = 0;
+  const errors = [];
+  for (const f of files) {
+    try {
+      const data = await ctx.readExcel(f);
+      const name = f.name.replace(/\.xlsx?$/i, "").replace(/[_]+/g, " ").trim() || f.name;
+      await call("POST", "/api/plans", { name, data });
+      ok++;
+    } catch (e) {
+      errors.push(`${f.name}: ${e.message}`);
+    }
+  }
+  if (ok) ctx.toast(ok === 1 ? "Excel caricato tra i tuoi piani online." : `${ok} Excel caricati tra i tuoi piani online.`);
+  if (errors.length) ctx.toast(`Non caricati: ${errors.join("; ")}`);
+  openPlans();
 }
 
 function planItem(p) {

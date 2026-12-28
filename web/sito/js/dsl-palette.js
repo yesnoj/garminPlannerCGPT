@@ -33,7 +33,24 @@ export const STEP_TEMPLATES = {
     repeat: "repeat 4:\n  interval: 100m @ Swim_Z4\n  rest: 20sec",
   },
 };
-export const templatesFor = (sport) => STEP_TEMPLATES[sport] || STEP_TEMPLATES.running;
+/**
+ * Modelli per lo sport, adattati ai parametri del piano: un obiettivo che nel piano non c'è
+ * diventa la zona di frequenza cardiaca con lo stesso numero (se c'è) oppure si toglie,
+ * così lo step aggiunto è sempre valido.
+ */
+export function templatesFor(sport, params = null) {
+  const base = STEP_TEMPLATES[sport] || STEP_TEMPLATES.running;
+  if (!params) return base;
+  const has = (k) => params.some((p) => String(p.Key ?? "").trim().toLowerCase() === k.toLowerCase());
+  const fix = (line) => line.replace(/\s*@\s*([A-Za-z]\w*)\s*$/, (m, key) => {
+    if (has(key)) return m;
+    const z = /([1-5])$/.exec(key);
+    return z && has(`HR_Z${z[1]}`) ? ` @ HR_Z${z[1]}` : "";
+  });
+  const out = {};
+  for (const [k, v] of Object.entries(base)) out[k] = v.split("\n").map(fix).join("\n");
+  return out;
+}
 
 const STEP_BUTTONS = [
   { kind: "warmup", label: "Riscaldamento" },
@@ -59,10 +76,10 @@ const SCALAR_KEYS = new Set(["pace_tolerance", "swim_tolerance", "hr_tolerance",
 
 /** Gruppi di obiettivi da mostrare per uno sport: [{ title, unit, metrics }]. */
 function targetGroups(sport) {
-  const hr = { title: "Frequenza cardiaca", metrics: ["hr"], unit: "" };
-  if (sport === "cycling") return [{ title: "Potenza", metrics: ["power"], unit: "" }, { title: "Cadenza", metrics: ["cadence"], unit: "" }, hr];
-  if (sport === "swimming") return [{ title: "Ritmo", metrics: ["swim_pace"], unit: "/100 m" }, hr];
-  return [{ title: "Ritmo", metrics: ["pace"], unit: "/km" }, hr];
+  const hr = { title: "Frequenza cardiaca", metrics: ["hr"], unit: "", gid: "hr" };
+  if (sport === "cycling") return [{ title: "Potenza", metrics: ["power"], unit: "", gid: "bike" }, { title: "Cadenza", metrics: ["cadence"], unit: "", gid: "bike" }, hr];
+  if (sport === "swimming") return [{ title: "Ritmo", metrics: ["swim_pace"], unit: "/100 m", gid: "swim" }, hr];
+  return [{ title: "Ritmo", metrics: ["pace"], unit: "/km", gid: "run" }, hr];
 }
 
 const ZONE_MEANING = ["", "recupero, molto facile", "fondo, facile", "medio", "soglia", "massimo, ripetute brevi"];
@@ -373,7 +390,7 @@ export function renderPalette() {
   if (!row) { box.replaceChildren(); return; }
   const { h } = ctx;
   const sport = ctx.sportOf(row);
-  const tpl = templatesFor(sport);
+  const tpl = templatesFor(sport, ctx.state.params);
 
   const steps = STEP_BUTTONS.map((b) => chip(b.label, {
     cls: `st ${b.kind}`, title: tpl[b.kind],
@@ -394,7 +411,13 @@ export function renderPalette() {
   const all = targetsFor(sport, ctx.state.params);
   const groups = targetGroups(sport).map((g) => {
     const list = all.filter((t) => t.group === g.title);
-    if (!list.length) return null;
+    if (!list.length) {
+      // nessuna zona di questo tipo nel piano: si possono aggiungere quelle predefinite con un clic
+      return h("div", { class: "pal-group" },
+        h("h4", {}, `Obiettivo: ${g.title.toLowerCase()}`),
+        h("p", { class: "pal-none" }, "Nel piano non ci sono zone di questo tipo."),
+        h("button", { type: "button", class: "pal-chip", onmousedown: keepFocus, onclick: () => ctx.addDefaults(g.gid) }, "Aggiungi le zone predefinite"));
+    }
     return h("div", { class: "pal-group" },
       h("h4", {}, `Obiettivo: ${g.title.toLowerCase()}`),
       h("div", { class: "pal-targets" }, ...list.map((t) => h("button", {

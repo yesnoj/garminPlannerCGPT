@@ -7,6 +7,7 @@
  * il gruppo di un parametro si ricava dal tipo (Metric).
  */
 import { parseTarget, describeTarget, isBlank } from "./dsl.js";
+import { DEFAULT_PARAMS } from "./defaults.js";
 
 let ctx = null; // { state, h, changed }
 
@@ -154,6 +155,40 @@ const groupOf = (p) => {
 
 let adding = null; // { group, choice, key, value, notes }
 
+// ------------------------------------------------------------
+// Zone predefinite per sport
+// ------------------------------------------------------------
+
+const SPORT_GROUPS = ["run", "bike", "swim", "hr"];
+const isTarget = (p) => !SCALARS[String(p.Key ?? "").trim().toLowerCase()];
+const hasKey = (params, key) => params.some((q) => String(q.Key ?? "").trim().toLowerCase() === key.toLowerCase());
+
+/** Parametri predefiniti di un gruppo che nel piano mancano (per nome). */
+export function missingDefaults(params, groupId) {
+  return DEFAULT_PARAMS.filter((d) => groupOf(d) === groupId && !hasKey(params, d.Key));
+}
+
+/** Aggiunge al piano i parametri predefiniti che mancano nel gruppo. Ritorna quanti ne ha aggiunti. */
+export function addDefaults(params, groupId) {
+  const add = missingDefaults(params, groupId);
+  for (const d of add) params.push({ ...d });
+  return add.length;
+}
+
+/**
+ * Per ogni sport senza nemmeno una zona (es. un Excel fatto solo per la corsa) aggiunge quelle
+ * predefinite, così bici, nuoto e frequenza cardiaca hanno da subito gli stessi strumenti della corsa.
+ * Ritorna i nomi dei gruppi completati.
+ */
+export function fillEmptyGroups(params) {
+  const done = [];
+  for (const id of SPORT_GROUPS) {
+    if (params.some((p) => groupOf(p) === id && isTarget(p))) continue;
+    if (addDefaults(params, id)) done.push(GROUPS.find((g) => g.id === id).title.replace(/ \(.*\)$/, "").toLowerCase());
+  }
+  return done;
+}
+
 export function initParams(context) {
   ctx = context;
 }
@@ -175,7 +210,15 @@ export function renderParams() {
     const card = h("section", { class: `param-group ${g.cls}` },
       h("div", { class: "param-group-head" },
         h("div", {}, h("h3", {}, g.title), h("p", {}, g.desc)),
-        g.id !== "other" ? h("button", { type: "button", class: "btn small primary", onclick: () => startAdd(g.id) }, "+ Aggiungi") : null),
+        h("div", { class: "param-group-actions" },
+          g.id !== "other" && missingDefaults(state.params, g.id).length
+            ? h("button", {
+              type: "button", class: "btn small ghost",
+              title: missingDefaults(state.params, g.id).map((d) => d.Key).join(", "),
+              onclick: () => { addDefaults(state.params, g.id); ctx.changed(); renderParams(); },
+            }, "Aggiungi quelle predefinite")
+            : null,
+          g.id !== "other" ? h("button", { type: "button", class: "btn small primary", onclick: () => startAdd(g.id) }, "+ Aggiungi") : null)),
       rows.length ? h("div", { class: "table-wrap" }, table) : h("p", { class: "muted param-empty" }, "Nessun parametro: aggiungine uno con + Aggiungi."),
       adding?.group === g.id ? addForm(g) : null);
     root.append(card);

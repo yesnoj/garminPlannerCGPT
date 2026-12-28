@@ -105,7 +105,15 @@ code { background: var(--sunken); border: 1px solid var(--line); padding: 0 4px;
 .g-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-strong); font: 700 12px/1 var(--text); color: var(--accent); }
 .account-me { border: 0; background: none; padding: 0; cursor: pointer; border-radius: 50%; }
 .avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 600 16px/1 var(--text); }
-.account-me:focus-visible .avatar { outline: 2px solid var(--ink); outline-offset: 2px; }
+.account-me .avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--line-strong); }
+.account-me[data-garmin="ok"] .avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #16a34a; }
+.account-me[data-garmin="warn"] .avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #f59e0b; }
+.account-me[data-garmin="off"] .avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--line-strong); }
+.account-me[data-garmin="busy"] .avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-soft); }
+.account-me { margin-left: 4px; }
+.account-me:focus-visible .avatar { outline: 2px solid var(--ink); outline-offset: 5px; }
+/* con l'account, lo stato di Garmin sta nel cerchio attorno all'iniziale e nel suo menu */
+body.account-on #gc-conn { display: none !important; }
 .btn.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
 
 /* finestra I miei piani */
@@ -119,6 +127,10 @@ code { background: var(--sunken); border: 1px solid var(--line); padding: 0 4px;
 .plans-head p { margin: 4px 0 0; font-size: 14px; }
 .plans-current { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .plans-current p { margin: 0; }
+.plans-upload { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 14px; background: var(--surface); }
+.plans-upload p { margin: 0; color: var(--muted); max-width: 60ch; }
+.pal-none { margin: 0 0 6px; color: var(--muted); font-size: 12.5px; }
+.param-group-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .plans-body { padding: 12px 20px 20px; }
 .plans-empty { color: var(--muted); }
 .plans-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -619,11 +631,11 @@ textarea#steps {
 .check-inline input { width: auto; accent-color: var(--accent); }
 
 /* ---------- parametri ---------- */
-.params-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.params-head { max-width: 1200px; margin-left: auto; margin-right: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
 .params-head h2, .guide h2 { font-size: 30px; font-weight: 700; }
 .params-head p { margin: 6px 0 0; color: var(--muted); max-width: 70ch; }
 .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-.params-groups { display: flex; flex-direction: column; gap: 18px; max-width: 1200px; }
+.params-groups { display: flex; flex-direction: column; gap: 18px; max-width: 1200px; margin: 0 auto; }
 .param-group { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--st-interval); border-radius: 8px; padding: 12px 16px 14px; }
 .param-group.bike { border-top-color: var(--st-warmup); }
 .param-group.swim { border-top-color: var(--st-recovery); }
@@ -662,7 +674,7 @@ table.params td.param-status { min-width: 200px; }
 .icon-btn:hover { color: var(--danger); background: var(--danger-soft); }
 
 /* ---------- guida ---------- */
-.guide { max-width: 1000px; }
+.guide { max-width: 1000px; margin: 0 auto; }
 .guide > p { color: var(--muted); max-width: 70ch; }
 .guide pre { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
 .guide-start {
