@@ -13,6 +13,11 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*", "/auth/*"]
   },
+  // Database degli account e dei piani online (le tabelle le crea il Worker al primo uso).
+  // I segreti GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET stanno nelle impostazioni del Worker su Cloudflare.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "garmin-planner", "database_id": "e5b9da7b-bfcc-4cf2-97cf-16bfadf57425" }
+  ],
   "routes": [
     { "pattern": "garminplanner.frankprochilo.com", "custom_domain": true }
   ]
