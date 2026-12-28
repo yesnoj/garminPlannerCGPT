@@ -10,6 +10,7 @@ from dsl_parser import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+EXAMPLES = ROOT.parent / "examples"  # cartella condivisa con la versione web
 ROW = pd.Series({"Description": "Test", "Sport": "Running", "Week": 1.0, "Session": 2.0})
 PARAMS = pd.DataFrame([
     {"Key": "Z1", "Metric": "pace", "Expression": "7:00-7:30"},
@@ -144,7 +145,7 @@ def test_empty_description_does_not_become_nan():
 
 @pytest.mark.parametrize("name", ["esempio_running.xlsx", "esempio_multisport.xlsx"])
 def test_example_files_are_fully_valid(name):
-    x = pd.read_excel(ROOT / "examples" / name, sheet_name=None)
+    x = pd.read_excel(EXAMPLES / name, sheet_name=None)
     w, p = x["Workouts"], x["Parameters"]
     assert validate_workout_rows(w, list(range(len(w))), p, require_date=True) == []
     for _, r in x["Esempi DSL"].iterrows():
@@ -155,7 +156,7 @@ def test_example_files_are_fully_valid(name):
 
 def test_every_step_with_target_has_a_target():
     """Una riga con '@ qualcosa' non deve mai finire su Garmin senza target."""
-    x = pd.read_excel(ROOT / "examples" / "esempio_multisport.xlsx", sheet_name=None)
+    x = pd.read_excel(EXAMPLES / "esempio_multisport.xlsx", sheet_name=None)
     w, p = x["Workouts"], x["Parameters"]
 
     def walk(items):
@@ -166,10 +167,24 @@ def test_every_step_with_target_has_a_target():
                 yield it
 
     for _, r in w.iterrows():
+        lines = [ln.strip() for ln in str(r["Steps"]).splitlines()
+                 if ln.strip() and not ln.strip().startswith("#")
+                 and not ln.strip().lower().startswith("repeat")]
         wo = build_garmin_workout_from_excel_row(r, r["Steps"], p)
-        for st in walk(wo["workoutSegments"][0]["workoutSteps"]):
-            if "@" in st["description"] and "open" not in st["description"].lower():
-                assert st["targetType"]["workoutTargetTypeKey"] != "no.target", st["description"]
+        for line, st in zip(lines, walk(wo["workoutSegments"][0]["workoutSteps"])):
+            if "@" in line and "open" not in line.lower():
+                assert st["targetType"]["workoutTargetTypeKey"] != "no.target", line
+
+
+def test_step_note_is_only_the_comment():
+    w = build_garmin_workout_from_excel_row(
+        pd.Series({"Description": "t", "Sport": "running"}),
+        "warmup: 15min @ Z2\ninterval: 1km @ 5:00 -- spingi sull'ultimo",
+        PARAMS,
+    )
+    steps = w["workoutSegments"][0]["workoutSteps"]
+    assert steps[0]["description"] is None
+    assert steps[1]["description"] == "spingi sull'ultimo"
 
 
 def test_validate_reports_row_and_date():

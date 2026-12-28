@@ -1,0 +1,11 @@
+{
+  "name": "garmin-planner-web",
+  "private": true,
+  "type": "module",
+  "description": "Versione web di Garmin Planner (sito statico per Cloudflare Pages)",
+  "scripts": {
+    "test": "node --test tests/dsl.test.mjs",
+    "reference": "python3 tests/make_reference.py",
+    "serve": "python3 -m http.server 8000"
+  }
+}

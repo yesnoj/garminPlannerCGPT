@@ -3,11 +3,11 @@ garminconnect/
 .garminplanner/
 *token*.json
 
-# Dati personali (piani, export Garmin). Gli esempi anonimi stanno in examples/
-#*.xlsx
+# Dati personali (export Garmin in JSON). Gli esempi stanno in examples/
 *.json
-!examples/*.xlsx
-!assets/*
+!web/package.json
+!web/tests/reference.json
+!web/extension/manifest.json
 ~$*
 
 # Python
@@ -17,16 +17,19 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Build PyInstaller
+# Build dell'app desktop (l'eseguibile va nelle Release di GitHub, non nel repository)
 build/
-# dist/
+dist/
+.venv-build/
+*.spec.bak
+*.log
+
+# Web
+node_modules/
+.wrangler/
 
 # Sistema
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
-
-# build dell eseguibile
-.venv-build/
-*.spec.bak

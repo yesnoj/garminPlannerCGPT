@@ -27,6 +27,7 @@ e permettono di accedere al tuo account Garmin.
 Copia il contenuto dello zip nella cartella del progetto (sovrascrivendo), poi:
 
 ```bash
+cd desktop
 python -m pip install -r requirements.txt   # su Windows: py -m pip install -r requirements.txt
 python garmin_planner.py
 ```

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garmin Planner</title>
+  <meta name="description" content="Crea piani di allenamento strutturati e caricali su Garmin Connect.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="vendor/xlsx.full.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="favicon.svg#mark"/></svg>
+      <div>
+        <h1>Garmin Planner</h1>
+        <p class="file" id="file-name">Nessun piano aperto</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="btn-new">Nuovo piano</button>
+      <label class="btn ghost" for="file-input">Apri Excel</label>
+      <input type="file" id="file-input" accept=".xlsx,.xls" hidden>
+      <button type="button" class="btn primary" id="btn-save">Salva Excel</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" class="tab" data-tab="workouts" aria-selected="true">Allenamenti</button>
+    <button type="button" role="tab" class="tab" data-tab="params" aria-selected="false">Parametri</button>
+    <button type="button" role="tab" class="tab" data-tab="guide" aria-selected="false">Guida</button>
+  </nav>
+
+  <main>
+    <!-- ================= ALLENAMENTI ================= -->
+    <section class="panel" id="tab-workouts" role="tabpanel">
+      <div class="layout">
+        <aside class="list-pane">
+          <div class="list-tools">
+            <button type="button" class="btn small primary" id="btn-add">+ Allenamento</button>
+            <button type="button" class="btn small ghost" id="btn-dup">Duplica</button>
+            <button type="button" class="btn small ghost danger" id="btn-del">Elimina</button>
+          </div>
+          <p class="list-summary" id="list-summary"></p>
+          <div class="workout-list" id="workout-list"></div>
+        </aside>
+
+        <div class="editor-pane" id="editor-pane">
+          <div class="empty" id="editor-empty">
+            <h2>Nessun allenamento selezionato</h2>
+            <p>Apri un Excel del piano, oppure crea un allenamento con <b>+ Allenamento</b>.</p>
+          </div>
+
+          <form class="editor" id="editor" hidden autocomplete="off">
+            <div class="fields">
+              <label class="f-week">Settimana<input type="number" min="0" name="Week"></label>
+              <label class="f-session">Sessione<input type="number" min="0" name="Session"></label>
+              <label class="f-date">Data<input type="date" name="Date"></label>
+              <label class="f-sport">Sport
+                <select name="Sport"></select>
+              </label>
+              <label class="f-desc">Nome dell'allenamento<input type="text" name="Description" placeholder="es. Ripetute 4x1000m"></label>
+            </div>
+
+            <div class="steps-head">
+              <label for="steps">Step</label>
+              <div class="snippets" id="snippets" aria-label="Inserisci uno step"></div>
+            </div>
+            <textarea id="steps" name="Steps" spellcheck="false" rows="10"></textarea>
+            <div class="check" id="check" aria-live="polite"></div>
+
+            <div class="preview">
+              <div class="preview-head">
+                <div>
+                  <h3>Anteprima</h3>
+                  <p class="garmin-name" id="garmin-name"></p>
+                </div>
+                <p class="totals" id="totals"></p>
+              </div>
+              <ol class="steps-preview" id="steps-preview"></ol>
+            </div>
+
+            <div class="editor-actions">
+              <label class="check-inline"><input type="checkbox" id="use-prefix"> Prefisso "W1S2 -" nel nome su Garmin</label>
+              <span class="spacer"></span>
+              <button type="button" class="btn small ghost" id="btn-json">Copia JSON Garmin</button>
+              <button type="button" class="btn small primary" id="btn-upload" disabled
+                title="Arriva con l'estensione per Chrome (prossimo passo)">Carica su Garmin</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PARAMETRI ================= -->
+    <section class="panel" id="tab-params" role="tabpanel" hidden>
+      <div class="params-head">
+        <div>
+          <h2>Parametri</h2>
+          <p>Le zone e i ritmi che usi dopo la <code>@</code> negli step. Valgono per tutto il piano e finiscono nel foglio <i>Parameters</i> dell'Excel.</p>
+        </div>
+        <button type="button" class="btn small primary" id="btn-param-add">+ Parametro</button>
+      </div>
+      <div class="table-wrap">
+        <table class="params">
+          <thead><tr><th>Chiave</th><th>Tipo</th><th>Valore</th><th>Note</th><th></th></tr></thead>
+          <tbody id="params-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= GUIDA ================= -->
+    <section class="panel guide" id="tab-guide" role="tabpanel" hidden>
+      <h2>Come si scrivono gli step</h2>
+      <p>Una riga per step, nel formato <code>tipo: durata @ obiettivo</code>. L'obiettivo è facoltativo.</p>
+      <pre>warmup: 15min @ Z2
+repeat 4:
+  interval: 1000m @ 5:05-5:15
+  recovery: 2min @ Z1
+cooldown: 10min @ Z1</pre>
+      <div class="guide-grid">
+        <div>
+          <h3>Tipi</h3>
+          <ul>
+            <li><code>warmup</code> riscaldamento</li>
+            <li><code>interval</code> corsa / lavoro</li>
+            <li><code>recovery</code> recupero attivo</li>
+            <li><code>rest</code> riposo da fermo</li>
+            <li><code>cooldown</code> defaticamento</li>
+          </ul>
+          <p>Vanno bene anche in italiano: <code>riscaldamento</code>, <code>recupero</code>, <code>riposo</code>, <code>defaticamento</code>.</p>
+        </div>
+        <div>
+          <h3>Durata</h3>
+          <ul>
+            <li>tempo: <code>10min</code> <code>30sec</code> <code>1h</code> <code>1:30</code> <code>10'</code></li>
+            <li>distanza: <code>400m</code> <code>5km</code> <code>1.5km</code></li>
+            <li>tasto LAP: <code>lap-button</code></li>
+          </ul>
+          <p><b>Attenzione:</b> <code>m</code> vuol dire metri. I minuti si scrivono <code>min</code>.</p>
+        </div>
+        <div>
+          <h3>Obiettivo</h3>
+          <ul>
+            <li>ritmo: <code>5:00</code> (± tolleranza) o <code>5:00-5:15</code></li>
+            <li>zone: <code>Z1</code>…<code>Z5</code>, <code>HR_Z1</code>…<code>HR_Z5</code></li>
+            <li>parametri tuoi: <code>easy_range</code>, <code>threshold</code>…</li>
+            <li>frequenza: <code>140-155</code> · potenza: <code>250W</code> · cadenza: <code>90rpm</code></li>
+            <li>nuoto: <code>1:45/100m</code> · nessun obiettivo: <code>open</code></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Ripetizioni, note, commenti</h3>
+          <ul>
+            <li><code>repeat 5:</code> e sotto gli step rientrati (2 spazi o tab)</li>
+            <li>i <code>repeat</code> si possono annidare</li>
+            <li><code>interval: 1km @ 5:00 -- spingi</code>: il testo dopo <code>--</code> appare come nota sull'orologio</li>
+            <li>le righe che iniziano con <code>#</code> sono commenti</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

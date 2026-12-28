@@ -1,0 +1,135 @@
+/*
+ * Lettura e scrittura dell'Excel del piano, nello stesso formato dell'app desktop:
+ *   foglio "Workouts":   Week | Date | Session | Sport | Description | Steps | WorkoutId | WorkoutScheduleId | ScheduledDate
+ *   foglio "Parameters": Key | Metric | Expression | Notes
+ * Gli altri fogli (Info, Esempi DSL, ...) vengono conservati cosi' come sono.
+ * Usa SheetJS (window.XLSX, caricato da vendor/xlsx.full.min.js).
+ */
+
+export const WORKOUT_COLUMNS = [
+  "Week", "Date", "Session", "Sport", "Description", "Steps", "WorkoutId", "WorkoutScheduleId", "ScheduledDate",
+];
+export const PARAM_COLUMNS = ["Key", "Metric", "Expression", "Notes"];
+
+const pad = (n) => String(n).padStart(2, "0");
+
+/** Data Excel (numero seriale) -> "YYYY-MM-DD". */
+function serialToIso(serial) {
+  const d = window.XLSX.SSF.parse_date_code(serial);
+  return d ? `${d.y}-${pad(d.m)}-${pad(d.d)}` : "";
+}
+
+/** "YYYY-MM-DD" -> numero seriale Excel (senza problemi di fuso orario). */
+function isoToSerial(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  return (Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000;
+}
+
+/** Normalizza una data qualsiasi in "YYYY-MM-DD" ("" se vuota, testo originale se non riconosciuta). */
+export function normalizeDate(value) {
+  if (value === null || value === undefined || value === "") return "";
+  if (typeof value === "number") return serialToIso(value);
+  const s = String(value).trim();
+  let m;
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s))) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+  return s;
+}
+
+function cellText(v) {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "number" && Number.isInteger(v)) return String(v);
+  return String(v);
+}
+
+function sheetRows(ws, raw) {
+  return window.XLSX.utils.sheet_to_json(ws, { raw, defval: "", blankrows: false });
+}
+
+/** Legge un file .xlsx. Ritorna { workouts, params, workbook, sheetName }. */
+export async function readPlan(file) {
+  const XLSX = window.XLSX;
+  const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const sheetName = wb.SheetNames.find((n) => n.toLowerCase() === "workouts");
+  if (!sheetName) {
+    throw new Error(`nel file manca il foglio "Workouts" (fogli trovati: ${wb.SheetNames.join(", ")})`);
+  }
+  const workouts = sheetRows(wb.Sheets[sheetName], true).map((r) => {
+    const row = {};
+    for (const [k, v] of Object.entries(r)) row[String(k).trim()] = v;
+    for (const col of WORKOUT_COLUMNS) if (!(col in row)) row[col] = "";
+    row.Date = normalizeDate(row.Date);
+    row.ScheduledDate = normalizeDate(row.ScheduledDate);
+    for (const col of ["Week", "Session", "WorkoutId", "WorkoutScheduleId", "Sport", "Description", "Steps"]) {
+      row[col] = cellText(row[col]);
+    }
+    return row;
+  }).filter((r) => WORKOUT_COLUMNS.some((c) => String(r[c]).trim() !== ""));
+
+  const pName = wb.SheetNames.find((n) => n.toLowerCase() === "parameters");
+  const params = pName
+    ? sheetRows(wb.Sheets[pName], false).map((r) => {
+      const p = {};
+      for (const col of PARAM_COLUMNS) p[col] = cellText(r[col] ?? "").trim();
+      return p;
+    }).filter((p) => p.Key !== "")
+    : [];
+  return { workouts, params, workbook: wb, sheetName };
+}
+
+function buildWorkoutSheet(workouts) {
+  const XLSX = window.XLSX;
+  const extra = [];
+  for (const w of workouts) {
+    for (const k of Object.keys(w)) {
+      if (!WORKOUT_COLUMNS.includes(k) && !k.startsWith("_") && !extra.includes(k)) extra.push(k);
+    }
+  }
+  const header = [...WORKOUT_COLUMNS, ...extra];
+  const aoa = [header];
+  for (const w of workouts) {
+    aoa.push(header.map((col) => {
+      const v = w[col] ?? "";
+      if ((col === "Week" || col === "Session") && /^\d+$/.test(String(v).trim())) return Number(v);
+      return v;
+    }));
+  }
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  // Date come vere date Excel, formato gg/mm/aaaa come nell'app desktop
+  for (const col of ["Date", "ScheduledDate"]) {
+    const c = header.indexOf(col);
+    workouts.forEach((w, i) => {
+      const serial = isoToSerial(String(w[col] || ""));
+      if (serial === null) return;
+      ws[XLSX.utils.encode_cell({ r: i + 1, c })] = { t: "n", v: serial, z: "DD/MM/YYYY" };
+    });
+  }
+  ws["!cols"] = header.map((h) => ({ wch: { Steps: 50, Description: 34, Date: 12 }[h] || 12 }));
+  return ws;
+}
+
+function buildParamSheet(params) {
+  const XLSX = window.XLSX;
+  const aoa = [PARAM_COLUMNS, ...params.map((p) => PARAM_COLUMNS.map((c) => p[c] ?? ""))];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  // Expression come testo: "6:30" non deve diventare un orario
+  params.forEach((p, i) => {
+    ws[XLSX.utils.encode_cell({ r: i + 1, c: 2 })] = { t: "s", v: String(p.Expression ?? ""), z: "@" };
+  });
+  ws["!cols"] = [{ wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 50 }];
+  return ws;
+}
+
+/** Crea il file .xlsx e lo fa scaricare. `baseWorkbook` conserva gli altri fogli. */
+export function downloadPlan(filename, workouts, params, baseWorkbook = null) {
+  const XLSX = window.XLSX;
+  const wb = XLSX.utils.book_new();
+  const others = baseWorkbook
+    ? baseWorkbook.SheetNames.filter((n) => !["workouts", "parameters"].includes(n.toLowerCase()))
+    : [];
+  XLSX.utils.book_append_sheet(wb, buildWorkoutSheet(workouts), "Workouts");
+  XLSX.utils.book_append_sheet(wb, buildParamSheet(params), "Parameters");
+  for (const name of others) XLSX.utils.book_append_sheet(wb, baseWorkbook.Sheets[name], name);
+  XLSX.writeFile(wb, filename.endsWith(".xlsx") ? filename : `${filename}.xlsx`);
+}
