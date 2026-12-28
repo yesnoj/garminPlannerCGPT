@@ -5,7 +5,11 @@ import {
 import { readPlan, downloadPlan, WORKOUT_COLUMNS } from "./excel.js";
 import { DEFAULT_PARAMS, NEW_WORKOUT_STEPS, SPORTS, SNIPPETS } from "./defaults.js";
 import { segments, drawProfile, totals, easySpeed, estimateStep, fmtDuration, fmtKm } from "./profile.js";
-import { fromDsl, toDsl, moveNode, nudge, canMove, toggleSkipLast } from "./steps-tree.js";
+import {
+  fromDsl, toDsl, nudge, toggleSkipLast, moveNodes, canMoveMany, normalizeSelection, parentOf,
+  removeNodes, duplicateNodes, insertNodes, cloneNodes, wrapInRepeat, unwrapRepeat,
+} from "./steps-tree.js";
+import { openMenu } from "./menu.js";
 import { initParams, renderParams } from "./params-ui.js";
 import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown } from "./garmin-panel.js";
 
@@ -166,7 +170,7 @@ function renderList() {
 
 function select(i) {
   state.selected = i;
-  highlight = null;
+  selection = [];
   renderList();
   renderEditor();
   persist();
@@ -186,9 +190,13 @@ function renderEditor() {
   form.Steps.value = row.Steps ?? "";
   $("use-prefix").checked = state.usePrefix;
   renderCheck();
+  updateUndoButtons();
 }
 
-let highlight = null; // step selezionato nella tabella, evidenziato nel grafico
+// Step selezionati (fratelli: stesso livello). Uno step dentro una ripetizione selezionata conta come selezionato.
+let selection = [];
+let anchor = null; // per Shift+clic
+const isSel = (id) => selection.some((p) => id === p || id.startsWith(`${p}.`));
 let lastSegs = [];
 
 const handle = (id) => h("span", {
@@ -206,8 +214,10 @@ function stepRows(steps, sport, easy, depth = 0, path = "") {
         && ["recovery", "rest"].includes(lastChild.stepType.stepTypeKey);
       const skip = Boolean(st.skipLastRestStep);
       const row = h("tr", {
-        class: "repeat", "data-id": id, tabindex: "0", onkeydown: (e) => rowKey(e, id),
+        class: `repeat${isSel(id) ? " selected" : ""}`, "data-id": id, tabindex: "0", onkeydown: (e) => rowKey(e, id),
         onpointerdown: (e) => rowPress(e, id),
+        onclick: (e) => { if (!e.target.closest("input, label")) selectStep(id, e); },
+        oncontextmenu: (e) => stepMenu(e, id),
       },
         h("td", { colspan: "4" },
           h("span", { class: "repeat-head" },
@@ -228,11 +238,12 @@ function stepRows(steps, sport, easy, depth = 0, path = "") {
     const est = estimateStep(st, easy, state.params);
     const guess = st.endCondition.conditionTypeKey === "distance" ? fmtDuration(est.seconds) : fmtKm(est.meters);
     const row = h("tr", {
-      class: `st ${key}${highlight === id ? " selected" : ""}`, tabindex: "0", "data-id": id,
-      onclick: () => selectStep(id),
+      class: `st ${key}${isSel(id) ? " selected" : ""}`, tabindex: "0", "data-id": id,
+      onclick: (e) => selectStep(id, e),
       onpointerdown: (e) => rowPress(e, id),
+      oncontextmenu: (e) => stepMenu(e, id),
       onkeydown: (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectStep(id); } else rowKey(e, id);
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectStep(id, e); } else rowKey(e, id);
       },
     },
     h("td", {}, handle(id), h("span", { class: "dot" }), STEP_LABELS[key] || key,
@@ -288,22 +299,31 @@ function pathOfUid(nodes, uid) {
 
 const within = (path, root) => root !== null && (path === root || path.startsWith(`${root}.`));
 
+/**
+ * Applica una modifica all'albero degli step dell'allenamento aperto.
+ * `mutate(nodes)` ritorna il percorso (o i percorsi) da selezionare dopo, oppure null se non cambia niente.
+ */
 function applyMove(mutate) {
   const row = currentRow();
   if (!row) return;
   const hadComments = /^\s*#/m.test(row.Steps || "");
-  const nodes = fromDsl(row.Steps);
-  const newPath = mutate(nodes);
-  if (newPath === null) return;
+  let nodes;
+  try { nodes = fromDsl(row.Steps); } catch { toast("Prima correggi gli errori nel testo degli step."); return; }
+  const before = snapshotRow(row);
+  const res = mutate(nodes);
+  if (res === null || res === undefined) return;
+  pushUndo(row, before);
   row.Steps = toDsl(nodes);
   $("steps").value = row.Steps;
-  highlight = newPath;
+  selection = (Array.isArray(res) ? res : [res]).filter(Boolean);
+  anchor = selection[0] ?? null;
   renderCheck();
   renderList();
   persist();
-  const moved = $("steps-body").querySelector(`tr[data-id="${newPath}"]`);
+  const moved = selection.length && $("steps-body").querySelector(`tr[data-id="${selection[0]}"]`);
   if (moved) moved.focus({ preventScroll: true });
-  if (hadComments) toast("Step spostato. Le righe di commento (#) sono state tolte.");
+  if (hadComments) toast("Fatto. Le righe di commento (#) sono state tolte.");
+  updateUndoButtons();
 }
 
 function rowKey(e, id) {
@@ -341,10 +361,13 @@ function slideFrom(pos) {
 }
 
 /** Etichetta che segue il puntatore: copia dello step o della ripetizione trascinata. */
-function makeGhost(srcPath) {
+function makeGhost(srcPath, count = 1) {
   const tr = $("steps-body").querySelector(`tr[data-id="${srcPath}"]`);
   const ghost = h("div", { class: "drag-ghost", "aria-hidden": "true" });
-  if (tr?.classList.contains("repeat")) {
+  if (count > 1) {
+    ghost.classList.add("repeat");
+    ghost.append(`${count} step selezionati`);
+  } else if (tr?.classList.contains("repeat")) {
     ghost.classList.add("repeat");
     ghost.append(tr.querySelector(".repeat-head > span")?.textContent.replace("⠿", "") || "Ripetizione");
   } else if (tr) {
@@ -367,21 +390,21 @@ function moveGhost(e) {
 /** Ridisegna lista e grafico come sarebbero lasciando lo step su `target`. */
 function showPreview(target) {
   const orig = drag.nodes;
-  const src = pathOfUid(orig, drag.uid);
+  const srcs = drag.uids.map((u) => pathOfUid(orig, u));
   let nodes = orig;
-  let moving = src;
+  let moving = srcs;
   if (target) {
     const tgt = pathOfUid(orig, target.uid);
-    if (!tgt || !canMove(orig, src, tgt, target.where)) return;
+    if (!tgt || !canMoveMany(orig, srcs, tgt, target.where)) return;
     nodes = structuredClone(orig);
-    moving = moveNode(nodes, src, tgt, target.where);
+    moving = moveNodes(nodes, srcs, tgt, target.where);
     if (moving === null) return;
   }
   const pos = snapshot();
   if (!renderCheck({ text: toDsl(nodes), nodes, moving })) return;
   drag.target = target ? { path: pathOfUid(orig, target.uid), where: target.where, uid: target.uid } : null;
   drag.preview = { nodes, map: uidMap(nodes) };
-  drag.movingPath = moving;
+  drag.movingPath = moving[0];
   slideFrom(pos);
 }
 
@@ -462,10 +485,18 @@ function pressDrag(e, path, source, immediate = false) {
   if (!row || drag) return;
   if (immediate) e.preventDefault();
   e.stopPropagation();
-  const nodes = tagUids(fromDsl(row.Steps));
-  const uid = uidMap(nodes).get(path);
+  let nodes;
+  try { nodes = tagUids(fromDsl(row.Steps)); } catch { return; }
+  const map = uidMap(nodes);
+  const uid = map.get(path);
   if (uid === undefined) return;
-  drag = { uid, source, nodes, x0: e.clientX, y0: e.clientY, started: false, target: null, preview: null, ghost: null };
+  // se si prende uno step già selezionato insieme ad altri, si trascina tutto il gruppo
+  const group = selection.length > 1 && selection.includes(path) ? normalizeSelection(nodes, selection) : [path];
+  const uids = group.map((p) => map.get(p)).filter((u) => u !== undefined);
+  drag = {
+    uid, uids, source, nodes, x0: e.clientX, y0: e.clientY, started: false, target: null, preview: null, ghost: null,
+    mods: { shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey },
+  };
   window.addEventListener("pointermove", onDragMove);
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", cancelDrag);
@@ -476,8 +507,8 @@ function pressDrag(e, path, source, immediate = false) {
 function beginDrag(e) {
   drag.started = true;
   document.body.classList.add("dragging");
-  drag.movingPath = pathOfUid(drag.nodes, drag.uid);
-  drag.ghost = makeGhost(drag.movingPath);
+  drag.movingPath = pathOfUid(drag.nodes, drag.uids[0]);
+  drag.ghost = makeGhost(drag.movingPath, drag.uids.length);
   moveGhost(e);
   showPreview(null);
 }
@@ -538,15 +569,15 @@ function endDrag(e) {
   drag = null;
   if (!d) return;
   if (!d.started) {
-    // semplice clic su una barra del grafico: seleziona lo step
-    if (d.source === "chart") selectStep(pathOfUid(d.nodes, d.uid));
+    // semplice clic su una barra o su un blocco del grafico: seleziona lo step (o la ripetizione)
+    if (d.source === "chart") selectStep(pathOfUid(d.nodes, d.uid), d.mods);
     return;
   }
   suppressClick = true;
   setTimeout(() => { suppressClick = false; }, 0);
   if (d.target) {
-    const src = pathOfUid(d.nodes, d.uid);
-    applyMove((nodes) => moveNode(nodes, src, d.target.path, d.target.where));
+    const srcs = d.uids.map((u) => pathOfUid(d.nodes, u));
+    applyMove((nodes) => moveNodes(nodes, srcs, d.target.path, d.target.where));
   } else {
     renderCheck();
   }
@@ -563,11 +594,263 @@ function cancelDrag() {
   slideFrom(pos);
 }
 
-function selectStep(id) {
-  if (suppressClick || id === null) return;
-  highlight = highlight === id ? null : id;
-  for (const tr of $("steps-body").querySelectorAll("tr.st")) tr.classList.toggle("selected", tr.dataset.id === highlight);
-  drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, highlight);
+/**
+ * Clic su uno step (lista, barra del grafico o blocco di ripetizione).
+ * Shift+clic: tutti gli step tra il primo selezionato e questo (allo stesso livello).
+ * Cmd/Ctrl+clic: aggiunge o toglie questo step. Clic semplice: solo questo (di nuovo: deseleziona).
+ */
+function selectStep(id, e = {}) {
+  if (suppressClick || id === null || id === undefined) return;
+  const same = (a, b) => parentOf(a) === parentOf(b);
+  if (e.shiftKey && anchor !== null && same(anchor, id)) {
+    const base = parentOf(id);
+    const a = Number(anchor.split(".").pop());
+    const b = Number(id.split(".").pop());
+    selection = [];
+    for (let k = Math.min(a, b); k <= Math.max(a, b); k++) selection.push(base ? `${base}.${k}` : String(k));
+  } else if ((e.metaKey || e.ctrlKey) && selection.length && same(selection[0], id)) {
+    selection = selection.includes(id) ? selection.filter((p) => p !== id) : [...selection, id];
+    anchor = id;
+  } else {
+    selection = selection.length === 1 && selection[0] === id ? [] : [id];
+    anchor = selection.length ? id : null;
+  }
+  paintSelection();
+}
+
+function paintSelection() {
+  for (const tr of $("steps-body").querySelectorAll("tr[data-id]")) tr.classList.toggle("selected", isSel(tr.dataset.id));
+  drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, selection);
+  for (const b of document.querySelectorAll("#rep-brackets .rep-bracket")) b.classList.toggle("selected", isSel(b.dataset.id));
+  updateUndoButtons();
+}
+
+// ---------- blocchi delle ripetizioni sopra il grafico ----------
+
+function safeNodes(text) {
+  try { return fromDsl(text || ""); } catch { return []; }
+}
+
+/** Una fascetta "4×" sopra il grafico per ogni ripetizione: si clicca, si trascina e ha il menu come gli step. */
+function drawBrackets(nodes, preview) {
+  const box = $("rep-brackets");
+  box.replaceChildren();
+  const total = lastSegs.reduce((t, x) => t + x.seconds, 0);
+  if (!total) { box.style.height = "0px"; return; }
+  let maxDepth = -1;
+  const walk = (list, prefix, depth) => list.forEach((n, i) => {
+    if (n.kind !== "repeat") return;
+    const id = prefix ? `${prefix}.${i}` : String(i);
+    let t = 0;
+    let from = null;
+    let to = 0;
+    for (const sg of lastSegs) {
+      if (within(sg.id, id)) { if (from === null) from = t; to = t + sg.seconds; }
+      t += sg.seconds;
+    }
+    if (from !== null) {
+      maxDepth = Math.max(maxDepth, depth);
+      const b = h("div", {
+        class: `rep-bracket${!preview && isSel(id) ? " selected" : ""}${preview && sgMoving(id) ? " placeholder" : ""}`,
+        "data-id": id, title: `Ripetizione ${n.count}× — clic per selezionarla, trascina per spostarla, tasto destro per il menu`,
+        onpointerdown: preview ? null : (e) => { if (e.pointerType === "mouse") e.preventDefault(); pressDrag(e, id, "chart"); },
+        oncontextmenu: preview ? null : (e) => stepMenu(e, id),
+      }, `${n.count}×${n.skipLast ? " ⤼" : ""}`);
+      b.style.left = `${(from / total) * 100}%`;
+      b.style.width = `${((to - from) / total) * 100}%`;
+      b.style.top = `${depth * 15}px`;
+      box.append(b);
+    }
+    walk(n.children, id, depth + 1);
+  });
+  const sgMoving = (id) => lastSegs.some((x) => within(x.id, id) && x.moving);
+  walk(nodes, "", 0);
+  box.style.height = `${(maxDepth + 1) * 15}px`;
+}
+
+// ---------- Annulla / Ripeti (per allenamento) ----------
+
+const undoHistory = new WeakMap(); // riga del piano -> { undo: [], redo: [], last: { field, time } }
+const UNDO_FIELDS = ["Steps", "Description", "Date", "Sport", "Week", "Session"];
+
+function snapshotRow(row) {
+  const o = {};
+  for (const f of UNDO_FIELDS) o[f] = row[f] ?? "";
+  return o;
+}
+
+function histOf(row) {
+  if (!undoHistory.has(row)) undoHistory.set(row, { undo: [], redo: [], last: null });
+  return undoHistory.get(row);
+}
+
+/** Salva lo stato prima di una modifica. Con `field`, più modifiche di fila allo stesso campo contano una volta. */
+function pushUndo(row, before, field = null) {
+  const hs = histOf(row);
+  const now = Date.now();
+  if (field && hs.last && hs.last.field === field && now - hs.last.time < 1200) { hs.last.time = now; return; }
+  hs.undo.push(before);
+  if (hs.undo.length > 200) hs.undo.shift();
+  hs.redo = [];
+  hs.last = field ? { field, time: now } : null;
+  updateUndoButtons();
+}
+
+function restoreRow(row, snap) {
+  Object.assign(row, snap);
+  renderEditor();
+  renderList();
+  persist();
+}
+
+function undo() {
+  const row = currentRow();
+  if (!row) return;
+  const hs = histOf(row);
+  const snap = hs.undo.pop();
+  if (!snap) { toast("Niente da annullare."); return; }
+  hs.redo.push(snapshotRow(row));
+  hs.last = null;
+  restoreRow(row, snap);
+  toast("Annullato.");
+}
+
+function redo() {
+  const row = currentRow();
+  if (!row) return;
+  const hs = histOf(row);
+  const snap = hs.redo.pop();
+  if (!snap) { toast("Niente da ripetere."); return; }
+  hs.undo.push(snapshotRow(row));
+  hs.last = null;
+  restoreRow(row, snap);
+  toast("Ripetuto.");
+}
+
+function updateUndoButtons() {
+  const row = currentRow();
+  const hs = row ? histOf(row) : null;
+  $("btn-undo").disabled = !hs?.undo.length;
+  $("btn-redo").disabled = !hs?.redo.length;
+}
+
+// ---------- appunti, menu del tasto destro, scorciatoie ----------
+
+let clip = []; // step copiati (struttura), per incollarli anche in un altro allenamento
+
+const STEP_TEMPLATES = {
+  running: { warmup: "warmup: 10min @ Z2", interval: "interval: 5min @ Z3", recovery: "recovery: 2min @ Z1", rest: "rest: 1min", cooldown: "cooldown: 10min @ Z1" },
+  cycling: { warmup: "warmup: 15min @ Power_Z2", interval: "interval: 10min @ Power_Z4", recovery: "recovery: 5min @ Power_Z1", rest: "rest: 2min", cooldown: "cooldown: 10min @ Power_Z1" },
+  swimming: { warmup: "warmup: 300m @ Swim_Z1", interval: "interval: 100m @ Swim_Z4", recovery: "recovery: 50m @ Swim_Z1", rest: "rest: 20sec", cooldown: "cooldown: 200m @ Swim_Z1" },
+};
+
+function copySel(cut = false) {
+  const row = currentRow();
+  if (!row || !selection.length) return;
+  const nodes = safeNodes(row.Steps);
+  clip = cloneNodes(nodes, selection);
+  navigator.clipboard?.writeText(toDsl(clip)).catch(() => {}); // anche come testo, per incollarlo altrove
+  if (cut) applyMove((n) => removeNodes(n, selection));
+  toast(clip.length === 1 ? `${cut ? "Tagliato" : "Copiato"} 1 step.` : `${cut ? "Tagliati" : "Copiati"} ${clip.length} step.`);
+}
+
+async function pasteSel() {
+  let items = clip;
+  if (!items.length) {
+    // niente copiato qui: prova con il testo negli appunti (es. righe DSL copiate da un altro allenamento)
+    try { items = fromDsl(await navigator.clipboard.readText()); } catch { items = []; }
+  }
+  if (!items.length) { toast("Niente da incollare: copia prima uno o più step."); return; }
+  const after = selection.length ? normalizeSelection(safeNodes(currentRow()?.Steps), selection).pop() : null;
+  applyMove((n) => insertNodes(n, after, items));
+}
+
+function addStepAfter(kind) {
+  const row = currentRow();
+  if (!row) return;
+  const sport = mapSportType(row).sportTypeKey;
+  const text = (STEP_TEMPLATES[sport] || STEP_TEMPLATES.running)[kind];
+  const after = selection.length ? normalizeSelection(safeNodes(row.Steps), selection).pop() : null;
+  applyMove((n) => insertNodes(n, after, [{ kind: "step", text }]));
+}
+
+/** Apre il Testo DSL con il cursore sulla riga dello step. */
+function editInText(id) {
+  const row = currentRow();
+  if (!row) return;
+  let line = 0;
+  let found = -1;
+  const walk = (list, prefix) => list.forEach((n, i) => {
+    const p = prefix ? `${prefix}.${i}` : String(i);
+    if (p === id) found = line;
+    line++;
+    if (n.kind === "repeat") walk(n.children, p);
+  });
+  walk(safeNodes(row.Steps), "");
+  showSub("text");
+  const ta = $("steps");
+  const lines = ta.value.split("\n");
+  // la riga nel testo salvato (senza commenti) corrisponde a quella dell'albero
+  const start = lines.slice(0, Math.max(found, 0)).reduce((t, l) => t + l.length + 1, 0);
+  ta.focus();
+  ta.setSelectionRange(start, start + (lines[found]?.length || 0));
+}
+
+function stepMenu(e, id) {
+  e.preventDefault();
+  // tasto destro fuori dalla selezione: si seleziona quello che si è cliccato
+  if (!selection.includes(id)) { selection = [id]; anchor = id; paintSelection(); }
+  const row = currentRow();
+  const nodes = safeNodes(row?.Steps);
+  const sel = normalizeSelection(nodes, selection);
+  const one = sel.length === 1 ? sel[0] : null;
+  const isRepeat = one !== null && (() => { let l = nodes; let n = null; for (const k of one.split(".").map(Number)) { n = l[k]; l = n?.children || []; } return n?.kind === "repeat"; })();
+  const hs = row ? histOf(row) : null;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const k = (x) => (mac ? `⌘${x}` : `Ctrl+${x}`);
+  openMenu(e, [
+    { label: sel.length > 1 ? `Duplica ${sel.length} step` : "Duplica", hint: k("D"), action: () => applyMove((n) => duplicateNodes(n, sel)) },
+    { label: "Taglia", hint: k("X"), action: () => copySel(true) },
+    { label: "Copia", hint: k("C"), action: () => copySel(false) },
+    { label: "Incolla dopo", hint: k("V"), action: pasteSel },
+    { label: sel.length > 1 ? `Elimina ${sel.length} step` : "Elimina", hint: mac ? "⌫" : "Canc", danger: true, action: () => applyMove((n) => removeNodes(n, sel)) },
+    "-",
+    { label: "Sposta su", hint: "Alt+↑", disabled: !one, action: () => applyMove((n) => nudge(n, one, -1)) },
+    { label: "Sposta giù", hint: "Alt+↓", disabled: !one, action: () => applyMove((n) => nudge(n, one, 1)) },
+    { label: sel.length > 1 ? "Metti in una ripetizione" : "Metti in una ripetizione (2×)", disabled: new Set(sel.map(parentOf)).size > 1, action: () => applyMove((n) => wrapInRepeat(n, sel, 2)) },
+    isRepeat ? { label: "Togli la ripetizione (lascia gli step)", action: () => applyMove((n) => unwrapRepeat(n, one)) } : null,
+    one && !isRepeat ? { label: "Modifica nel testo", action: () => editInText(one) } : null,
+    "-",
+    { title: "Aggiungi dopo:", row: [
+      { label: "Riscaldamento", cls: "warmup", action: () => addStepAfter("warmup") },
+      { label: "Lavoro", cls: "interval", action: () => addStepAfter("interval") },
+      { label: "Recupero", cls: "recovery", action: () => addStepAfter("recovery") },
+      { label: "Riposo", cls: "rest", action: () => addStepAfter("rest") },
+      { label: "Defaticamento", cls: "cooldown", action: () => addStepAfter("cooldown") },
+    ] },
+    "-",
+    { label: "Annulla", hint: k("Z"), disabled: !hs?.undo.length, action: undo },
+    { label: "Ripeti", hint: mac ? "⇧⌘Z" : "Ctrl+Y", disabled: !hs?.redo.length, action: redo },
+  ].filter(Boolean));
+}
+
+/** Scorciatoie nella scheda Allenamenti (non mentre si scrive in un campo). */
+function editorKeys(e) {
+  if ($("tab-workouts").hidden || !currentRow() || drag) return;
+  const t = e.target;
+  const typing = t.closest?.("input, textarea, select, [contenteditable]");
+  const mod = e.metaKey || e.ctrlKey;
+  const key = e.key.toLowerCase();
+  if (mod && key === "z" && !typing) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+  if (mod && key === "y" && !typing) { e.preventDefault(); redo(); return; }
+  if (typing) return;
+  if (!selection.length) return;
+  if (key === "delete" || key === "backspace") { e.preventDefault(); applyMove((n) => removeNodes(n, selection)); }
+  else if (mod && key === "d") { e.preventDefault(); applyMove((n) => duplicateNodes(n, selection)); }
+  else if (mod && key === "c") { e.preventDefault(); copySel(false); }
+  else if (mod && key === "x") { e.preventDefault(); copySel(true); }
+  else if (mod && key === "v") { e.preventDefault(); pasteSel(); }
+  else if (key === "escape") { selection = []; anchor = null; paintSelection(); }
 }
 
 function setStats(time, dist, steps) {
@@ -597,6 +880,7 @@ function renderCheck(preview = null) {
     $("steps-body").replaceChildren();
     lastSegs = [];
     drawProfile($("profile-chart"), $("profile-ticks"), [], null);
+    drawBrackets([], false);
     setStats("–", "–", "–");
     $("btn-json").disabled = true;
     renderEditorGarmin(row);
@@ -609,15 +893,17 @@ function renderCheck(preview = null) {
   check.textContent = "Allenamento valido, pronto per Garmin.";
 
   lastSegs = segments(w, state.params);
-  if (!preview && highlight !== null && !lastSegs.some((x) => x.id === highlight)) highlight = null;
+  if (!preview) selection = selection.filter((p) => lastSegs.some((x) => within(x.id, p)));
   const map = preview ? uidMap(preview.nodes) : null;
-  if (preview) for (const sg of lastSegs) sg.moving = within(sg.id, preview.moving);
+  const movingAny = (id) => Boolean(preview?.moving) && [].concat(preview.moving).some((m) => within(id, m));
+  if (preview) for (const sg of lastSegs) sg.moving = movingAny(sg.id);
   $("steps-body").replaceChildren(...stepRows(steps, sport, easySpeed(sport, state.params)));
-  drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, preview ? null : highlight);
+  drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, preview ? null : selection);
+  drawBrackets(preview ? preview.nodes : safeNodes(shown.Steps), Boolean(preview));
   if (preview) {
     for (const tr of $("steps-body").querySelectorAll("tr[data-id]")) {
       tr.dataset.uid = map.get(tr.dataset.id);
-      tr.classList.toggle("placeholder", within(tr.dataset.id, preview.moving));
+      tr.classList.toggle("placeholder", movingAny(tr.dataset.id));
       tr.classList.remove("selected");
     }
     const seen = new Map();
@@ -646,6 +932,7 @@ function showSub(name) {
 function onFieldInput(e) {
   const row = currentRow();
   if (!row || !e.target.name) return;
+  pushUndo(row, snapshotRow(row), e.target.name); // modifiche di fila allo stesso campo = un solo passo
   row[e.target.name] = e.target.value;
   renderCheck();
   renderList();
@@ -664,6 +951,7 @@ function insertSnippet(text) {
   const pos = (before + insert).length;
   ta.focus();
   ta.setSelectionRange(pos, pos);
+  pushUndo(row, snapshotRow(row));
   row.Steps = ta.value;
   renderCheck();
   renderList();
@@ -855,6 +1143,11 @@ function init() {
   $("btn-save").addEventListener("click", saveFile);
   $("file-input").addEventListener("change", (e) => { openFile(e.target.files[0]); e.target.value = ""; });
   initParams({ state, h, toast, changed: paramsChanged });
+  document.addEventListener("keydown", editorKeys);
+  $("btn-undo").addEventListener("click", undo);
+  $("btn-redo").addEventListener("click", redo);
+  // tasto destro sulle barre del grafico
+  $("profile-chart").addEventListener("contextmenu", (e) => { const hit = chartSegAt(e); if (hit) stepMenu(e, hit.seg.id); });
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));
   for (const t of document.querySelectorAll(".subtab")) t.addEventListener("click", () => showSub(t.dataset.sub));
 

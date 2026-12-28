@@ -74,6 +74,7 @@
             <div class="check" id="check" aria-live="polite"></div>
 
             <figure class="graph">
+              <div class="rep-brackets" id="rep-brackets" aria-hidden="true"></div>
               <svg class="profile-chart" id="profile-chart" role="img" aria-label="Profilo dell'allenamento: larghezza secondo la durata, altezza secondo l'intensità"></svg>
               <div class="ticks" id="profile-ticks" aria-hidden="true"></div>
               <figcaption>
@@ -86,6 +87,9 @@
             <div class="subtabs" role="tablist">
               <button type="button" role="tab" class="subtab" data-sub="steps" aria-selected="true">Step</button>
               <button type="button" role="tab" class="subtab" data-sub="text" aria-selected="false">Testo DSL</button>
+              <span class="spacer"></span>
+              <button type="button" class="btn small ghost undo-btn" id="btn-undo" title="Annulla l'ultima modifica (⌘Z / Ctrl+Z)" disabled>↶ Annulla</button>
+              <button type="button" class="btn small ghost undo-btn" id="btn-redo" title="Ripeti (⇧⌘Z / Ctrl+Y)" disabled>↷ Ripeti</button>
             </div>
 
             <div class="subpanel" id="sub-steps" role="tabpanel">

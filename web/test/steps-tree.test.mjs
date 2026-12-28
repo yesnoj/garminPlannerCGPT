@@ -56,3 +56,39 @@ test("salta l'ultimo recupero: andata e ritorno e interruttore", async () => {
   assert.equal(toDsl(t).split("\n")[0], "repeat 4:");
   assert.equal(toggleSkipLast(t, "1"), null);
 });
+
+test("più step insieme: sposta, duplica, elimina, ripetizione", async () => {
+  const m = await import("../sito/js/steps-tree.js");
+  const T = "warmup: 10min\ninterval: 1km\nrecovery: 2min\ninterval: 2km\ncooldown: 5min";
+  // sposta i due step centrali in fondo (restano nell'ordine)
+  let t = m.fromDsl(T);
+  assert.deepEqual(m.moveNodes(t, ["2", "1"], "4", "after"), ["3", "4"]);
+  assert.equal(m.toDsl(t), "warmup: 10min\ninterval: 2km\ncooldown: 5min\ninterval: 1km\nrecovery: 2min");
+  // duplica
+  t = m.fromDsl(T);
+  assert.deepEqual(m.duplicateNodes(t, ["1", "2"]), ["3", "4"]);
+  assert.equal(m.toDsl(t).split("\n").length, 7);
+  // metti in una ripetizione e togli
+  t = m.fromDsl(T);
+  assert.equal(m.wrapInRepeat(t, ["1", "2"], 4), "1");
+  assert.equal(m.toDsl(t), "warmup: 10min\nrepeat 4:\n  interval: 1km\n  recovery: 2min\ninterval: 2km\ncooldown: 5min");
+  assert.deepEqual(m.unwrapRepeat(t, "1"), ["1", "2"]);
+  assert.equal(m.toDsl(t), T);
+  // elimina: si seleziona lo step prima
+  t = m.fromDsl(T);
+  assert.equal(m.removeNodes(t, ["2", "3"]), "1");
+  assert.equal(m.toDsl(t), "warmup: 10min\ninterval: 1km\ncooldown: 5min");
+  // un blocco intero (ripetizione) si sposta come un pezzo solo
+  t = m.fromDsl("warmup: 10min\nrepeat 3:\n  interval: 400m\n  recovery: 1min\ncooldown: 5min");
+  assert.deepEqual(m.moveNodes(t, ["1"], "0", "before"), ["0"]);
+  assert.equal(m.toDsl(t), "repeat 3:\n  interval: 400m\n  recovery: 1min\nwarmup: 10min\ncooldown: 5min");
+  // non si sposta dentro se stesso; svuotare una ripetizione la toglie
+  assert.equal(m.moveNodes(t, ["0"], "0.0", "after"), null);
+  assert.equal(m.removeNodes(t, ["0.0", "0.1"]), "0");
+  assert.equal(m.toDsl(t), "warmup: 10min\ncooldown: 5min");
+  // copia (appunti) e incolla dopo uno step
+  t = m.fromDsl(T);
+  const clip = m.cloneNodes(t, ["1", "2"]);
+  assert.deepEqual(m.insertNodes(t, "4", clip), ["5", "6"]);
+  assert.equal(m.toDsl(t).split("\n").slice(-2).join("|"), "interval: 1km|recovery: 2min");
+});

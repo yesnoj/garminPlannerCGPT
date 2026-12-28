@@ -154,6 +154,8 @@ const H = 120;
  * `highlight` è l'id dello step selezionato nella tabella (le sue barre vengono evidenziate).
  */
 export function drawProfile(svg, ticks, segs, highlight = null) {
+  // highlight: un percorso o un elenco di percorsi (una ripetizione evidenzia tutti i suoi step)
+  const hl = Array.isArray(highlight) ? highlight : highlight !== null && highlight !== undefined ? [highlight] : [];
   const total = segs.reduce((t, s) => t + s.seconds, 0);
   svg.setAttribute("viewBox", `0 0 1000 ${H}`);
   svg.setAttribute("preserveAspectRatio", "none");
@@ -189,7 +191,7 @@ export function drawProfile(svg, ticks, segs, highlight = null) {
     r.setAttribute("y", (H - h).toFixed(2));
     r.setAttribute("width", Math.max(w - 1, 1.5).toFixed(2));
     r.setAttribute("height", h.toFixed(2));
-    r.setAttribute("class", `bar ${s.type}${highlight !== null && s.id === highlight ? " hl" : ""}`);
+    r.setAttribute("class", `bar ${s.type}${hl.some((p) => s.id === p || s.id.startsWith(`${p}.`)) ? " hl" : ""}`);
     r.dataset.i = String(i);
     const t = document.createElementNS(SVG, "title");
     t.textContent = `${STEP_LABELS[s.type] || s.type}: ${fmtDuration(s.seconds)}`

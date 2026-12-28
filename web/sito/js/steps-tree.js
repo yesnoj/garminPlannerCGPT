@@ -109,3 +109,115 @@ function pathOf(nodes, target, prefix = "") {
   }
   return null;
 }
+
+// ------------------------------------------------------------
+// Operazioni su più step (selezione di step fratelli, cioè con lo stesso "genitore")
+// ------------------------------------------------------------
+
+export const parentOf = (path) => (path.includes(".") ? path.slice(0, path.lastIndexOf(".")) : "");
+
+const order = (a, b) => {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if (pa[i] === undefined) return -1;
+    if (pb[i] === undefined) return 1;
+    if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  }
+  return 0;
+};
+
+/** Percorsi esistenti, senza doppioni né step già compresi in una ripetizione selezionata, in ordine. */
+export function normalizeSelection(nodes, paths) {
+  const ok = [...new Set(paths)].filter((p) => locate(nodes, p)).sort(order);
+  return ok.filter((p) => !ok.some((q) => q !== p && isInside(p, q)));
+}
+
+const clean = (n) => (n.kind === "repeat"
+  ? { kind: "repeat", count: n.count, skipLast: Boolean(n.skipLast), children: n.children.map(clean) }
+  : { kind: "step", text: n.text });
+
+/** Copia degli step selezionati (per gli appunti). */
+export function cloneNodes(nodes, paths) {
+  return normalizeSelection(nodes, paths).map((p) => clean(locate(nodes, p).node));
+}
+
+export function canMoveMany(nodes, srcs, target, where) {
+  const list = normalizeSelection(nodes, srcs);
+  if (!list.length || !locate(nodes, target)) return false;
+  if (list.some((s) => isInside(target, s))) return false;
+  if (where === "inside" && locate(nodes, target).node.kind !== "repeat") return false;
+  return true;
+}
+
+/** Sposta insieme più step (nell'ordine in cui sono) prima/dopo/dentro `target`. Ritorna i percorsi nuovi. */
+export function moveNodes(nodes, srcs, target, where) {
+  if (!canMoveMany(nodes, srcs, target, where)) return null;
+  const list = normalizeSelection(nodes, srcs);
+  const moving = list.map((p) => locate(nodes, p).node);
+  const targetNode = locate(nodes, target).node;
+  for (const p of [...list].reverse()) {
+    const at = locate(nodes, p);
+    at.list.splice(at.idx, 1);
+  }
+  const to = locate(nodes, pathOf(nodes, targetNode));
+  if (where === "inside") to.node.children.splice(0, 0, ...moving);
+  else to.list.splice(to.idx + (where === "after" ? 1 : 0), 0, ...moving);
+  pruneEmpty(nodes);
+  return moving.map((n) => pathOf(nodes, n));
+}
+
+/** Toglie gli step selezionati. Ritorna il percorso da selezionare dopo (lo step prima, o il primo), o null. */
+export function removeNodes(nodes, paths) {
+  const list = normalizeSelection(nodes, paths);
+  if (!list.length) return null;
+  const first = locate(nodes, list[0]);
+  const before = first.idx > 0 ? first.list[first.idx - 1] : null;
+  for (const p of [...list].reverse()) {
+    const at = locate(nodes, p);
+    at.list.splice(at.idx, 1);
+  }
+  pruneEmpty(nodes);
+  const keep = before && pathOf(nodes, before);
+  return keep || (nodes.length ? "0" : "");
+}
+
+/** Inserisce copie degli step dopo `afterPath` (allo stesso livello), o in fondo se manca. Ritorna i percorsi nuovi. */
+export function insertNodes(nodes, afterPath, newNodes) {
+  const copies = newNodes.map(clean);
+  const at = afterPath ? locate(nodes, afterPath) : null;
+  if (at) at.list.splice(at.idx + 1, 0, ...copies);
+  else nodes.push(...copies);
+  return copies.map((n) => pathOf(nodes, n));
+}
+
+/** Duplica gli step selezionati subito dopo l'ultimo. */
+export function duplicateNodes(nodes, paths) {
+  const list = normalizeSelection(nodes, paths);
+  if (!list.length) return null;
+  return insertNodes(nodes, list[list.length - 1], cloneNodes(nodes, list));
+}
+
+/** Mette gli step selezionati (fratelli) dentro una nuova ripetizione. Ritorna il percorso della ripetizione. */
+export function wrapInRepeat(nodes, paths, count = 2) {
+  const list = normalizeSelection(nodes, paths);
+  if (!list.length || new Set(list.map(parentOf)).size > 1) return null;
+  const first = locate(nodes, list[0]);
+  const moving = list.map((p) => locate(nodes, p).node);
+  const rep = { kind: "repeat", count, skipLast: false, children: moving };
+  for (const p of [...list].reverse()) {
+    const at = locate(nodes, p);
+    at.list.splice(at.idx, 1);
+  }
+  first.list.splice(first.idx, 0, rep);
+  return pathOf(nodes, rep);
+}
+
+/** Toglie la ripetizione `path` lasciando i suoi step al suo posto. Ritorna i loro percorsi. */
+export function unwrapRepeat(nodes, path) {
+  const at = locate(nodes, path);
+  if (!at || at.node.kind !== "repeat") return null;
+  const kids = at.node.children;
+  at.list.splice(at.idx, 1, ...kids);
+  return kids.map((n) => pathOf(nodes, n));
+}
