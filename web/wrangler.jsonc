@@ -9,6 +9,6 @@
     "not_found_handling": "404-page"
   },
   "routes": [
-    { "pattern": "planner.frankprochilo.com", "custom_domain": true }
+    { "pattern": "garminplanner.frankprochilo.com", "custom_domain": true }
   ]
 }

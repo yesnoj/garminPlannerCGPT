@@ -60,7 +60,7 @@ JavaScript non si caricano).
 
 ## Pubblicazione
 
-Il sito è su **https://planner.frankprochilo.com**, pubblicato da Cloudflare (Worker `garmin-planner`
+Il sito è su **https://garminplanner.frankprochilo.com**, pubblicato da Cloudflare (Worker `garmin-planner`
 con file statici, configurazione in `wrangler.jsonc`).
 
 Cloudflare è collegato al repository GitHub: **ogni push su `main` ripubblica il sito da solo**

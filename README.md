@@ -15,7 +15,7 @@ Esistono due versioni, che usano **lo stesso file Excel** e lo stesso linguaggio
 
 | | Versione web | App desktop |
 |---|---|---|
-| Dove | **https://planner.frankprochilo.com** | Windows, macOS, Linux |
+| Dove | **https://garminplanner.frankprochilo.com** | Windows, macOS, Linux |
 | Installazione | nessuna, si apre nel browser | Python oppure eseguibile |
 | Crea e modifica piani, apri/salva Excel | ✅ | ✅ |
 | Caricamento su Garmin Connect | in arrivo (estensione per Chrome/Edge) | ✅ (libreria `garth`) |
