@@ -604,6 +604,35 @@ table.params td:nth-child(1) input, table.params td:nth-child(3) input { font-fa
   body.fit .subtab { padding: 7px 14px; }
 }
 
+/* ---------- Calendario: tutto dentro lo schermo (su computer) ----------
+   Le settimane si dividono l'altezza disponibile; un giorno con molti allenamenti scorre da solo. */
+@media (min-width: 861px) and (min-height: 560px) {
+  body.fit #tab-calendario { height: 100%; display: flex; flex-direction: column; }
+  body.fit #tab-calendario .gc-head { flex: none; margin-bottom: 10px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  body.fit #tab-calendario .gc-head p { margin: 0; }
+  body.fit .gc-layout { flex: 1; min-height: 0; align-items: stretch; }
+  body.fit .gc-cal { display: flex; flex-direction: column; min-height: 0; padding-bottom: 8px; }
+  body.fit .gc-nav { flex: none; margin-bottom: 8px; }
+  body.fit .gc-grid { flex: 1; min-height: 0; grid-template-rows: auto repeat(var(--weeks, 5), minmax(0, 1fr)); }
+  body.fit .gc-day { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  body.fit .gc-day > * { flex: none; } /* gli allenamenti non si schiacciano: se non c'è posto, il giorno scorre */
+  body.fit .gc-legend { flex: none; margin-top: 8px; }
+  body.fit .gc-side { position: static; min-height: 0; overflow-y: auto; }
+}
+@media (min-width: 861px) and (min-height: 560px) and (max-width: 1100px) {
+  /* il riepilogo va sotto il calendario: gli lascio una striscia bassa */
+  body.fit .gc-layout { grid-template-rows: minmax(0, 1fr) auto; gap: 12px; }
+  body.fit .gc-side { max-height: 110px; flex-direction: row; }
+  body.fit .gc-side > * { flex: 1; }
+  body.fit .gc-side .gc-hint { display: none; }
+  body.fit .gc-side .gc-card { padding: 10px 14px; }
+}
+@media (min-width: 861px) and (min-height: 560px) and (max-height: 760px) {
+  body.fit .gc-item { padding: 1px 4px; font-size: 12px; }
+  body.fit .gc-num { font-size: 13px; }
+  body.fit .gc-legend { display: none; }
+}
+
 /* ---------- schermi piccoli ---------- */
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; }

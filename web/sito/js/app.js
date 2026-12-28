@@ -831,7 +831,8 @@ function showTab(name) {
   history.replaceState(null, "", name === "workouts" ? window.location.pathname : `#${name}`);
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.tab === name));
   for (const p of document.querySelectorAll(".panel")) p.hidden = p.id !== `tab-${name}`;
-  document.body.classList.toggle("fit", name === "workouts"); // Allenamenti: tutto dentro lo schermo
+  // Allenamenti e Calendario: tutto dentro lo schermo, scorrono solo le liste
+  document.body.classList.toggle("fit", name === "workouts" || name === "calendario");
   if (name === "calendario") garminShown();
 }
 

@@ -324,6 +324,7 @@ function renderCalendar() {
   const lead = (first.getDay() + 6) % 7; // lunedì = 0
   const days = new Date(cal.y, cal.m + 1, 0).getDate();
   const cells = Math.ceil((lead + days) / 7) * 7;
+  grid.style.setProperty("--weeks", String(cells / 7)); // per dividere l'altezza tra le settimane
   const today = todayIso();
   const plan = planRowsByDate();
   const garmin = new Map();
