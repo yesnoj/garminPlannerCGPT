@@ -1,0 +1,7 @@
+# File del repository che non devono finire online
+wrangler.jsonc
+package.json
+README.md
+tests
+node_modules
+.assetsignore

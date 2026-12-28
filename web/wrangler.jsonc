@@ -1,0 +1,14 @@
+// Pubblicazione su Cloudflare (Workers con file statici).
+// Cloudflare ricostruisce e pubblica il sito a ogni push su main (cartella web/).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "garmin-planner",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "planner.frankprochilo.com", "custom_domain": true }
+  ]
+}

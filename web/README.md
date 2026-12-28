@@ -58,16 +58,13 @@ python3 -m http.server 8000
 Poi apri http://localhost:8000 (serve un server: aprendo `index.html` direttamente i moduli
 JavaScript non si caricano).
 
-## Pubblicazione su Cloudflare Pages
+## Pubblicazione
 
-1. Cloudflare → **Workers & Pages** → **Create** → scheda **Pages** → **Connect to Git**.
-2. Scegli il repository `yesnoj/garminPlannerCGPT`, branch `main`.
-3. Impostazioni di build:
-   - Framework preset: **None**
-   - Build command: *(vuoto)*
-   - Build output directory: **`web`**
-4. **Save and Deploy**. Il sito sarà su `https://<nome-progetto>.pages.dev`.
-5. Nel progetto → **Custom domains** → **Set up a custom domain** → per esempio
-   `planner.frankprochilo.com`. Se il dominio è già gestito da Cloudflare, il record DNS viene creato da solo.
+Il sito è su **https://planner.frankprochilo.com**, pubblicato da Cloudflare (Worker `garmin-planner`
+con file statici, configurazione in `wrangler.jsonc`).
 
-Ogni push su `main` ripubblica il sito automaticamente.
+Cloudflare è collegato al repository GitHub: **ogni push su `main` ripubblica il sito da solo**
+(cartella `web/`, comando `npx wrangler deploy`). Non serve fare altro.
+
+- `.assetsignore` esclude dal sito i file che non servono online (test, README, configurazione).
+- `_headers` imposta le regole di sicurezza della pagina.

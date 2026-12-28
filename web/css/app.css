@@ -222,3 +222,5 @@ table.params td:nth-child(1) input, table.params td:nth-child(3) input { font-fa
   .f-date, .f-sport { grid-column: span 1; }
   .file { max-width: 70vw; }
 }
+
+.notfound { margin: 48px auto; max-width: 520px; }
