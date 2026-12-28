@@ -321,7 +321,7 @@ function renderCalendar() {
     const d = new Date(cal.y, cal.m, 1 - lead + c);
     const key = iso(d.getFullYear(), d.getMonth(), d.getDate());
     const out = d.getMonth() !== cal.m;
-    const cell = h("div", { class: `gc-day${out ? " out" : ""}${key === today ? " today" : ""}` },
+    const cell = h("div", { class: `gc-day${out ? " out" : ""}${key === today ? " today" : ""}`, "data-date": key },
       h("span", { class: "gc-num" }, String(d.getDate())));
     const gItems = garmin.get(key) || [];
     const shownRows = new Set();
@@ -337,9 +337,10 @@ function renderCalendar() {
       if (row) shownRows.add(row);
       const changed = row && rowGarminState(row) === "changed";
       cell.append(h("button", {
-        type: "button", class: `gc-item workout${row ? " mine" : ""}${changed ? " changed" : ""}${isSel(it) ? " sel" : ""}`,
-        title: `${it.title}\nProgrammato su Garmin${row ? ", dal tuo piano" : ""}${changed ? " (modificato: da aggiornare)" : ""}`,
+        type: "button", class: `gc-item workout${row ? " mine" : ""}${changed ? " changed" : ""}${it.pending ? " pending" : ""}${isSel(it) ? " sel" : ""}`,
+        title: `${it.title}\nProgrammato su Garmin${row ? ", dal tuo piano" : ""}${changed ? " (modificato: da aggiornare)" : ""}\nTrascinalo su un altro giorno per spostarlo`,
         onclick: () => pick({ kind: "garmin", item: it }),
+        onpointerdown: (e) => calPress(e, { kind: "garmin", item: it }),
       }, it.title));
     }
     for (const row of plan.get(key) || []) {
@@ -349,21 +350,23 @@ function renderCalendar() {
       const missing = Boolean(cal.items) && !out && st === "ok";
       cell.append(h("button", {
         type: "button", class: `gc-item plan ${missing ? "unscheduled" : st}${selected?.row === row ? " sel" : ""}`,
-        title: `${row.Description || "(senza nome)"}\nDal piano: ${missing ? "non è nel calendario Garmin" : STATE_TEXT[st]}`,
+        title: `${row.Description || "(senza nome)"}\nDal piano: ${missing ? "non è nel calendario Garmin" : STATE_TEXT[st]}\nTrascinalo su un altro giorno per cambiare la data`,
         onclick: () => pick({ kind: "plan", row }),
+        onpointerdown: (e) => calPress(e, { kind: "plan", row }),
       }, String(row.Description || "(senza nome)")));
     }
     grid.append(cell);
   }
 
   $("gc-cal-note").textContent = conn.status !== "ok"
-    ? "Senza collegamento vedi solo gli allenamenti del piano."
+    ? "Senza collegamento vedi solo gli allenamenti del piano (trascinali per cambiare data)."
     : cal.loading ? "Carico il calendario Garmin…" : cal.error || "";
 }
 
 const isSel = (it) => selected?.kind === "garmin" && selected.item.id === it.id && selected.item.itemType === it.itemType;
 
 function pick(sel) {
+  if (calSuppressClick) return;
   selected = sel;
   renderCalendar();
   renderSide();
@@ -478,6 +481,116 @@ function openInPlan(row) {
   if (i < 0) return;
   ctx.showTab("workouts");
   ctx.select(i);
+}
+
+// ------------------------------------------------------------
+// Spostare gli allenamenti nel calendario trascinandoli (ripianificazione)
+// ------------------------------------------------------------
+//
+// - allenamento su Garmin: lo si pianifica nel giorno nuovo e poi si toglie quello vecchio
+//   (prima il nuovo, così se qualcosa va storto non si perde niente); se viene dal piano,
+//   cambia anche la data nel piano;
+// - allenamento del piano non ancora su Garmin: cambia solo la data nel piano.
+// Si trascina col mouse; Esc annulla. Le attività fatte non si spostano.
+
+let cdrag = null;
+let calSuppressClick = false;
+
+function calPress(e, sel) {
+  if (e.button !== 0 || e.pointerType === "touch" || busy || cdrag) return;
+  if (sel.kind === "garmin" && conn.status !== "ok") return;
+  cdrag = {
+    sel, el: e.currentTarget, x0: e.clientX, y0: e.clientY, started: false, ghost: null, over: null,
+    from: sel.kind === "garmin" ? sel.item.date : String(sel.row.Date),
+  };
+  window.addEventListener("pointermove", calMove);
+  window.addEventListener("pointerup", calUp);
+  window.addEventListener("pointercancel", calCancel);
+  window.addEventListener("keydown", calKey);
+}
+
+function calMove(e) {
+  if (!cdrag) return;
+  if (!cdrag.started) {
+    if (Math.hypot(e.clientX - cdrag.x0, e.clientY - cdrag.y0) < 5) return;
+    cdrag.started = true;
+    document.body.classList.add("dragging");
+    cdrag.el.classList.add("gc-dragging");
+    cdrag.ghost = ctx.h("div", { class: "drag-ghost gc-ghost", "aria-hidden": "true" }, cdrag.el.textContent);
+    document.body.append(cdrag.ghost);
+  }
+  e.preventDefault();
+  cdrag.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`;
+  const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest(".gc-day[data-date]");
+  const date = cell && cell.dataset.date !== cdrag.from ? cell.dataset.date : null;
+  if (date === cdrag.over) return;
+  document.querySelector(".gc-day.gc-drop")?.classList.remove("gc-drop");
+  if (date) cell.classList.add("gc-drop");
+  cdrag.over = date;
+}
+
+function calStop() {
+  window.removeEventListener("pointermove", calMove);
+  window.removeEventListener("pointerup", calUp);
+  window.removeEventListener("pointercancel", calCancel);
+  window.removeEventListener("keydown", calKey);
+  document.body.classList.remove("dragging");
+  document.querySelector(".gc-day.gc-drop")?.classList.remove("gc-drop");
+  cdrag?.el.classList.remove("gc-dragging");
+  cdrag?.ghost?.remove();
+}
+
+function calUp() {
+  const d = cdrag;
+  calStop();
+  cdrag = null;
+  if (!d?.started) return;
+  calSuppressClick = true; // il clic che segue il rilascio non deve aprire il dettaglio
+  setTimeout(() => { calSuppressClick = false; }, 0);
+  if (d.over) moveToDate(d.sel, d.over);
+}
+
+function calCancel() {
+  calStop();
+  cdrag = null;
+}
+
+function calKey(e) {
+  if (e.key === "Escape") { e.preventDefault(); calCancel(); }
+}
+
+function moveToDate(sel, date) {
+  if (sel.kind === "plan") {
+    sel.row.Date = date;
+    selected = sel;
+    ctx.persist();
+    ctx.renderList();
+    ctx.renderEditor();
+    ctx.toast(`Data cambiata nel piano: ${longDate(date)}.`);
+    return null;
+  }
+  const it = sel.item;
+  const oldDate = it.date;
+  it.date = date; // si vede subito nel giorno nuovo, mentre Garmin lavora
+  it.pending = true;
+  selected = sel;
+  renderCalendar();
+  return guarded("Sposto…", async () => {
+    try {
+      const res = await call("schedule", { workoutId: it.workoutId, date });
+      const sid = idOf(res?.workoutScheduleId ?? res?.scheduleId ?? res?.id);
+      await call("unschedule", { scheduleId: it.id });
+      const row = linkedRow(it);
+      if (row) { row.Date = date; row.WorkoutScheduleId = sid; row.ScheduledDate = date; }
+      if (sid) it.id = Number(sid) || sid;
+      ctx.toast(`Spostato a ${longDate(date)}${row ? " (anche nel piano)" : ""}.`);
+    } catch (e) {
+      it.date = oldDate;
+      throw e;
+    } finally {
+      it.pending = false;
+    }
+  });
 }
 
 // ------------------------------------------------------------

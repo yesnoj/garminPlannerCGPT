@@ -311,6 +311,11 @@ body.dragging .steps-table .drop-end { display: table-row; }
 }
 .gc-item:hover { filter: brightness(.97); }
 .gc-item.sel { outline: 2px solid var(--accent); outline-offset: 0; }
+.gc-item.workout, .gc-item.plan { cursor: grab; }
+.gc-item.gc-dragging { opacity: .35; }
+.gc-item.pending { opacity: .6; font-style: italic; }
+.gc-day.gc-drop { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.gc-ghost { font-weight: 500; border-left-color: var(--accent); }
 .gc-item.activity { background: var(--sunken); border-left-color: var(--muted); color: var(--muted); }
 .gc-tick { color: var(--ok); font-weight: 700; margin-right: 3px; }
 .gc-item.workout.mine { background: var(--accent-soft); border-left-color: var(--accent); }
@@ -322,6 +327,8 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .gc-legend .activity::before { background: var(--sunken); border-left: 3px solid var(--muted); }
 .gc-legend .workout::before { background: var(--tint-recovery); border-left: 3px solid var(--st-recovery); }
 .gc-legend .mine::before { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.gc-legend .gc-tip::before { display: none; }
+.gc-legend .gc-tip { margin-left: auto; }
 .gc-legend .plan::before { border: 1px dashed var(--line-strong); border-left: 3px dashed var(--accent); }
 
 .gc-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 14px; }
