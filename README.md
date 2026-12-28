@@ -38,7 +38,7 @@ garminPlannerCGPT/
 │   ├── vecchie-versioni/    interfacce v2, solo di riserva
 │   ├── requirements.txt
 │   └── README.md            guida completa
-├── esempi/                  piani Excel di esempio, usati da entrambe le versioni e dai test
+├── esempi/                  piani Excel di esempio (e il modello che si scarica dalla Guida: crea_modello.py)
 ├── piani/                   i tuoi piani personali: git la ignora, resta solo sul tuo computer
 ├── README.md                questo file
 └── LICENSE

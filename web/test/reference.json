@@ -29177,5 +29177,4204 @@
     ]
    }
   }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#0",
+  "steps": "warmup: 10min @ Z2\ninterval: 25min @ easy_range -- respira con il naso, ritmo da chiacchiera\ncooldown: 5min @ Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Corsa",
+   "Description": "Corsa facile 40'"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Corsa facile 40'",
+    "description": "Corsa facile 40'",
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 1,
+       "sportTypeKey": "running"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.73972602739726,
+        "targetValueTwo": 2.816901408450704,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "childStepId": null,
+        "description": "respira con il naso, ritmo da chiacchiera",
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.5641025641025643,
+        "targetValueTwo": 2.7777777777777777,
+        "zoneNumber": null,
+        "endConditionValue": 1500.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.5316455696202533,
+        "targetValueTwo": 2.5974025974025974,
+        "zoneNumber": null,
+        "endConditionValue": 300.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#1",
+  "steps": "warmup: 15min @ Power_Z1\ninterval: 60min @ Power_Z2\nrepeat 5:\n  interval: 1min @ Cadence_Sprint -- agilità, rapporto leggero\n  recovery: 2min @ Cadence_Easy\ncooldown: 10min @ Power_Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Bici",
+   "Description": "Endurance in Z2 con cadenza"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Endurance in Z2 con cadenza",
+    "description": "Endurance in Z2 con cadenza",
+    "sportType": {
+     "sportTypeId": 2,
+     "sportTypeKey": "cycling"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 2,
+       "sportTypeKey": "cycling"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 2,
+         "workoutTargetTypeKey": "power.zone"
+        },
+        "targetValueOne": 0.0,
+        "targetValueTwo": 140.0,
+        "zoneNumber": null,
+        "endConditionValue": 900.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 2,
+         "workoutTargetTypeKey": "power.zone"
+        },
+        "targetValueOne": 141.0,
+        "targetValueTwo": 190.0,
+        "zoneNumber": null,
+        "endConditionValue": 3600.0
+       },
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "numberOfIterations": 5,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "childStepId": null,
+          "description": "agilità, rapporto leggero",
+          "stepType": {
+           "stepTypeId": 3,
+           "stepTypeKey": "interval"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 3,
+           "workoutTargetTypeKey": "cadence"
+          },
+          "targetValueOne": 100.0,
+          "targetValueTwo": 110.0,
+          "zoneNumber": null,
+          "endConditionValue": 60.0
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 4,
+           "stepTypeKey": "recovery"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 3,
+           "workoutTargetTypeKey": "cadence"
+          },
+          "targetValueOne": 75.0,
+          "targetValueTwo": 85.0,
+          "zoneNumber": null,
+          "endConditionValue": 120.0
+         }
+        ]
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 4,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 2,
+         "workoutTargetTypeKey": "power.zone"
+        },
+        "targetValueOne": 0.0,
+        "targetValueTwo": 140.0,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#2",
+  "steps": "warmup: 300m @ swim_easy -- stile libero sciolto\nrepeat 4:\n  interval: 50m @ Swim_Z2 -- esercizio di tecnica a scelta\n  rest: 20sec\ninterval: 800m @ Swim_Z2\ncooldown: 200m @ Swim_Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Nuoto",
+   "Description": "Tecnica e fondo"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Tecnica e fondo",
+    "description": "Tecnica e fondo",
+    "sportType": {
+     "sportTypeId": 4,
+     "sportTypeKey": "swimming"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 4,
+       "sportTypeKey": "swimming"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": "stile libero sciolto",
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.6896551724137931,
+        "targetValueTwo": 0.7407407407407407,
+        "zoneNumber": null,
+        "endConditionValue": 300.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "numberOfIterations": 4,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "childStepId": null,
+          "description": "esercizio di tecnica a scelta",
+          "stepType": {
+           "stepTypeId": 3,
+           "stepTypeKey": "interval"
+          },
+          "endCondition": {
+           "conditionTypeId": 3,
+           "conditionTypeKey": "distance"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 6,
+           "workoutTargetTypeKey": "pace.zone"
+          },
+          "targetValueOne": 0.7407407407407407,
+          "targetValueTwo": 0.8,
+          "zoneNumber": null,
+          "endConditionValue": 50.0,
+          "preferredEndConditionUnit": {
+           "unitId": 1,
+           "unitKey": "meter",
+           "factor": 100.0
+          }
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 5,
+           "stepTypeKey": "rest"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 1,
+           "workoutTargetTypeKey": "no.target"
+          },
+          "targetValueOne": null,
+          "targetValueTwo": null,
+          "zoneNumber": null,
+          "endConditionValue": 20.0
+         }
+        ]
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.7407407407407407,
+        "targetValueTwo": 0.8,
+        "zoneNumber": null,
+        "endConditionValue": 800.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 4,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.6451612903225806,
+        "targetValueTwo": 0.6896551724137931,
+        "zoneNumber": null,
+        "endConditionValue": 200.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#3",
+  "steps": "warmup: 15min @ Z2\nrepeat 6 skip-last:\n  interval: 1000m @ 5:00-5:10\n  recovery: 2min @ Z1\ncooldown: 10min @ Z1 -- nell'ultima ripetizione si salta il recupero",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Corsa",
+   "Description": "Ripetute 6x1000m"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Ripetute 6x1000m",
+    "description": "Ripetute 6x1000m",
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 1,
+       "sportTypeKey": "running"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.73972602739726,
+        "targetValueTwo": 2.816901408450704,
+        "zoneNumber": null,
+        "endConditionValue": 900.0
+       },
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "numberOfIterations": 6,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 3,
+           "stepTypeKey": "interval"
+          },
+          "endCondition": {
+           "conditionTypeId": 3,
+           "conditionTypeKey": "distance"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 6,
+           "workoutTargetTypeKey": "pace.zone"
+          },
+          "targetValueOne": 3.225806451612903,
+          "targetValueTwo": 3.3333333333333335,
+          "zoneNumber": null,
+          "endConditionValue": 1000.0,
+          "preferredEndConditionUnit": {
+           "unitId": 1,
+           "unitKey": "meter",
+           "factor": 100.0
+          }
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 4,
+           "stepTypeKey": "recovery"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 6,
+           "workoutTargetTypeKey": "pace.zone"
+          },
+          "targetValueOne": 2.5316455696202533,
+          "targetValueTwo": 2.5974025974025974,
+          "zoneNumber": null,
+          "endConditionValue": 120.0
+         }
+        ],
+        "skipLastRestStep": true
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": "nell'ultima ripetizione si salta il recupero",
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.5316455696202533,
+        "targetValueTwo": 2.5974025974025974,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#4",
+  "steps": "warmup: 15min @ Power_Z2\nrepeat 3:\n  interval: 10min @ Power_Z4\n  recovery: 5min @ Power_Z1\ncooldown: 10min @ Power_Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Bici",
+   "Description": "Soglia 3x10' in potenza"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Soglia 3x10' in potenza",
+    "description": "Soglia 3x10' in potenza",
+    "sportType": {
+     "sportTypeId": 2,
+     "sportTypeKey": "cycling"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 2,
+       "sportTypeKey": "cycling"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 2,
+         "workoutTargetTypeKey": "power.zone"
+        },
+        "targetValueOne": 141.0,
+        "targetValueTwo": 190.0,
+        "zoneNumber": null,
+        "endConditionValue": 900.0
+       },
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "numberOfIterations": 3,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 3,
+           "stepTypeKey": "interval"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 2,
+           "workoutTargetTypeKey": "power.zone"
+          },
+          "targetValueOne": 226.0,
+          "targetValueTwo": 262.0,
+          "zoneNumber": null,
+          "endConditionValue": 600.0
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 4,
+           "stepTypeKey": "recovery"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 2,
+           "workoutTargetTypeKey": "power.zone"
+          },
+          "targetValueOne": 0.0,
+          "targetValueTwo": 140.0,
+          "zoneNumber": null,
+          "endConditionValue": 300.0
+         }
+        ]
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 2,
+         "workoutTargetTypeKey": "power.zone"
+        },
+        "targetValueOne": 0.0,
+        "targetValueTwo": 140.0,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#5",
+  "steps": "warmup: 2km @ easy_range\ninterval: 10km @ Z2\ninterval: 2km @ marathon -- finale a ritmo maratona\ncooldown: 5min @ Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Corsa",
+   "Description": "Lungo 14 km"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Lungo 14 km",
+    "description": "Lungo 14 km",
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 1,
+       "sportTypeKey": "running"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.5641025641025643,
+        "targetValueTwo": 2.7777777777777777,
+        "zoneNumber": null,
+        "endConditionValue": 2000.0,
+        "preferredEndConditionUnit": {
+         "unitId": 2,
+         "unitKey": "kilometer",
+         "factor": 100000.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.73972602739726,
+        "targetValueTwo": 2.816901408450704,
+        "zoneNumber": null,
+        "endConditionValue": 10000.0,
+        "preferredEndConditionUnit": {
+         "unitId": 2,
+         "unitKey": "kilometer",
+         "factor": 100000.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": "finale a ritmo maratona",
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 3.076923076923077,
+        "targetValueTwo": 3.1746031746031744,
+        "zoneNumber": null,
+        "endConditionValue": 2000.0,
+        "preferredEndConditionUnit": {
+         "unitId": 2,
+         "unitKey": "kilometer",
+         "factor": 100000.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 4,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.5316455696202533,
+        "targetValueTwo": 2.5974025974025974,
+        "zoneNumber": null,
+        "endConditionValue": 300.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#6",
+  "steps": "warmup: 400m @ Swim_Z1\ninterval: 100m @ Swim_Z4\nrest: 20sec\ninterval: 200m @ Swim_Z4\nrest: 30sec\ninterval: 300m @ Swim_Z3\nrest: 30sec\ninterval: 200m @ Swim_Z4\nrest: 20sec\ninterval: 100m @ Swim_Z5\ncooldown: 200m @ Swim_Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Nuoto",
+   "Description": "Piramide in soglia"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Piramide in soglia",
+    "description": "Piramide in soglia",
+    "sportType": {
+     "sportTypeId": 4,
+     "sportTypeKey": "swimming"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 4,
+       "sportTypeKey": "swimming"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.6451612903225806,
+        "targetValueTwo": 0.6896551724137931,
+        "zoneNumber": null,
+        "endConditionValue": 400.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.9090909090909091,
+        "targetValueTwo": 1.0,
+        "zoneNumber": null,
+        "endConditionValue": 100.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 5,
+         "stepTypeKey": "rest"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target"
+        },
+        "targetValueOne": null,
+        "targetValueTwo": null,
+        "zoneNumber": null,
+        "endConditionValue": 20.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 4,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.9090909090909091,
+        "targetValueTwo": 1.0,
+        "zoneNumber": null,
+        "endConditionValue": 200.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 5,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 5,
+         "stepTypeKey": "rest"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target"
+        },
+        "targetValueOne": null,
+        "targetValueTwo": null,
+        "zoneNumber": null,
+        "endConditionValue": 30.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 6,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.8333333333333334,
+        "targetValueTwo": 0.9090909090909091,
+        "zoneNumber": null,
+        "endConditionValue": 300.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 7,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 5,
+         "stepTypeKey": "rest"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target"
+        },
+        "targetValueOne": null,
+        "targetValueTwo": null,
+        "zoneNumber": null,
+        "endConditionValue": 30.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 8,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.9090909090909091,
+        "targetValueTwo": 1.0,
+        "zoneNumber": null,
+        "endConditionValue": 200.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 9,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 5,
+         "stepTypeKey": "rest"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target"
+        },
+        "targetValueOne": null,
+        "targetValueTwo": null,
+        "zoneNumber": null,
+        "endConditionValue": 20.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 10,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 1.0,
+        "targetValueTwo": 1.1111111111111112,
+        "zoneNumber": null,
+        "endConditionValue": 100.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 11,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.6451612903225806,
+        "targetValueTwo": 0.6896551724137931,
+        "zoneNumber": null,
+        "endConditionValue": 200.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#7",
+  "steps": "warmup: 10min @ HR_Z1\ninterval: 15min @ HR_Z2\ninterval: 10min @ HR_Z3\ninterval: 5min @ HR_Z4\ncooldown: 5min @ HR_Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Corsa",
+   "Description": "Progressivo in frequenza cardiaca"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Progressivo in frequenza cardiaca",
+    "description": "Progressivo in frequenza cardiaca",
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 1,
+       "sportTypeKey": "running"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone"
+        },
+        "targetValueOne": 111.0,
+        "targetValueTwo": 129.5,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone"
+        },
+        "targetValueOne": 129.5,
+        "targetValueTwo": 148.0,
+        "zoneNumber": null,
+        "endConditionValue": 900.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone"
+        },
+        "targetValueOne": 148.0,
+        "targetValueTwo": 157.25,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 4,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone"
+        },
+        "targetValueOne": 157.25,
+        "targetValueTwo": 166.5,
+        "zoneNumber": null,
+        "endConditionValue": 300.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 5,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone"
+        },
+        "targetValueOne": 111.0,
+        "targetValueTwo": 129.5,
+        "zoneNumber": null,
+        "endConditionValue": 300.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#8",
+  "steps": "warmup: 15min @ Power_Z2\nrepeat 2:\n  interval: 20min @ 210-230W\n  recovery: 5min @ Power_Z1\ncooldown: 10min @ 85-95rpm",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Bici",
+   "Description": "Sweet spot 2x20'"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Sweet spot 2x20'",
+    "description": "Sweet spot 2x20'",
+    "sportType": {
+     "sportTypeId": 2,
+     "sportTypeKey": "cycling"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 2,
+       "sportTypeKey": "cycling"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 2,
+         "workoutTargetTypeKey": "power.zone"
+        },
+        "targetValueOne": 141.0,
+        "targetValueTwo": 190.0,
+        "zoneNumber": null,
+        "endConditionValue": 900.0
+       },
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "numberOfIterations": 2,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 3,
+           "stepTypeKey": "interval"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 2,
+           "workoutTargetTypeKey": "power.zone"
+          },
+          "targetValueOne": 210.0,
+          "targetValueTwo": 230.0,
+          "zoneNumber": null,
+          "endConditionValue": 1200.0
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 4,
+           "stepTypeKey": "recovery"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 2,
+           "workoutTargetTypeKey": "power.zone"
+          },
+          "targetValueOne": 0.0,
+          "targetValueTwo": 140.0,
+          "zoneNumber": null,
+          "endConditionValue": 300.0
+         }
+        ]
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 3,
+         "workoutTargetTypeKey": "cadence"
+        },
+        "targetValueOne": 85.0,
+        "targetValueTwo": 95.0,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#9",
+  "steps": "warmup: 400m @ Swim_Z1\nrepeat 10:\n  interval: 50m @ 1:35-1:40/100m\n  rest: 30sec\ninterval: 200m @ swim_easy\ncooldown: 200m @ Swim_Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Nuoto",
+   "Description": "Sprint 10x50m"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Sprint 10x50m",
+    "description": "Sprint 10x50m",
+    "sportType": {
+     "sportTypeId": 4,
+     "sportTypeKey": "swimming"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 4,
+       "sportTypeKey": "swimming"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.6451612903225806,
+        "targetValueTwo": 0.6896551724137931,
+        "zoneNumber": null,
+        "endConditionValue": 400.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "numberOfIterations": 10,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 3,
+           "stepTypeKey": "interval"
+          },
+          "endCondition": {
+           "conditionTypeId": 3,
+           "conditionTypeKey": "distance"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 6,
+           "workoutTargetTypeKey": "pace.zone"
+          },
+          "targetValueOne": 1.0,
+          "targetValueTwo": 1.0526315789473684,
+          "zoneNumber": null,
+          "endConditionValue": 50.0,
+          "preferredEndConditionUnit": {
+           "unitId": 1,
+           "unitKey": "meter",
+           "factor": 100.0
+          }
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 5,
+           "stepTypeKey": "rest"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 1,
+           "workoutTargetTypeKey": "no.target"
+          },
+          "targetValueOne": null,
+          "targetValueTwo": null,
+          "zoneNumber": null,
+          "endConditionValue": 30.0
+         }
+        ]
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.6896551724137931,
+        "targetValueTwo": 0.7407407407407407,
+        "zoneNumber": null,
+        "endConditionValue": 200.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 4,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 3,
+         "conditionTypeKey": "distance"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 0.6451612903225806,
+        "targetValueTwo": 0.6896551724137931,
+        "zoneNumber": null,
+        "endConditionValue": 200.0,
+        "preferredEndConditionUnit": {
+         "unitId": 1,
+         "unitKey": "meter",
+         "factor": 100.0
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#10",
+  "steps": "warmup: 20min @ HR_Z1\ninterval: 2h @ HR_Z2\ncooldown: 15min @ HR_Z1",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Bici",
+   "Description": "Uscita lunga in frequenza cardiaca"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Uscita lunga in frequenza cardiaca",
+    "description": "Uscita lunga in frequenza cardiaca",
+    "sportType": {
+     "sportTypeId": 2,
+     "sportTypeKey": "cycling"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 2,
+       "sportTypeKey": "cycling"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone"
+        },
+        "targetValueOne": 111.0,
+        "targetValueTwo": 129.5,
+        "zoneNumber": null,
+        "endConditionValue": 1200.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone"
+        },
+        "targetValueOne": 129.5,
+        "targetValueTwo": 148.0,
+        "zoneNumber": null,
+        "endConditionValue": 7200.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone"
+        },
+        "targetValueOne": 111.0,
+        "targetValueTwo": 129.5,
+        "zoneNumber": null,
+        "endConditionValue": 900.0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "modello_garmin_planner.xlsx#11",
+  "steps": "warmup: 10min @ Z2\nrepeat 8:\n  interval: 1min @ Z5\n  recovery: 2min @ Z1\ninterval: 5min @ open -- a sensazione\ncooldown: lap-button @ Z1 -- premi LAP quando hai finito",
+  "params": [
+   {
+    "Key": "Z1",
+    "Metric": "pace",
+    "Expression": "6:30",
+    "Notes": "CORSA zona 1: recupero (min/km)"
+   },
+   {
+    "Key": "Z2",
+    "Metric": "pace",
+    "Expression": "6:00",
+    "Notes": "CORSA zona 2: fondo lento"
+   },
+   {
+    "Key": "Z3",
+    "Metric": "pace",
+    "Expression": "5:30",
+    "Notes": "CORSA zona 3: medio / ritmo gara"
+   },
+   {
+    "Key": "Z4",
+    "Metric": "pace",
+    "Expression": "5:00",
+    "Notes": "CORSA zona 4: soglia"
+   },
+   {
+    "Key": "Z5",
+    "Metric": "pace",
+    "Expression": "4:30",
+    "Notes": "CORSA zona 5: VO2max / ripetute"
+   },
+   {
+    "Key": "easy_range",
+    "Metric": "pace",
+    "Expression": "6:00-6:30",
+    "Notes": "CORSA range fisso (la tolleranza non si applica)"
+   },
+   {
+    "Key": "marathon",
+    "Metric": "pace",
+    "Expression": "5:20",
+    "Notes": "CORSA ritmo maratona"
+   },
+   {
+    "Key": "threshold",
+    "Metric": "pace",
+    "Expression": "5:10",
+    "Notes": "CORSA ritmo soglia"
+   },
+   {
+    "Key": "pace_tolerance",
+    "Metric": "pace",
+    "Expression": "5",
+    "Notes": "CORSA ± secondi attorno ai ritmi singoli (5:00 → 4:55-5:05)"
+   },
+   {
+    "Key": "FTP",
+    "Metric": "power",
+    "Expression": "250",
+    "Notes": "BICI potenza di soglia in watt: PERSONALIZZALA"
+   },
+   {
+    "Key": "Power_Z1",
+    "Metric": "power",
+    "Expression": "0-140W",
+    "Notes": "BICI zona 1: recupero (fino al 55% FTP)"
+   },
+   {
+    "Key": "Power_Z2",
+    "Metric": "power",
+    "Expression": "141-190W",
+    "Notes": "BICI zona 2: fondo (56-75% FTP)"
+   },
+   {
+    "Key": "Power_Z3",
+    "Metric": "power",
+    "Expression": "191-225W",
+    "Notes": "BICI zona 3: medio / sweet spot (76-90% FTP)"
+   },
+   {
+    "Key": "Power_Z4",
+    "Metric": "power",
+    "Expression": "226-262W",
+    "Notes": "BICI zona 4: soglia (91-105% FTP)"
+   },
+   {
+    "Key": "Power_Z5",
+    "Metric": "power",
+    "Expression": "263-300W",
+    "Notes": "BICI zona 5: VO2max (106-120% FTP)"
+   },
+   {
+    "Key": "Cadence_Easy",
+    "Metric": "cadence",
+    "Expression": "75-85rpm",
+    "Notes": "BICI cadenza facile"
+   },
+   {
+    "Key": "Cadence_Tempo",
+    "Metric": "cadence",
+    "Expression": "85-95rpm",
+    "Notes": "BICI cadenza da medio"
+   },
+   {
+    "Key": "Cadence_Sprint",
+    "Metric": "cadence",
+    "Expression": "100-110rpm",
+    "Notes": "BICI cadenza alta / agilità"
+   },
+   {
+    "Key": "Swim_Z1",
+    "Metric": "swim_pace",
+    "Expression": "2:30",
+    "Notes": "NUOTO zona 1: recupero (min:sec ogni 100 m)"
+   },
+   {
+    "Key": "Swim_Z2",
+    "Metric": "swim_pace",
+    "Expression": "2:10",
+    "Notes": "NUOTO zona 2: fondo"
+   },
+   {
+    "Key": "Swim_Z3",
+    "Metric": "swim_pace",
+    "Expression": "1:55",
+    "Notes": "NUOTO zona 3: medio"
+   },
+   {
+    "Key": "Swim_Z4",
+    "Metric": "swim_pace",
+    "Expression": "1:45",
+    "Notes": "NUOTO zona 4: soglia"
+   },
+   {
+    "Key": "Swim_Z5",
+    "Metric": "swim_pace",
+    "Expression": "1:35",
+    "Notes": "NUOTO zona 5: sprint"
+   },
+   {
+    "Key": "swim_easy",
+    "Metric": "swim_pace",
+    "Expression": "2:20",
+    "Notes": "NUOTO ritmo facile"
+   },
+   {
+    "Key": "swim_tolerance",
+    "Metric": "swim_pace",
+    "Expression": "5",
+    "Notes": "NUOTO ± secondi attorno ai ritmi singoli"
+   },
+   {
+    "Key": "HR_max",
+    "Metric": "hr",
+    "Expression": "185",
+    "Notes": "Frequenza cardiaca massima: PERSONALIZZALA (vale per tutti gli sport)"
+   },
+   {
+    "Key": "HR_Z1",
+    "Metric": "hr",
+    "Expression": "60-70%",
+    "Notes": "Zona FC 1 (% di HR_max)"
+   },
+   {
+    "Key": "HR_Z2",
+    "Metric": "hr",
+    "Expression": "70-80%",
+    "Notes": "Zona FC 2"
+   },
+   {
+    "Key": "HR_Z3",
+    "Metric": "hr",
+    "Expression": "80-85%",
+    "Notes": "Zona FC 3"
+   },
+   {
+    "Key": "HR_Z4",
+    "Metric": "hr",
+    "Expression": "85-90%",
+    "Notes": "Zona FC 4"
+   },
+   {
+    "Key": "HR_Z5",
+    "Metric": "hr",
+    "Expression": "90-100%",
+    "Notes": "Zona FC 5"
+   },
+   {
+    "Key": "hr_tolerance",
+    "Metric": "hr",
+    "Expression": "5",
+    "Notes": "± bpm attorno ai valori singoli (150 → 145-155)"
+   }
+  ],
+  "row": {
+   "Sport": "Corsa",
+   "Description": "Fartlek libero"
+  },
+  "expected": {
+   "ok": {
+    "workoutId": null,
+    "ownerId": null,
+    "workoutName": "Fartlek libero",
+    "description": "Fartlek libero",
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running"
+    },
+    "workoutSegments": [
+     {
+      "segmentOrder": 1,
+      "sportType": {
+       "sportTypeId": 1,
+       "sportTypeKey": "running"
+      },
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 1,
+        "childStepId": null,
+        "description": null,
+        "stepType": {
+         "stepTypeId": 1,
+         "stepTypeKey": "warmup"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.73972602739726,
+        "targetValueTwo": 2.816901408450704,
+        "zoneNumber": null,
+        "endConditionValue": 600.0
+       },
+       {
+        "type": "RepeatGroupDTO",
+        "stepId": null,
+        "stepOrder": 2,
+        "numberOfIterations": 8,
+        "smartRepeat": false,
+        "childStepId": 1,
+        "workoutSteps": [
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 1,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 3,
+           "stepTypeKey": "interval"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 6,
+           "workoutTargetTypeKey": "pace.zone"
+          },
+          "targetValueOne": 3.6363636363636362,
+          "targetValueTwo": 3.7735849056603774,
+          "zoneNumber": null,
+          "endConditionValue": 60.0
+         },
+         {
+          "type": "ExecutableStepDTO",
+          "stepId": null,
+          "stepOrder": 2,
+          "childStepId": null,
+          "description": null,
+          "stepType": {
+           "stepTypeId": 4,
+           "stepTypeKey": "recovery"
+          },
+          "endCondition": {
+           "conditionTypeId": 2,
+           "conditionTypeKey": "time"
+          },
+          "targetType": {
+           "workoutTargetTypeId": 6,
+           "workoutTargetTypeKey": "pace.zone"
+          },
+          "targetValueOne": 2.5316455696202533,
+          "targetValueTwo": 2.5974025974025974,
+          "zoneNumber": null,
+          "endConditionValue": 120.0
+         }
+        ]
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 3,
+        "childStepId": null,
+        "description": "a sensazione",
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval"
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target"
+        },
+        "targetValueOne": null,
+        "targetValueTwo": null,
+        "zoneNumber": null,
+        "endConditionValue": 300.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepId": null,
+        "stepOrder": 4,
+        "childStepId": null,
+        "description": "premi LAP quando hai finito",
+        "stepType": {
+         "stepTypeId": 2,
+         "stepTypeKey": "cooldown"
+        },
+        "endCondition": {
+         "conditionTypeId": 1,
+         "conditionTypeKey": "lap.button"
+        },
+        "targetType": {
+         "workoutTargetTypeId": 6,
+         "workoutTargetTypeKey": "pace.zone"
+        },
+        "targetValueOne": 2.5316455696202533,
+        "targetValueTwo": 2.5974025974025974,
+        "zoneNumber": null
+       }
+      ]
+     }
+    ]
+   }
+  }
  }
 ]

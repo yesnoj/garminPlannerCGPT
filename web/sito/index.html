@@ -168,8 +168,19 @@
 
     <!-- ================= GUIDA ================= -->
     <section class="panel guide" id="tab-guide" role="tabpanel" hidden>
+      <div class="guide-start">
+        <div>
+          <h2>Parti dal modello</h2>
+          <p>Un Excel pronto con 12 allenamenti di esempio di <b>corsa, bici e nuoto</b>, tutti i parametri
+            (zone di ritmo, potenza, nuoto e frequenza cardiaca) e un foglio con gli esempi di scrittura.
+            Mettici i tuoi valori, cambia date e allenamenti, poi aprilo qui con <b>Apri Excel</b> (o con l'app per PC).</p>
+        </div>
+        <a class="btn primary" href="download/modello_garmin_planner.xlsx" download>Scarica il modello Excel</a>
+      </div>
+
       <h2>Come si scrivono gli step</h2>
-      <p>Una riga per step, nel formato <code>tipo: durata @ obiettivo</code>. L'obiettivo è facoltativo.</p>
+      <p>Una riga per step, nel formato <code>tipo: durata @ obiettivo</code>. L'obiettivo è facoltativo.
+        Vale per tutti gli sport: cambia solo il tipo di obiettivo.</p>
       <pre>warmup: 15min @ Z2
 repeat 4:
   interval: 1000m @ 5:05-5:15
@@ -180,9 +191,9 @@ cooldown: 10min @ Z1</pre>
           <h3>Tipi</h3>
           <ul>
             <li><code>warmup</code> riscaldamento</li>
-            <li><code>interval</code> corsa / lavoro</li>
+            <li><code>interval</code> lavoro</li>
             <li><code>recovery</code> recupero attivo</li>
-            <li><code>rest</code> riposo da fermo</li>
+            <li><code>rest</code> riposo da fermo (in piscina: pausa a bordo vasca)</li>
             <li><code>cooldown</code> defaticamento</li>
           </ul>
           <p>Vanno bene anche in italiano: <code>riscaldamento</code>, <code>recupero</code>, <code>riposo</code>, <code>defaticamento</code>.</p>
@@ -197,16 +208,6 @@ cooldown: 10min @ Z1</pre>
           <p><b>Attenzione:</b> <code>m</code> vuol dire metri. I minuti si scrivono <code>min</code>.</p>
         </div>
         <div>
-          <h3>Obiettivo</h3>
-          <ul>
-            <li>ritmo: <code>5:00</code> (± tolleranza) o <code>5:00-5:15</code></li>
-            <li>zone: <code>Z1</code>…<code>Z5</code>, <code>HR_Z1</code>…<code>HR_Z5</code></li>
-            <li>parametri tuoi: <code>easy_range</code>, <code>threshold</code>…</li>
-            <li>frequenza: <code>140-155</code> · potenza: <code>250W</code> · cadenza: <code>90rpm</code></li>
-            <li>nuoto: <code>1:45/100m</code> · nessun obiettivo: <code>open</code></li>
-          </ul>
-        </div>
-        <div>
           <h3>Ripetizioni, note, commenti</h3>
           <ul>
             <li><code>repeat 5:</code> e sotto gli step rientrati (2 spazi o tab)</li>
@@ -217,6 +218,63 @@ cooldown: 10min @ Z1</pre>
           </ul>
         </div>
       </div>
+
+      <h2 class="guide-sports-title">Obiettivi per sport</h2>
+      <p>Lo sport si sceglie nel campo <b>Sport</b> dell'allenamento (nell'Excel: <code>Corsa</code>, <code>Bici</code> o <code>Nuoto</code>).
+        I nomi come <code>Z2</code> o <code>Power_Z4</code> sono parametri: i loro valori li imposti nella scheda <b>Parametri</b>.</p>
+      <div class="guide-sports">
+        <div class="guide-sport run">
+          <h3>Corsa</h3>
+          <pre>warmup: 15min @ Z2
+repeat 6 skip-last:
+  interval: 1000m @ 5:00-5:10
+  recovery: 2min @ Z1
+cooldown: 10min @ Z1</pre>
+          <ul>
+            <li>ritmo al km: <code>5:00</code> (± <code>pace_tolerance</code>) o <code>5:00-5:10</code></li>
+            <li>zone di ritmo: <code>Z1</code> … <code>Z5</code></li>
+            <li>ritmi con un tuo nome: <code>easy_range</code>, <code>marathon</code>, <code>threshold</code>…</li>
+          </ul>
+        </div>
+        <div class="guide-sport bike">
+          <h3>Bici</h3>
+          <pre>warmup: 15min @ Power_Z2
+repeat 3:
+  interval: 10min @ Power_Z4
+  recovery: 5min @ Power_Z1
+cooldown: 10min @ 85-95rpm</pre>
+          <ul>
+            <li>potenza: <code>250W</code> o <code>210-230W</code></li>
+            <li>zone di potenza: <code>Power_Z1</code> … <code>Power_Z5</code> (calcolate sulla tua <code>FTP</code>)</li>
+            <li>cadenza: <code>90rpm</code>, <code>85-95rpm</code> o <code>Cadence_Easy</code>, <code>Cadence_Sprint</code>…</li>
+          </ul>
+        </div>
+        <div class="guide-sport swim">
+          <h3>Nuoto</h3>
+          <pre>warmup: 400m @ Swim_Z1
+repeat 10:
+  interval: 50m @ 1:35-1:40/100m
+  rest: 30sec
+cooldown: 200m @ Swim_Z1</pre>
+          <ul>
+            <li>ritmo ogni 100 m: <code>1:50/100m</code> (± <code>swim_tolerance</code>) o <code>1:40-1:50/100m</code></li>
+            <li>zone: <code>Swim_Z1</code> … <code>Swim_Z5</code>, o tuoi nomi che iniziano con <code>swim</code> (<code>swim_easy</code>)</li>
+            <li>durate in metri (<code>50m</code>, <code>400m</code>) e pause con <code>rest: 20sec</code></li>
+          </ul>
+        </div>
+        <div class="guide-sport all">
+          <h3>Tutti gli sport</h3>
+          <ul>
+            <li>frequenza cardiaca: <code>HR_Z1</code> … <code>HR_Z5</code> (percentuali della tua <code>HR_max</code>)</li>
+            <li>oppure in battiti: <code>150</code> (± <code>hr_tolerance</code>) o <code>140-155</code></li>
+            <li>senza obiettivo: <code>open</code> (o <code>libero</code>), oppure niente dopo la durata</li>
+          </ul>
+          <pre>warmup: 20min @ HR_Z1
+interval: 2h @ HR_Z2
+cooldown: 15min @ 120-135</pre>
+        </div>
+      </div>
+
       <div class="gc-setup" id="guida-garmin">
         <h2>Collegare Garmin Connect</h2>
         <p>Un sito da solo non può usare il tuo account Garmin: lo impedisce il browser, per sicurezza.
