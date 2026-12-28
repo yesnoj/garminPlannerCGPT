@@ -23,12 +23,13 @@
       <label class="btn ghost" for="file-input">Apri Excel</label>
       <input type="file" id="file-input" accept=".xlsx,.xls" hidden>
       <button type="button" class="btn primary" id="btn-save">Salva Excel</button>
+      <button type="button" class="conn" id="gc-conn" hidden></button>
     </div>
   </header>
 
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" class="tab" data-tab="workouts" aria-selected="true">Allenamenti</button>
-    <button type="button" role="tab" class="tab" data-tab="garmin" aria-selected="false">Garmin Connect</button>
+    <button type="button" role="tab" class="tab" data-tab="calendario" aria-selected="false">Calendario</button>
     <button type="button" role="tab" class="tab" data-tab="params" aria-selected="false">Parametri</button>
     <button type="button" role="tab" class="tab" data-tab="guide" aria-selected="false">Guida</button>
   </nav>
@@ -116,14 +117,11 @@
       </div>
     </section>
 
-    <!-- ================= GARMIN CONNECT ================= -->
-    <section class="panel" id="tab-garmin" role="tabpanel" hidden>
+    <!-- ================= CALENDARIO ================= -->
+    <section class="panel" id="tab-calendario" role="tabpanel" hidden>
       <div class="gc-head">
-        <div>
-          <h2>Garmin Connect</h2>
-          <p class="muted" id="gc-who"></p>
-        </div>
-        <div class="gc-status" id="gc-status"></div>
+        <h2>Calendario</h2>
+        <p class="muted" id="gc-who"></p>
       </div>
 
       <div class="gc-setup" id="gc-setup" hidden>

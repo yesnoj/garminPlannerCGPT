@@ -191,6 +191,7 @@ export async function connect() {
     const p = await call("status");
     conn.name = p?.fullName || p?.displayName || "";
     conn.status = "ok";
+    try { localStorage.setItem(AUTO_KEY, "1"); } catch { /* non importa */ }
   } catch (e) {
     conn.status = e.login ? "login" : "error";
     conn.error = e.message;
@@ -242,41 +243,47 @@ function renderAll() {
   renderSide();
 }
 
+const AUTO_KEY = "garmin-planner:collega-garmin"; // dopo il primo collegamento ci si ricollega da soli
+
+const openGarmin = () => call("openGarmin").catch(() => window.open("https://connect.garmin.com/app/calendar", "_blank", "noopener"));
+
+/** Stato del collegamento: pulsante in alto a destra nella barra + riga sotto il titolo del Calendario. */
 function renderStatus() {
   const { h } = ctx;
-  const box = $("gc-status");
+  const btn = $("gc-conn");
   const who = $("gc-who");
   $("gc-setup").hidden = conn.status !== "noext";
+  btn.hidden = false;
+  btn.disabled = false;
+  const set = (cls, title, onclick, ...content) => {
+    btn.className = `conn ${cls}`;
+    btn.title = title;
+    btn.onclick = onclick;
+    btn.replaceChildren(...content);
+  };
+  const dot = () => h("span", { class: "conn-dot", "aria-hidden": "true" });
   if (conn.status === "ok") {
-    who.textContent = conn.name ? `Collegato come ${conn.name}` : "Collegato";
-    box.className = "gc-status ok";
-    box.replaceChildren(h("span", { class: "gc-dot" }), "Garmin Connect collegato",
-      h("button", { type: "button", class: "btn small ghost", onclick: () => call("openGarmin").catch(() => {}) }, "Apri Garmin Connect"));
+    who.textContent = "Gli allenamenti su Garmin Connect e quelli del tuo piano.";
+    set("ok", "Collegato a Garmin Connect. Clic per aprire Garmin Connect.", openGarmin,
+      dot(), h("span", { class: "conn-label" }, "Garmin"), h("span", { class: "conn-name" }, conn.name || "collegato"));
   } else if (conn.status === "login") {
-    who.textContent = "Non hai fatto l'accesso";
-    box.className = "gc-status warn";
-    box.replaceChildren(
-      h("span", {}, "Accedi a Garmin Connect in questo browser, poi torna qui."),
-      h("button", { type: "button", class: "btn small primary", onclick: () => call("openGarmin").catch(() => window.open("https://connect.garmin.com/app/calendar", "_blank", "noopener")) }, "Accedi a Garmin Connect"),
-      h("button", { type: "button", class: "btn small ghost", onclick: connect }, "Riprova"));
+    who.textContent = "Accedi a Garmin Connect per vedere qui il tuo calendario.";
+    set("warn", "Non hai fatto l'accesso a Garmin Connect in questo browser: clic per accedere, poi torna qui.", openGarmin,
+      dot(), "Accedi a Garmin");
   } else if (conn.status === "noext") {
-    who.textContent = "Estensione non installata";
-    box.className = "gc-status warn";
-    box.replaceChildren(h("span", {}, "Per vedere il calendario Garmin e caricare gli allenamenti serve l'estensione per Chrome o Edge (istruzioni qui sotto)."),
-      h("button", { type: "button", class: "btn small ghost", onclick: connect }, "Riprova"));
+    who.textContent = "Per collegare Garmin Connect serve l'estensione (istruzioni qui sotto).";
+    set("off", "Serve l'estensione per Chrome o Edge: clic per le istruzioni.", () => ctx.showTab("calendario"),
+      dot(), "Collega Garmin");
   } else if (conn.status === "error") {
-    who.textContent = "Garmin Connect non risponde";
-    box.className = "gc-status warn";
-    box.replaceChildren(h("span", {}, conn.error || "Errore di collegamento."),
-      h("button", { type: "button", class: "btn small ghost", onclick: connect }, "Riprova"));
+    who.textContent = conn.error || "Garmin Connect non risponde.";
+    set("warn", `${conn.error || "Garmin Connect non risponde."} Clic per riprovare.`, connect, dot(), "Garmin non risponde, riprova");
   } else if (conn.status === "unknown") {
-    who.textContent = "";
-    box.className = "gc-status";
-    box.replaceChildren(h("button", { type: "button", class: "btn small primary", onclick: connect }, "Collega Garmin Connect"));
+    who.textContent = "Collega Garmin Connect (in alto a destra) per vedere qui il tuo calendario.";
+    set("off", "Collega il sito al tuo Garmin Connect", connect, dot(), "Collega Garmin");
   } else {
-    who.textContent = "Collegamento in corso…";
-    box.className = "gc-status";
-    box.replaceChildren("Controllo l'accesso a Garmin Connect…");
+    who.textContent = "Collegamento a Garmin Connect…";
+    set("busy", "Controllo l'accesso a Garmin Connect…", null, dot(), "Collegamento…");
+    btn.disabled = true;
   }
 }
 
@@ -610,14 +617,14 @@ export function renderEditorGarmin(row) {
     unscheduled: "Metti in calendario", library: "Su Garmin", ok: "Su Garmin", invalid: "Carica su Garmin" }[st];
   btn.textContent = label;
   btn.disabled = busy || st === "ok" || st === "library" || st === "invalid";
-  btn.title = conn.status === "ok" ? "" : "Collega Garmin Connect dalla scheda Garmin";
+  btn.title = conn.status === "ok" ? "" : "Collega Garmin Connect (in alto a destra)";
 }
 
 async function editorUpload() {
   const row = ctx.state.workouts[ctx.state.selected];
   if (!row) return;
   if (conn.status !== "ok") {
-    ctx.showTab("garmin"); // si collega da sola (o spiega come installare l'estensione)
+    ctx.showTab("calendario"); // si collega da solo (o spiega come installare l'estensione)
     return;
   }
   await uploadRows([row], "Caricamento");
@@ -636,12 +643,21 @@ export function initGarmin(context) {
   $("gc-refresh").addEventListener("click", () => (conn.status === "ok" ? loadMonth() : connect()));
   $("btn-garmin").addEventListener("click", editorUpload);
   renderAll();
-  // Garmin si contatta solo quando serve (scheda Garmin aperta o "Carica"):
-  // così aprire il sito per modificare il piano non apre schede di Garmin Connect.
-  detect().then((v) => { conn.version = v; if (!v) conn.status = "noext"; renderAll(); });
+  // Ci si collega da soli se ci si era già collegati in passato; altrimenti quando serve
+  // (pulsante in alto, scheda Calendario, "Carica").
+  detect().then((v) => {
+    conn.version = v;
+    if (!v) conn.status = "noext";
+    renderAll();
+    let auto = false;
+    try { auto = localStorage.getItem(AUTO_KEY) === "1"; } catch { /* niente */ }
+    if (v && auto) connect();
+  });
+  // tornando sul sito dopo aver fatto l'accesso su Garmin, si riprova da soli
+  window.addEventListener("focus", () => { if (conn.status === "login") connect(); });
 }
 
-/** La scheda Garmin è stata aperta: ci si collega (se non lo si è già). */
+/** La scheda Calendario è stata aperta: ci si collega (se non lo si è già). */
 export function garminShown() {
   if (!ctx || conn.status === "ok" || conn.status === "checking") return;
   connect();

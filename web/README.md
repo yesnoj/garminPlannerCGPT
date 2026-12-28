@@ -42,7 +42,7 @@ web/
 │   ├── js/excel.js     lettura/scrittura Excel (SheetJS)
 │   ├── js/defaults.js  parametri e modelli di partenza
 │   ├── js/garmin.js    dialogo con l'estensione (window.postMessage)
-│   ├── js/garmin-panel.js scheda Garmin Connect: calendario, carica/pianifica, togli, elimina
+│   ├── js/garmin-panel.js scheda Calendario e collegamento Garmin (in alto a destra): carica/pianifica, sposta, togli, elimina
 │   ├── download/       zip dell'estensione, da scaricare dal sito
 │   ├── fonts/          Barlow Semi Condensed / Barlow (licenza OFL)
 │   ├── vendor/         SheetJS 0.18.5 (licenza Apache 2.0)

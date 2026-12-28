@@ -277,14 +277,25 @@ body.dragging .steps-table .drop-end { display: table-row; }
 
 /* ---------- Garmin Connect ---------- */
 .muted { color: var(--muted); }
-.gc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.gc-head { margin-bottom: 16px; }
 .gc-head h2 { font-size: 28px; }
 .gc-head p { margin: 2px 0 0; }
-.gc-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; padding: 8px 12px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
-.gc-status.ok { color: var(--ok); font-weight: 600; }
-.gc-status.ok .btn { font-weight: 500; }
-.gc-status.warn { background: var(--tint-warmup); border-color: transparent; }
-.gc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+
+/* collegamento a Garmin, in alto a destra */
+.conn {
+  display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font: 500 14px/1.3 var(--text); cursor: pointer; white-space: nowrap; max-width: 260px;
+}
+.conn:hover { border-color: var(--ink); }
+.conn:disabled { cursor: default; color: var(--muted); }
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex: none; }
+.conn.ok .conn-dot { background: var(--ok); }
+.conn.warn { background: var(--tint-warmup); border-color: transparent; }
+.conn.warn .conn-dot { background: var(--st-warmup); }
+.conn.busy .conn-dot { background: var(--accent); }
+.conn-label { color: var(--muted); }
+.conn-name { overflow: hidden; text-overflow: ellipsis; }
 .gc-setup { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; margin-bottom: 18px; max-width: 860px; }
 .gc-setup h3 { font-size: 21px; margin-bottom: 6px; }
 .gc-setup p { margin: 0 0 10px; }

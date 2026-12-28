@@ -804,11 +804,12 @@ function paramsChanged() {
 // ------------------------------------------------------------
 
 function showTab(name) {
+  if (name === "garmin") name = "calendario"; // vecchio nome della scheda (link dell'estensione)
   if (!document.getElementById(`tab-${name}`)) name = "workouts";
   history.replaceState(null, "", name === "workouts" ? window.location.pathname : `#${name}`);
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.tab === name));
   for (const p of document.querySelectorAll(".panel")) p.hidden = p.id !== `tab-${name}`;
-  if (name === "garmin") garminShown();
+  if (name === "calendario") garminShown();
 }
 
 function init() {
@@ -865,6 +866,7 @@ function init() {
   renderList();
   renderEditor();
   if (window.location.hash) showTab(window.location.hash.slice(1));
+  window.addEventListener("hashchange", () => showTab(window.location.hash.slice(1) || "workouts"));
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
