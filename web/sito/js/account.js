@@ -111,7 +111,7 @@ async function accountMenu(e) {
   const { openMenu } = await import("./menu.js");
   const st = garmin?.status || "checking";
   const gLine = (GARMIN_LINE[st] || (() => "Garmin: collegamento…"))(garmin || {});
-  openMenu({ preventDefault() {}, clientX: r.right - 260, clientY: r.bottom + 6 }, [
+  openMenu({ preventDefault() {}, clientX: r.left, alignRight: r.right, clientY: r.bottom + 6 }, [
     { title: `${acc.user.name || ""} ${acc.user.email ? `(${acc.user.email})` : ""}`.trim(), row: [] },
     { title: gLine, row: [] },
     garmin?.action ? { label: garmin.action.label, action: garmin.action.run } : null,

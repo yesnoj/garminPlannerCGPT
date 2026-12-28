@@ -68,8 +68,10 @@ export function openMenu(e, items) {
   // dentro lo schermo
   const w = menu.offsetWidth;
   const hgt = menu.offsetHeight;
-  menu.style.left = `${Math.min(e.clientX, window.innerWidth - w - 8)}px`;
-  menu.style.top = `${Math.min(e.clientY, window.innerHeight - hgt - 8)}px`;
+  // sempre dentro lo schermo, anche sul telefono (e allineato a destra se richiesto, es. menu dell'account)
+  const x = e.alignRight !== undefined ? e.alignRight - w : e.clientX;
+  menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - w - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(e.clientY, window.innerHeight - hgt - 8))}px`;
   current = menu;
   setTimeout(() => {
     window.addEventListener("pointerdown", outside, true);
