@@ -31,6 +31,9 @@ Il sito ti avvisa quando serve una versione più nuova.
 - Il sito può chiedere solo queste operazioni (elenco fisso in `background.js`):
   stato dell'accesso, calendario di un mese, crea allenamento, pianifica, togli dal calendario, elimina allenamento;
   dalla versione 1.1 anche, in sola lettura, la struttura di un allenamento e riepilogo, giri, grafici e percorso di un'attività.
+- Se l'accesso a Garmin è scaduto ma avevi spuntato "Ricordami", Garmin ti fa rientrare da solo:
+  l'estensione aspetta qualche secondo quel rientro (e riprova una volta con una pagina di Garmin
+  appena caricata) prima di chiederti di accedere (dalla versione 1.2).
 - Se nessuna scheda di Garmin Connect è aperta, ne apre una in secondo piano e la chiude da sola
   dopo 4 minuti senza richieste. Se non hai fatto l'accesso, il sito te lo dice e ti porta alla pagina di Garmin.
 

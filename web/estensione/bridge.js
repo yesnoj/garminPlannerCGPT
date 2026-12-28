@@ -16,9 +16,21 @@
     if (!m || m.gp !== "page") return;
     if (m.type === "ping") { reply({ type: "hello", version: VERSION }); return; }
     if (m.type !== "call" || typeof m.op !== "string") return;
-    chrome.runtime.sendMessage({ op: m.op, args: m.args || {} })
+    let sent;
+    try {
+      sent = chrome.runtime.sendMessage({ op: m.op, args: m.args || {} });
+    } catch (err) {
+      sent = Promise.reject(err); // estensione ricaricata: la gestisce il catch qui sotto
+    }
+    sent
       .then((res) => reply({ type: "result", id: m.id, ...(res || { ok: false, error: "nessuna risposta" }) }))
-      .catch((err) => reply({ type: "result", id: m.id, ok: false, error: String(err?.message || err) }));
+      .catch((err) => {
+        const msg = String(err?.message || err);
+        // l'estensione è stata ricaricata o aggiornata: questa pagina va ricaricata per riprendere il collegamento
+        const stale = /context invalidated|Receiving end does not exist/i.test(msg);
+        reply({ type: "result", id: m.id, ok: false, stale,
+          error: stale ? "L'estensione è stata aggiornata: ricarica la pagina per ricollegarti a Garmin." : msg });
+      });
   });
 
   reply({ type: "hello", version: VERSION });

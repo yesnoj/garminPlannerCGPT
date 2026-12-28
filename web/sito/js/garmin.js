@@ -28,10 +28,11 @@ window.addEventListener("message", (e) => {
 });
 
 export class GarminError extends Error {
-  constructor(message, { login = false, status = 0 } = {}) {
+  constructor(message, { login = false, status = 0, stale = false } = {}) {
     super(message);
     this.login = login;
     this.status = status;
+    this.stale = stale; // estensione aggiornata: la pagina va ricaricata
   }
 }
 
@@ -59,7 +60,7 @@ export function call(op, args = {}, timeoutMs = 90000) {
     pending.set(id, (m) => {
       clearTimeout(t);
       if (m.ok) resolve(m.data);
-      else reject(new GarminError(m.error || "errore sconosciuto", { login: Boolean(m.login), status: m.status || 0 }));
+      else reject(new GarminError(m.error || "errore sconosciuto", { login: Boolean(m.login), status: m.status || 0, stale: Boolean(m.stale) }));
     });
     window.postMessage({ gp: "page", type: "call", id, op, args }, window.location.origin);
   });

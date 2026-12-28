@@ -102,21 +102,71 @@ function armClose() {
   }, IDLE_CLOSE_MS);
 }
 
-/** Scheda da usare per Garmin Connect: una già aperta, quella aperta da noi, oppure una nuova. */
-async function garminTab() {
-  const tabs = await chrome.tabs.query({ url: `${GC}/*` });
-  let tab = tabs.find((t) => t.id === ownTabId) || tabs.find((t) => t.status === "complete") || tabs[0];
-  if (!tab && ownTabId !== null) tab = await chrome.tabs.get(ownTabId).catch(() => null); // es. ferma sulla pagina di accesso
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Quando l'accesso a Garmin è scaduto ma "Ricordami" è attivo, Garmin porta la scheda per qualche
+ * secondo sulla pagina di accesso (sso.garmin.com) e poi la riporta da solo su Garmin Connect.
+ * Qui si aspetta che quel rientro finisca, prima di concludere che serve accedere.
+ */
+async function waitOnGarmin(tabId, timeoutMs = 12000) {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab) return false;
+    if (tab.url?.startsWith(`${GC}/`) && tab.status === "complete") return true;
+    if (Date.now() >= end) return false;
+    await sleep(400);
+  }
+}
+
+/**
+ * Scheda da usare per Garmin Connect: una già aperta, quella aperta da noi, oppure una nuova.
+ * Con fresh = true si usa una pagina appena caricata (la nostra si ricarica, altrimenti se ne apre una):
+ * serve quando una pagina aperta da tempo non è più valida per Garmin.
+ */
+async function garminTab(fresh = false) {
+  let tab = null;
+  if (fresh) {
+    if (ownTabId !== null) {
+      tab = await chrome.tabs.get(ownTabId).catch(() => null);
+      if (tab) await chrome.tabs.reload(tab.id);
+    }
+  } else {
+    const tabs = await chrome.tabs.query({ url: `${GC}/*` });
+    tab = tabs.find((t) => t.id === ownTabId) || tabs.find((t) => t.status === "complete") || tabs[0];
+    if (!tab && ownTabId !== null) tab = await chrome.tabs.get(ownTabId).catch(() => null); // es. sulla pagina di accesso
+  }
   if (!tab) {
+    // le schede dell'utente non si ricaricano mai: se serve, se ne apre una nostra
     tab = await chrome.tabs.create({ url: `${GC}/app/calendar`, active: false });
     ownTabId = tab.id;
   }
+  await sleep(fresh ? 300 : 0);
   await waitComplete(tab.id);
   if (tab.id === ownTabId) armClose();
-  tab = await chrome.tabs.get(tab.id);
-  // senza accesso Garmin manda la scheda su sso.garmin.com: lì l'estensione non ha permessi
-  return { tabId: tab.id, onGarmin: Boolean(tab.url?.startsWith(`${GC}/`)) };
+  // senza accesso Garmin manda la scheda su sso.garmin.com (dove l'estensione non ha permessi)
+  return { tabId: tab.id, onGarmin: await waitOnGarmin(tab.id) };
 }
+
+/** Esegue la richiesta nella scheda; { needLogin: true } se Garmin chiede di accedere. */
+async function execIn(tabId, method, path, body) {
+  try {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId }, world: "MAIN", func: gcFetch, args: [method, path, body ?? null],
+    });
+    const r = res?.result;
+    if (!r) return { error: "nessuna risposta da Garmin Connect" };
+    if (r.login || r.status === 401 || r.status === 403) return { needLogin: true };
+    return r;
+  } catch (err) {
+    // la scheda è finita sulla pagina di accesso mentre la usavamo
+    if (/permission|Cannot access/i.test(String(err?.message))) return { needLogin: true };
+    throw err;
+  }
+}
+
+const LOGIN = { ok: false, login: true, error: "Accedi a Garmin Connect" };
 
 async function run(op, args) {
   if (op === "openGarmin") {
@@ -134,21 +184,18 @@ async function run(op, args) {
   const make = OPS[op];
   if (!make) return { ok: false, error: `operazione sconosciuta: ${op}` };
   const [method, path, body] = make(args || {});
-  const { tabId, onGarmin } = await garminTab();
-  if (!onGarmin) return { ok: false, login: true, error: "Accedi a Garmin Connect" };
-  let res;
-  try {
-    [res] = await chrome.scripting.executeScript({
-      target: { tabId }, world: "MAIN", func: gcFetch, args: [method, path, body ?? null],
-    });
-  } catch (err) {
-    // la scheda è finita sulla pagina di accesso mentre la usavamo
-    if (/permission|Cannot access/i.test(String(err?.message))) return { ok: false, login: true, error: "Accedi a Garmin Connect" };
-    throw err;
+
+  let { tabId, onGarmin } = await garminTab();
+  let r = onGarmin ? await execIn(tabId, method, path, body) : { needLogin: true };
+  if (r.needLogin) {
+    // un secondo tentativo con una pagina di Garmin appena caricata: se l'accesso è ancora
+    // valido (o Garmin rientra da solo), funziona senza disturbare
+    ({ tabId, onGarmin } = await garminTab(true));
+    if (!onGarmin) return LOGIN;
+    r = await execIn(tabId, method, path, body);
+    if (r.needLogin) return LOGIN;
   }
-  const r = res?.result;
-  if (!r) return { ok: false, error: "nessuna risposta da Garmin Connect" };
-  if (r.login || r.status === 401 || r.status === 403) return { ok: false, login: true, error: "Accedi a Garmin Connect" };
+  if (r.error) return { ok: false, error: r.error };
   if (r.status >= 400) {
     const msg = Array.isArray(r.data?.errors) ? r.data.errors.join("; ") : (r.data?.message || r.data || "");
     return { ok: false, status: r.status, error: `Garmin ha risposto ${r.status}${msg ? `: ${String(msg).slice(0, 200)}` : ""}` };

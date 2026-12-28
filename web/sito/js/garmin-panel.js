@@ -133,8 +133,8 @@ async function guarded(label, fn) {
   try {
     await fn();
   } catch (e) {
-    if (e instanceof GarminError && e.login) {
-      conn.status = "login";
+    if (e instanceof GarminError && (e.login || e.stale)) {
+      conn.status = e.login ? "login" : "stale";
       renderAll();
     }
     ctx.toast(e.message);
@@ -195,7 +195,7 @@ export async function connect() {
     conn.status = "ok";
     try { localStorage.setItem(AUTO_KEY, "1"); } catch { /* non importa */ }
   } catch (e) {
-    conn.status = e.login ? "login" : "error";
+    conn.status = e.login ? "login" : e.stale ? "stale" : "error";
     conn.error = e.message;
   }
   renderAll();
@@ -282,6 +282,9 @@ function renderStatus() {
     who.textContent = "Per vedere qui il tuo calendario Garmin serve l'estensione per Chrome o Edge: trovi come fare nella Guida.";
     set("off", "Serve l'estensione per Chrome o Edge (da computer): clic per le istruzioni nella Guida.", showGarminGuide,
       dot(), "Collega Garmin");
+  } else if (conn.status === "stale") {
+    who.textContent = "L'estensione è stata aggiornata: ricarica la pagina per ricollegarti a Garmin.";
+    set("warn", "L'estensione è stata aggiornata: clic per ricaricare la pagina.", () => window.location.reload(), dot(), "Ricarica la pagina");
   } else if (conn.status === "error") {
     who.textContent = conn.error || "Garmin Connect non risponde.";
     set("warn", `${conn.error || "Garmin Connect non risponde."} Clic per riprovare.`, connect, dot(), "Garmin non risponde, riprova");
