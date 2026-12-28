@@ -24,7 +24,7 @@
       <button type="button" class="btn ghost" id="btn-new">Nuovo piano</button>
       <label class="btn ghost" for="file-input">Apri Excel</label>
       <input type="file" id="file-input" accept=".xlsx,.xls" hidden>
-      <button type="button" class="btn primary" id="btn-save">Salva Excel</button>
+      <button type="button" class="btn primary" id="btn-save" title="Scarica il piano in Excel (cartella Download), per conservarlo o mandarlo all'atleta">Esporta Excel</button>
       <button type="button" class="conn" id="gc-conn" hidden></button>
       <div class="account" id="account" hidden></div>
     </div>
@@ -282,10 +282,10 @@ cooldown: 15min @ 120-135</pre>
       <div class="gc-setup" id="guida-allenatori">
         <h2>Se prepari i piani per i tuoi atleti</h2>
         <ol class="gc-steps">
-          <li>Premi <b>Nuovo piano</b> e scrivi nome, cognome e obiettivo dell'atleta. Se metti FC massima, FTP o ritmo soglia,
+          <li>Premi <b>Nuovo piano</b>, scegli <b>Per un atleta</b> e scrivi nome, cognome e obiettivo. Un piano per un atleta non si carica sul tuo Garmin: si crea e si esporta. Se metti FC massima, FTP o ritmo soglia,
             il sito calcola le sue zone nei <b>Parametri</b> (potenza dall'FTP, corsa dal ritmo soglia).</li>
           <li>Scrivi gli allenamenti come al solito. I dati dell'atleta li rivedi o cambi cliccando <b>Atleta: …</b> in alto.</li>
-          <li>Premi <b>Salva Excel</b>: il file si chiama già <i>Piano_Nome_Cognome.xlsx</i> e contiene un foglio <b>Atleta</b> con i suoi dati.</li>
+          <li>Premi <b>Esporta Excel</b>: il file si chiama già <i>Piano_Nome_Cognome.xlsx</i> e contiene un foglio <b>Atleta</b> con i suoi dati.</li>
           <li>Manda il file all'atleta. Lui lo apre su questo sito con <b>Apri Excel</b>, vede di chi è il piano e chi l'ha preparato,
             e con l'estensione lo carica sul suo Garmin Connect dalla scheda <b>Calendario</b>.</li>
         </ol>

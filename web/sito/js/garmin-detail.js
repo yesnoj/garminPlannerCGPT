@@ -190,12 +190,13 @@ async function showGarminWorkout(item) {
   }
 }
 
+const st0 = (row) => api.rowState(row);
 function showPlanRow(row) {
-  open("Dal tuo piano", String(row.Description || "(senza nome)"), longDate(row.Date));
+  open(st0(row) === "export" ? "Dal piano dell'atleta" : "Dal tuo piano", String(row.Description || "(senza nome)"), longDate(row.Date));
   const st = api.rowState(row);
   const close = () => $("gc-detail").close();
   const acts = actions(
-    st !== "ok" && st !== "invalid" && api.conn.status === "ok"
+    st !== "ok" && st !== "invalid" && st !== "export" && api.conn.status === "ok"
       ? btn(st === "changed" ? "Aggiorna su Garmin" : "Carica e pianifica", () => { close(); api.uploadRows([row], "Caricamento"); }, "primary") : null,
     btn("Apri nel piano", () => { close(); api.openInPlan(row); }));
   let workout = null;

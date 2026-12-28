@@ -229,6 +229,7 @@ function planPayload(body) {
     usePrefix: data.usePrefix !== false, fileName: String(data.fileName || "").slice(0, 200),
     workbook: typeof data.workbook === "string" ? data.workbook : null,
     athlete: cleanAthlete(data.athlete),
+    forOther: data.forOther === true,
   };
 }
 const cleanName = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);

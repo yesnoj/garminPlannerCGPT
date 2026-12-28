@@ -57,9 +57,15 @@ function garminJson(row) {
  * "invalid" (errori nel testo), "new" (mai caricato), "changed" (modificato dopo il caricamento),
  * "unscheduled" (in libreria, non nel calendario a quella data), "ok" (in calendario), "library" (caricato, senza data).
  */
+// Piano preparato per un altro atleta: si crea e si esporta in Excel, ma non va sul Garmin di chi lo prepara
+const locked = () => Boolean(ctx?.state.forOther);
+const lockedWho = () => ctx.athleteName?.(ctx.state.athlete) || "un atleta";
+const lockedText = () => `È il piano di ${lockedWho()}: non si carica sul tuo Garmin. Esportalo in Excel e mandalo all'atleta, che lo caricherà sul suo.`;
+
 export function rowGarminState(row) {
   if (!ctx) return "new";
   if (workoutProblems(row, ctx.state.params).length) return "invalid";
+  if (locked()) return "export";
   if (isBlank(row.WorkoutId)) return "new";
   if (row._gcHash && row._gcHash !== JSON.stringify(garminJson(row))) return "changed";
   if (isBlank(row.Date)) return "library";
@@ -74,6 +80,7 @@ const STATE_TEXT = {
   unscheduled: "Su Garmin, ma non nel calendario a questa data",
   library: "Su Garmin (senza data)",
   ok: "Su Garmin, in calendario",
+  export: "Piano di un atleta: solo da esportare in Excel",
 };
 
 // ------------------------------------------------------------
@@ -124,7 +131,7 @@ async function pushRow(row) {
 }
 
 function linkedRow(item) {
-  if (item.itemType !== "workout") return null;
+  if (item.itemType !== "workout" || locked()) return null;
   return ctx.state.workouts.find((r) => idOf(r.WorkoutId) === idOf(item.workoutId)) || null;
 }
 
@@ -150,6 +157,7 @@ async function guarded(label, fn) {
 }
 
 export function uploadRows(rows, label = "Caricamento") {
+  if (locked()) { ctx.toast(lockedText()); return Promise.resolve(); }
   return guarded(label, async () => {
     let n = 0;
     for (const row of rows) {
@@ -447,6 +455,7 @@ function calMenu(e, sel) {
     const missing = Boolean(cal.items) && st === "ok";
     items.push({ label: "Apri nel piano", action: () => openInPlan(row) });
     if (st === "invalid") items.push({ label: "Ha errori: correggilo nel piano", disabled: true, action: () => {} });
+    else if (st === "export") items.push({ label: "Esporta Excel per l'atleta", action: () => ctx.exportExcel() });
     else if (st !== "ok" || missing) {
       items.push({ label: missing ? "Ripianifica su Garmin" : st === "changed" ? "Aggiorna su Garmin" : "Carica e pianifica su Garmin",
         hint: offlineHint, disabled: !online, action: () => uploadRows([row], "Caricamento") });
@@ -510,6 +519,16 @@ function renderSide(label = null) {
   const side = $("gc-side");
   side.replaceChildren();
   const canAct = conn.status === "ok" && !busy;
+
+  // --- piano di un altro atleta: niente caricamento ---
+  if (locked()) {
+    side.append(h("div", { class: "gc-card" },
+      h("h3", {}, `Piano di ${lockedWho()}`),
+      h("p", { class: "muted" }, "Lo stai preparando per un atleta: nel calendario vedi le sue date accanto ai tuoi allenamenti Garmin, ma non si carica sul tuo account."),
+      h("button", { type: "button", class: "btn primary", onclick: () => ctx.exportExcel() }, "Esporta Excel per l'atleta")));
+    side.append(h("p", { class: "muted gc-hint" }, "Trascina gli allenamenti del piano per cambiarne la data; tasto destro per eliminarli o duplicarli."));
+    return;
+  }
 
   // --- riepilogo del piano ---
   const up = upcomingRows();
@@ -693,6 +712,16 @@ export function renderEditorGarmin(row) {
   const note = $("gc-row-state");
   if (!row) return;
   const st = rowGarminState(row);
+  if (st === "export") {
+    note.textContent = `Piano di ${lockedWho()}: solo da esportare`;
+    note.className = "gc-row-state export";
+    btn.textContent = "Esporta Excel";
+    btn.disabled = false;
+    btn.title = lockedText();
+    btn.dataset.export = "1";
+    return;
+  }
+  delete btn.dataset.export;
   note.textContent = conn.status === "ok" || st !== "new" ? STATE_TEXT[st] : "";
   note.className = `gc-row-state ${st}`;
   const label = { new: isBlank(row.Date) ? "Carica su Garmin" : "Carica e pianifica", changed: "Aggiorna su Garmin",
@@ -705,6 +734,7 @@ export function renderEditorGarmin(row) {
 async function editorUpload() {
   const row = ctx.state.workouts[ctx.state.selected];
   if (!row) return;
+  if (locked()) { ctx.exportExcel(); return; }
   if (conn.status !== "ok") {
     if (conn.status === "noext") showGarminGuide(); // come installare l'estensione
     else ctx.showTab("calendario"); // si collega da solo
