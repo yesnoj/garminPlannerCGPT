@@ -124,22 +124,6 @@
         <p class="muted" id="gc-who"></p>
       </div>
 
-      <div class="gc-setup" id="gc-setup" hidden>
-        <h3>Installa il collegamento con Garmin Connect</h3>
-        <p>Un sito da solo non può usare il tuo account Garmin: lo impedisce il browser, per sicurezza.
-          Questa piccola estensione per <b>Chrome</b> o <b>Edge</b> fa da ponte: usa l'accesso che hai già fatto
-          su connect.garmin.com, quindi la tua password non passa mai da qui. Si installa una volta sola.</p>
-        <ol class="gc-steps">
-          <li><a class="btn small primary" href="download/garmin-planner-estensione.zip" download>Scarica l'estensione</a>
-            e apri lo zip: viene fuori la cartella <b>garmin-planner-estensione</b>. Mettila in un posto dove resta (per esempio in Documenti).</li>
-          <li>Nella barra degli indirizzi scrivi <code>chrome://extensions</code> (su Edge <code>edge://extensions</code>) e premi Invio.</li>
-          <li>In alto a destra attiva <b>Modalità sviluppatore</b>.</li>
-          <li>Clicca <b>Carica estensione non pacchettizzata</b> e scegli la cartella <b>garmin-planner-estensione</b>.</li>
-          <li>Accedi a <a href="https://connect.garmin.com/app/calendar" target="_blank" rel="noopener">Garmin Connect</a> se non l'hai già fatto, poi torna qui e ricarica la pagina.</li>
-        </ol>
-        <p class="muted">L'estensione funziona solo su questo sito e su connect.garmin.com. Quando serve apre Garmin Connect in una scheda in secondo piano, che si chiude da sola dopo qualche minuto.
-          Dal telefono e da Safari non si può: lì puoi comunque preparare il piano e salvare l'Excel.</p>
-      </div>
 
       <div class="gc-layout">
         <div class="gc-cal">
@@ -232,6 +216,24 @@ cooldown: 10min @ Z1</pre>
             <li>le righe che iniziano con <code>#</code> sono commenti</li>
           </ul>
         </div>
+      </div>
+      <div class="gc-setup" id="guida-garmin">
+        <h2>Collegare Garmin Connect</h2>
+        <p>Un sito da solo non può usare il tuo account Garmin: lo impedisce il browser, per sicurezza.
+          Questa piccola estensione per <b>Chrome</b> o <b>Edge</b> fa da ponte: usa l'accesso che hai già fatto
+          su connect.garmin.com, quindi la tua password non passa mai da qui. Si installa una volta sola.</p>
+        <ol class="gc-steps">
+          <li><a class="btn small primary" href="download/garmin-planner-estensione.zip" download>Scarica l'estensione</a>
+            e apri lo zip: viene fuori la cartella <b>garmin-planner-estensione</b>. Mettila in un posto dove resta (per esempio in Documenti).</li>
+          <li>Nella barra degli indirizzi scrivi <code>chrome://extensions</code> (su Edge <code>edge://extensions</code>) e premi Invio.</li>
+          <li>In alto a destra attiva <b>Modalità sviluppatore</b>.</li>
+          <li>Clicca <b>Carica estensione non pacchettizzata</b> e scegli la cartella <b>garmin-planner-estensione</b>.</li>
+          <li>Accedi a <a href="https://connect.garmin.com/app/calendar" target="_blank" rel="noopener">Garmin Connect</a> se non l'hai già fatto, poi torna sul sito, ricarica la pagina e clicca <b>Collega Garmin</b> in alto a destra.</li>
+        </ol>
+        <p>Una volta collegato, nella scheda <b>Calendario</b> vedi i tuoi allenamenti e le attività di Garmin Connect,
+          puoi caricarli, spostarli trascinandoli e aprirne i dettagli. Per aggiornare l'estensione: <code>chrome://extensions</code> → <b>Ricarica</b>.</p>
+        <p class="muted">L'estensione funziona solo su questo sito e su connect.garmin.com. Quando serve apre Garmin Connect in una scheda in secondo piano, che si chiude da sola dopo qualche minuto.
+          Dal telefono e da Safari non si può: lì puoi comunque preparare il piano e salvare l'Excel.</p>
       </div>
     </section>
   </main>

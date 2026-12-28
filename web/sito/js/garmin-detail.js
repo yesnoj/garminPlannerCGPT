@@ -64,7 +64,7 @@ function needsUpdate() {
   if (api.conn.status !== "ok") return "Collega Garmin Connect (in alto a destra) per vedere i dettagli.";
   if (!newer(api.conn.version, MIN_VERSION)) {
     return "Per vedere i dettagli serve l'estensione aggiornata (versione 1.1). Apri chrome://extensions e clicca "
-      + "«Ricarica» sotto Garmin Planner; se l'avevi installata dallo zip, scarica di nuovo lo zip dalla scheda Calendario.";
+      + "«Ricarica» sotto Garmin Planner; se l'avevi installata dallo zip, scarica di nuovo lo zip dalla Guida.";
   }
   return null;
 }

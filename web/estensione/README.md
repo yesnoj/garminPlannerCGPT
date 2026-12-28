@@ -20,7 +20,7 @@ Il sito ti avvisa quando serve una versione più nuova.
 
 ## Installazione (Chrome o Edge, una volta sola)
 
-1. Dal sito, scheda **Calendario** (o pulsante **Collega Garmin** in alto a destra), clicca **Scarica l'estensione** e apri lo zip.
+1. Dal sito, scheda **Guida** → "Collegare Garmin Connect" (ci arrivi anche dal pulsante **Collega Garmin** in alto a destra), clicca **Scarica l'estensione** e apri lo zip.
 2. Apri `chrome://extensions` (Edge: `edge://extensions`) e attiva **Modalità sviluppatore**.
 3. **Carica estensione non pacchettizzata** e scegli la cartella `garmin-planner-estensione`.
 4. Accedi a Garmin Connect, torna sul sito e ricarica la pagina.

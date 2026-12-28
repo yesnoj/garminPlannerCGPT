@@ -297,7 +297,8 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .conn-label { color: var(--muted); }
 .conn-name { overflow: hidden; text-overflow: ellipsis; }
 .gc-setup { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; margin-bottom: 18px; max-width: 860px; }
-.gc-setup h3 { font-size: 21px; margin-bottom: 6px; }
+.gc-setup h2 { margin-bottom: 8px; }
+.guide .gc-setup { margin: 28px 0 0; scroll-margin-top: 16px; }
 .gc-setup p { margin: 0 0 10px; }
 .gc-steps { margin: 0 0 12px; padding-left: 22px; }
 .gc-steps li { margin: 8px 0; }

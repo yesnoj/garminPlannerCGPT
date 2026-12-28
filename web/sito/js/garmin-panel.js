@@ -249,13 +249,18 @@ const AUTO_KEY = "garmin-planner:collega-garmin"; // dopo il primo collegamento 
 
 const openGarmin = () => call("openGarmin").catch(() => window.open("https://connect.garmin.com/app/calendar", "_blank", "noopener"));
 
+/** Apre la Guida alla sezione "Collegare Garmin Connect". */
+function showGarminGuide() {
+  ctx.showTab("guide");
+  document.getElementById("guida-garmin")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 /** Stato del collegamento: pulsante in alto a destra nella barra + riga sotto il titolo del Calendario. */
 function renderStatus() {
   const { h } = ctx;
   const btn = $("gc-conn");
   const who = $("gc-who");
   if (!btn || !who) return; // pagina di una versione precedente, ancora in cache durante un aggiornamento
-  $("gc-setup").hidden = conn.status !== "noext";
   btn.hidden = false;
   btn.disabled = false;
   const set = (cls, title, onclick, ...content) => {
@@ -274,8 +279,8 @@ function renderStatus() {
     set("warn", "Non hai fatto l'accesso a Garmin Connect in questo browser: clic per accedere, poi torna qui.", openGarmin,
       dot(), "Accedi a Garmin");
   } else if (conn.status === "noext") {
-    who.textContent = "Per collegare Garmin Connect serve l'estensione (istruzioni qui sotto).";
-    set("off", "Serve l'estensione per Chrome o Edge: clic per le istruzioni.", () => ctx.showTab("calendario"),
+    who.textContent = "Per vedere qui il tuo calendario Garmin serve l'estensione per Chrome o Edge: trovi come fare nella Guida.";
+    set("off", "Serve l'estensione per Chrome o Edge (da computer): clic per le istruzioni nella Guida.", showGarminGuide,
       dot(), "Collega Garmin");
   } else if (conn.status === "error") {
     who.textContent = conn.error || "Garmin Connect non risponde.";
@@ -598,7 +603,8 @@ async function editorUpload() {
   const row = ctx.state.workouts[ctx.state.selected];
   if (!row) return;
   if (conn.status !== "ok") {
-    ctx.showTab("calendario"); // si collega da solo (o spiega come installare l'estensione)
+    if (conn.status === "noext") showGarminGuide(); // come installare l'estensione
+    else ctx.showTab("calendario"); // si collega da solo
     return;
   }
   await uploadRows([row], "Caricamento");
