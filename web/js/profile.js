@@ -181,7 +181,7 @@ export function drawProfile(svg, ticks, segs, highlight = null) {
   }
 
   let x = 0;
-  for (const s of segs) {
+  segs.forEach((s, i) => {
     const w = (1000 * s.seconds) / total;
     const h = Math.max(6, H * s.intensity);
     const r = document.createElementNS(SVG, "rect");
@@ -190,11 +190,12 @@ export function drawProfile(svg, ticks, segs, highlight = null) {
     r.setAttribute("width", Math.max(w - 1, 1.5).toFixed(2));
     r.setAttribute("height", h.toFixed(2));
     r.setAttribute("class", `bar ${s.type}${highlight !== null && s.id === highlight ? " hl" : ""}`);
+    r.dataset.i = String(i);
     const t = document.createElementNS(SVG, "title");
     t.textContent = `${STEP_LABELS[s.type] || s.type}: ${fmtDuration(s.seconds)}`
       + `${s.meters ? `, ${fmtKm(s.meters)}` : ""}${s.estimated ? " (stima)" : ""}\n${s.label}`;
     r.append(t);
     svg.append(r);
     x += w;
-  }
+  });
 }

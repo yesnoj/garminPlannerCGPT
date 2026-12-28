@@ -186,7 +186,7 @@ let lastSegs = [];
 
 const handle = (id) => h("span", {
   class: "handle", title: "Trascina per spostare", "aria-hidden": "true",
-  onpointerdown: (e) => startDrag(e, id),
+  onpointerdown: (e) => pressDrag(e, id, "list", true),
 }, "⠿");
 
 function stepRows(steps, sport, easy, depth = 0, path = "") {
@@ -198,7 +198,10 @@ function stepRows(steps, sport, easy, depth = 0, path = "") {
       const endsWithRest = lastChild && lastChild.type !== "RepeatGroupDTO"
         && ["recovery", "rest"].includes(lastChild.stepType.stepTypeKey);
       const skip = Boolean(st.skipLastRestStep);
-      const row = h("tr", { class: "repeat", "data-id": id, tabindex: "0", onkeydown: (e) => rowKey(e, id) },
+      const row = h("tr", {
+        class: "repeat", "data-id": id, tabindex: "0", onkeydown: (e) => rowKey(e, id),
+        onpointerdown: (e) => rowPress(e, id),
+      },
         h("td", { colspan: "4" },
           h("span", { class: "repeat-head" },
             h("span", {}, handle(id), `Ripeti ${st.numberOfIterations}×`),
@@ -220,6 +223,7 @@ function stepRows(steps, sport, easy, depth = 0, path = "") {
     const row = h("tr", {
       class: `st ${key}${highlight === id ? " selected" : ""}`, tabindex: "0", "data-id": id,
       onclick: () => selectStep(id),
+      onpointerdown: (e) => rowPress(e, id),
       onkeydown: (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectStep(id); } else rowKey(e, id);
       },
@@ -235,9 +239,47 @@ function stepRows(steps, sport, easy, depth = 0, path = "") {
   return rows;
 }
 
-// ---------- riordino degli step: trascinamento (mouse e dita) e Alt+frecce ----------
+/** Con il mouse si trascina anche tenendo premuta la riga; col dito solo dalla maniglia (così la pagina scorre). */
+function rowPress(e, id) {
+  if (e.pointerType !== "mouse" || e.target.closest("input, label, .handle")) return;
+  e.preventDefault(); // niente selezione del testo mentre si trascina
+  pressDrag(e, id, "list");
+}
+
+// ---------- riordino degli step: trascinamento (lista e grafico) e Alt+frecce ----------
+//
+// Mentre si trascina, la lista e il grafico mostrano già il risultato: lo step spostato
+// resta "in attesa" (sbiadito) nel posto dove finirebbe, gli altri scorrono per fargli
+// posto e un'etichetta segue il puntatore. Al rilascio la modifica viene salvata;
+// con Esc (o se il trascinamento viene interrotto) si torna com'era.
 
 let drag = null;
+let uidSeq = 0;
+let suppressClick = false;
+
+function tagUids(nodes) {
+  for (const n of nodes) {
+    n.uid = ++uidSeq;
+    if (n.kind === "repeat") tagUids(n.children);
+  }
+  return nodes;
+}
+
+function uidMap(nodes, prefix = "", out = new Map()) {
+  nodes.forEach((n, i) => {
+    const p = prefix ? `${prefix}.${i}` : String(i);
+    out.set(p, n.uid);
+    if (n.kind === "repeat") uidMap(n.children, p, out);
+  });
+  return out;
+}
+
+function pathOfUid(nodes, uid) {
+  for (const [p, u] of uidMap(nodes)) if (u === uid) return p;
+  return null;
+}
+
+const within = (path, root) => root !== null && (path === root || path.startsWith(`${root}.`));
 
 function applyMove(mutate) {
   const row = currentRow();
@@ -263,73 +305,237 @@ function rowKey(e, id) {
   applyMove((nodes) => nudge(nodes, id, e.key === "ArrowUp" ? -1 : 1));
 }
 
-function clearDropMarks() {
-  for (const el of document.querySelectorAll(".steps-table .drop-before, .steps-table .drop-after, .steps-table .drop-inside")) {
-    el.classList.remove("drop-before", "drop-after", "drop-inside");
+/** Posizioni attuali di righe e barre, per farle scorrere dopo il ridisegno. */
+function snapshot() {
+  const pos = new Map();
+  for (const tr of $("steps-body").querySelectorAll("tr[data-uid]")) pos.set(`r${tr.dataset.uid}`, tr.getBoundingClientRect().top);
+  for (const r of $("profile-chart").querySelectorAll("rect[data-key]")) pos.set(`b${r.dataset.key}`, Number(r.getAttribute("x")));
+  return pos;
+}
+
+function slideFrom(pos) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const moved = [];
+  const shift = (el, key, now, axis) => {
+    const before = pos.get(key);
+    if (before === undefined || Math.abs(before - now) < 0.5) return;
+    el.style.transition = "none";
+    el.style.transform = `translate${axis}(${before - now}px)`;
+    moved.push(el);
+  };
+  for (const tr of $("steps-body").querySelectorAll("tr[data-uid]")) shift(tr, `r${tr.dataset.uid}`, tr.getBoundingClientRect().top, "Y");
+  for (const r of $("profile-chart").querySelectorAll("rect[data-key]")) shift(r, `b${r.dataset.key}`, Number(r.getAttribute("x")), "X");
+  if (!moved.length) return;
+  void document.body.offsetHeight; // applica la posizione di partenza prima di animare
+  for (const el of moved) {
+    el.style.transition = "transform 170ms cubic-bezier(.2,.7,.3,1)";
+    el.style.transform = "";
   }
 }
 
-function startDrag(e, id) {
-  if (e.button !== undefined && e.button !== 0) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const row = currentRow();
-  if (!row) return;
-  drag = { id, target: null, where: null, nodes: fromDsl(row.Steps) };
-  document.body.classList.add("dragging");
-  $("steps-body").querySelector(`tr[data-id="${id}"]`)?.classList.add("drag-src");
-  window.addEventListener("pointermove", onDragMove);
-  window.addEventListener("pointerup", endDrag, { once: true });
-  window.addEventListener("pointercancel", cancelDrag, { once: true });
+/** Etichetta che segue il puntatore: copia dello step o della ripetizione trascinata. */
+function makeGhost(srcPath) {
+  const tr = $("steps-body").querySelector(`tr[data-id="${srcPath}"]`);
+  const ghost = h("div", { class: "drag-ghost", "aria-hidden": "true" });
+  if (tr?.classList.contains("repeat")) {
+    ghost.classList.add("repeat");
+    ghost.append(tr.querySelector(".repeat-head > span")?.textContent.replace("⠿", "") || "Ripetizione");
+  } else if (tr) {
+    const key = [...tr.classList].find((c) => STEP_LABELS[c]);
+    if (key) ghost.classList.add(key);
+    const [label, dur, target] = [...tr.cells].map((td) => td.cloneNode(true));
+    label.querySelector(".handle")?.remove();
+    label.querySelector(".note")?.remove();
+    ghost.append(h("span", { class: "dot" }), h("b", {}, label.textContent),
+      h("span", {}, [dur.textContent, target.textContent].filter(Boolean).join(" @ ")));
+  }
+  document.body.append(ghost);
+  return ghost;
 }
 
-function onDragMove(e) {
-  if (!drag) return;
-  clearDropMarks();
-  drag.target = null;
+function moveGhost(e) {
+  if (drag?.ghost) drag.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`;
+}
+
+/** Ridisegna lista e grafico come sarebbero lasciando lo step su `target`. */
+function showPreview(target) {
+  const orig = drag.nodes;
+  const src = pathOfUid(orig, drag.uid);
+  let nodes = orig;
+  let moving = src;
+  if (target) {
+    const tgt = pathOfUid(orig, target.uid);
+    if (!tgt || !canMove(orig, src, tgt, target.where)) return;
+    nodes = structuredClone(orig);
+    moving = moveNode(nodes, src, tgt, target.where);
+    if (moving === null) return;
+  }
+  const pos = snapshot();
+  if (!renderCheck({ text: toDsl(nodes), nodes, moving })) return;
+  drag.target = target ? { path: pathOfUid(orig, target.uid), where: target.where, uid: target.uid } : null;
+  drag.preview = { nodes, map: uidMap(nodes) };
+  drag.movingPath = moving;
+  slideFrom(pos);
+}
+
+/** Dove andrebbe lo step, guardando la riga sotto il puntatore. `undefined` = non cambiare. */
+function listTarget(e) {
   const hit = document.elementFromPoint(e.clientX, e.clientY);
   if (hit?.closest("#drop-end")) {
-    const last = String(drag.nodes.length - 1);
-    if (!canMove(drag.nodes, drag.id, last, "after")) return;
+    const top = drag.nodes[drag.nodes.length - 1];
     $("drop-end").classList.add("drop-inside");
-    drag.target = last;
-    drag.where = "after";
-    return;
+    return { uid: top.uid, where: "after" };
   }
-  const el = hit?.closest("#steps-body tr[data-id]");
-  if (!el) return;
+  $("drop-end").classList.remove("drop-inside");
+  const el = hit?.closest("#steps-body tr[data-uid]");
+  if (!el || el.classList.contains("placeholder")) return undefined;
   const r = el.getBoundingClientRect();
   const f = (e.clientY - r.top) / r.height;
   let where = f < 0.5 ? "before" : "after";
   if (el.classList.contains("repeat")) where = f < 0.4 ? "before" : "inside";
-  if (!canMove(drag.nodes, drag.id, el.dataset.id, where)) return;
-  el.classList.add(`drop-${where}`);
-  drag.target = el.dataset.id;
-  drag.where = where;
+  return { uid: Number(el.dataset.uid), where };
+}
+
+/** Lo stesso, guardando la barra del grafico sotto il puntatore. */
+function chartSegAt(e) {
+  const r = $("profile-chart").getBoundingClientRect();
+  if (e.clientY < r.top - 60 || e.clientY > r.bottom + 60 || !lastSegs.length) return null;
+  const total = lastSegs.reduce((t, s) => t + s.seconds, 0);
+  const at = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 0.9999) * total;
+  let t = 0;
+  for (const s of lastSegs) {
+    if (at < t + s.seconds) return { seg: s, frac: (at - t) / s.seconds };
+    t += s.seconds;
+  }
+  return null;
+}
+
+/**
+ * Nel grafico le ripetizioni sono "srotolate", quindi uno step si sposta tra i suoi fratelli:
+ * passando sopra una ripetizione la si considera tutta intera (prima o dopo di lei),
+ * senza entrarci. Per mettere uno step dentro una ripetizione si usa la lista.
+ */
+function chartTarget(e) {
+  const hit = chartSegAt(e);
+  if (!hit || hit.seg.moving) return undefined;
+  const src = drag.movingPath;
+  const parent = src.includes(".") ? src.slice(0, src.lastIndexOf(".")) : "";
+  const parts = hit.seg.id.split(".");
+  let target = parts[0];
+  for (let i = 1; i <= parts.length; i++) {
+    const anc = parts.slice(0, i).join(".");
+    const ancParent = parts.slice(0, i - 1).join(".");
+    if (ancParent === parent) { target = anc; break; }
+  }
+  // posizione del puntatore rispetto a tutto il blocco (step o ripetizione intera)
+  const total = lastSegs.reduce((t, s) => t + s.seconds, 0);
+  const r = $("profile-chart").getBoundingClientRect();
+  const at = ((e.clientX - r.left) / r.width) * total;
+  let t = 0;
+  let from = null;
+  let to = 0;
+  for (const s of lastSegs) {
+    if (within(s.id, target)) { if (from === null) from = t; to = t + s.seconds; }
+    t += s.seconds;
+  }
+  const where = from !== null && at - from < (to - from) / 2 ? "before" : "after";
+  const map = drag.preview ? drag.preview.map : uidMap(drag.nodes);
+  const uid = map.get(target);
+  return uid === undefined ? undefined : { uid, where };
+}
+
+function sameTarget(a, b) {
+  return (a === null && b === null) || (a && b && a.uid === b.uid && a.where === b.where);
+}
+
+/** Pulsante premuto su una riga o su una barra: il trascinamento parte dopo qualche pixel. */
+function pressDrag(e, path, source, immediate = false) {
+  if (e.button !== undefined && e.button !== 0) return;
+  const row = currentRow();
+  if (!row || drag) return;
+  if (immediate) e.preventDefault();
+  e.stopPropagation();
+  const nodes = tagUids(fromDsl(row.Steps));
+  const uid = uidMap(nodes).get(path);
+  if (uid === undefined) return;
+  drag = { uid, source, nodes, x0: e.clientX, y0: e.clientY, started: false, target: null, preview: null, ghost: null };
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", cancelDrag);
+  window.addEventListener("keydown", dragKey);
+  if (immediate) beginDrag(e);
+}
+
+function beginDrag(e) {
+  drag.started = true;
+  document.body.classList.add("dragging");
+  drag.movingPath = pathOfUid(drag.nodes, drag.uid);
+  drag.ghost = makeGhost(drag.movingPath);
+  moveGhost(e);
+  showPreview(null);
+}
+
+function onDragMove(e) {
+  if (!drag) return;
+  if (!drag.started) {
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return;
+    beginDrag(e);
+  }
+  e.preventDefault();
+  moveGhost(e);
+  const overChart = chartSegAt(e) && e.clientY < $("profile-chart").getBoundingClientRect().bottom + 30;
+  const target = overChart ? chartTarget(e) : listTarget(e);
+  if (target === undefined || sameTarget(target, drag.target)) return;
+  showPreview(target);
+}
+
+function dragKey(e) {
+  if (e.key === "Escape") { e.preventDefault(); cancelDrag(); }
 }
 
 function stopDrag() {
   window.removeEventListener("pointermove", onDragMove);
   window.removeEventListener("pointerup", endDrag);
   window.removeEventListener("pointercancel", cancelDrag);
+  window.removeEventListener("keydown", dragKey);
   document.body.classList.remove("dragging");
-  clearDropMarks();
-  $("steps-body").querySelector(".drag-src")?.classList.remove("drag-src");
+  $("drop-end").classList.remove("drop-inside");
+  drag?.ghost?.remove();
 }
 
-function endDrag() {
+function endDrag(e) {
   const d = drag;
-  drag = null;
   stopDrag();
-  if (d && d.target !== null) applyMove((nodes) => moveNode(nodes, d.id, d.target, d.where));
+  drag = null;
+  if (!d) return;
+  if (!d.started) {
+    // semplice clic su una barra del grafico: seleziona lo step
+    if (d.source === "chart") selectStep(pathOfUid(d.nodes, d.uid));
+    return;
+  }
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 0);
+  if (d.target) {
+    const src = pathOfUid(d.nodes, d.uid);
+    applyMove((nodes) => moveNode(nodes, src, d.target.path, d.target.where));
+  } else {
+    renderCheck();
+  }
+  e?.preventDefault?.();
 }
 
 function cancelDrag() {
-  drag = null;
+  const d = drag;
   stopDrag();
+  drag = null;
+  if (!d?.started) return;
+  const pos = snapshot();
+  renderCheck({ text: toDsl(d.nodes), nodes: d.nodes, moving: null });
+  slideFrom(pos);
 }
 
 function selectStep(id) {
+  if (suppressClick || id === null) return;
   highlight = highlight === id ? null : id;
   for (const tr of $("steps-body").querySelectorAll("tr.st")) tr.classList.toggle("selected", tr.dataset.id === highlight);
   drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, highlight);
@@ -341,14 +547,22 @@ function setStats(time, dist, steps) {
   $("stat-steps").textContent = steps;
 }
 
-function renderCheck() {
+/**
+ * Controlla l'allenamento e ridisegna statistiche, grafico e tabella degli step.
+ * Con `preview` ({ text, nodes, moving }) disegna invece l'anteprima di uno spostamento:
+ * righe e barre ricevono un identificativo stabile (per farle scorrere) e lo step spostato
+ * è segnato come "in attesa". Ritorna false se l'anteprima non è un allenamento valido.
+ */
+function renderCheck(preview = null) {
   const row = currentRow();
-  if (!row) return;
+  if (!row) return false;
+  const shown = preview ? { ...row, Steps: preview.text } : row;
   const check = $("check");
-  const problems = workoutProblems(row, state.params);
+  const problems = workoutProblems(shown, state.params);
   $("garmin-name").textContent = `Su Garmin: «${workoutName(row, state.usePrefix)}»`;
 
   if (problems.length) {
+    if (preview) return false;
     check.className = "check bad";
     check.replaceChildren(h("ul", {}, problems.map((p) => h("li", {}, p))));
     $("steps-body").replaceChildren();
@@ -356,21 +570,40 @@ function renderCheck() {
     drawProfile($("profile-chart"), $("profile-ticks"), [], null);
     setStats("–", "–", "–");
     $("btn-json").disabled = true;
-    return;
+    return true;
   }
-  const w = buildGarminWorkout(row, state.params, state.usePrefix);
+  const w = buildGarminWorkout(shown, state.params, state.usePrefix);
   const sport = w.sportType.sportTypeKey;
   const steps = w.workoutSegments[0].workoutSteps;
   check.className = "check ok";
   check.textContent = "Allenamento valido, pronto per Garmin.";
 
   lastSegs = segments(w, state.params);
-  if (highlight !== null && !lastSegs.some((x) => x.id === highlight)) highlight = null;
+  if (!preview && highlight !== null && !lastSegs.some((x) => x.id === highlight)) highlight = null;
+  const map = preview ? uidMap(preview.nodes) : null;
+  if (preview) for (const sg of lastSegs) sg.moving = within(sg.id, preview.moving);
   $("steps-body").replaceChildren(...stepRows(steps, sport, easySpeed(sport, state.params)));
-  drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, highlight);
+  drawProfile($("profile-chart"), $("profile-ticks"), lastSegs, preview ? null : highlight);
+  if (preview) {
+    for (const tr of $("steps-body").querySelectorAll("tr[data-id]")) {
+      tr.dataset.uid = map.get(tr.dataset.id);
+      tr.classList.toggle("placeholder", within(tr.dataset.id, preview.moving));
+      tr.classList.remove("selected");
+    }
+    const seen = new Map();
+    for (const r of $("profile-chart").querySelectorAll("rect[data-i]")) {
+      const sg = lastSegs[Number(r.dataset.i)];
+      const u = map.get(sg.id);
+      const n = (seen.get(u) || 0) + 1;
+      seen.set(u, n);
+      r.dataset.key = `${u}#${n}`;
+      r.classList.toggle("placeholder", sg.moving);
+    }
+  }
   const t = totals(lastSegs);
   setStats(`${t.estimated ? "~" : ""}${fmtDuration(t.seconds)}`, `~${fmtKm(t.meters)}`, String(lastSegs.length));
   $("btn-json").disabled = false;
+  return true;
 }
 
 function showSub(name) {
@@ -579,6 +812,12 @@ function init() {
   form.addEventListener("submit", (e) => e.preventDefault());
   $("steps").addEventListener("keydown", onStepsKey);
   $("use-prefix").addEventListener("change", (e) => { state.usePrefix = e.target.checked; renderCheck(); persist(); });
+
+  // Le barre del grafico si trascinano come le righe; un clic seleziona lo step
+  $("profile-chart").addEventListener("pointerdown", (e) => {
+    const hit = chartSegAt(e);
+    if (hit) { if (e.pointerType === "mouse") e.preventDefault(); pressDrag(e, hit.seg.id, "chart"); }
+  });
 
   $("btn-add").addEventListener("click", addWorkout);
   $("btn-dup").addEventListener("click", duplicateWorkout);

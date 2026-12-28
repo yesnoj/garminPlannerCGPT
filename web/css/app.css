@@ -245,13 +245,35 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 }
 .handle:hover { color: var(--ink); }
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
-.steps-table tr.drag-src td { opacity: .45; }
 .steps-table .drop-end { display: none; }
 body.dragging .steps-table .drop-end { display: table-row; }
 .steps-table .drop-end td { text-align: center; color: var(--muted); font-size: 13px; padding: 10px; border: 1px dashed var(--line-strong); }
-.steps-table tr.drop-before td { box-shadow: inset 0 3px 0 var(--accent); }
-.steps-table tr.drop-after td { box-shadow: inset 0 -3px 0 var(--accent); }
-.steps-table tr.drop-inside td { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.steps-table .drop-end.drop-inside td { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.steps-table tr.st, .steps-table tr.repeat { position: relative; }
+/* lo step trascinato resta, sbiadito, nel posto dove finirà */
+.steps-table tr.placeholder td { opacity: .4; }
+.steps-table tr.placeholder td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.profile-chart { touch-action: pan-y; cursor: grab; }
+.bar.placeholder { opacity: .35; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+/* etichetta che segue il puntatore */
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; max-width: 360px; white-space: nowrap; overflow: hidden;
+  padding: 7px 12px; border-radius: 6px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line-strong); border-left: 4px solid var(--st-interval);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .22); font-size: 14px;
+}
+.drag-ghost.warmup { border-left-color: var(--st-warmup); }
+.drag-ghost.recovery { border-left-color: var(--st-recovery); }
+.drag-ghost.rest { border-left-color: var(--st-rest); }
+.drag-ghost.cooldown { border-left-color: var(--st-cooldown); }
+.drag-ghost.repeat { border-left-color: var(--muted); font-weight: 600; }
+.drag-ghost .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--st-interval); flex: none; }
+.drag-ghost.warmup .dot { background: var(--st-warmup); }
+.drag-ghost.recovery .dot { background: var(--st-recovery); }
+.drag-ghost.rest .dot { background: var(--st-rest); }
+.drag-ghost.cooldown .dot { background: var(--st-cooldown); }
+.drag-ghost span:last-child { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 
 .snippets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
 .chip {
