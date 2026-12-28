@@ -35,3 +35,14 @@ test("controlli e nome del file", () => {
   assert.equal(athleteFileName({ nome: "Niccolò", cognome: "D'Amico" }), "Piano_Niccolo_D_Amico.xlsx");
   assert.equal(athleteFileName(null), "");
 });
+
+test("email: formato ed errori di battitura", async () => {
+  const { checkEmail } = await import("../sito/js/athlete.js");
+  for (const ok of ["", "mario.rossi@gmail.com", "a+b@studio-rossi.it", "x@libero.it", "anna@miodominio.eu"]) assert.equal(checkEmail(ok), "", ok);
+  assert.match(checkEmail("mario.rossi@gmial.com"), /forse intendevi mario\.rossi@gmail\.com/);
+  assert.match(checkEmail("mario@hotmal.it"), /hotmail\.it/);
+  assert.match(checkEmail("mario@libero"), /dominio/);
+  assert.match(checkEmail("mario rossi@gmail.com"), /spazi/);
+  assert.match(checkEmail("mario@@gmail.com"), /una sola @/);
+  assert.match(checkEmail("mario..rossi@gmail.com"), /caratteri non validi/);
+});

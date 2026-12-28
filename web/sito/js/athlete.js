@@ -21,7 +21,8 @@ export const ATHLETE_FIELDS = [
   { name: "note", label: "Note", sheet: "Note" },
 ];
 
-const SPORTS = [["", "—"], ["corsa", "Corsa"], ["bici", "Bici"], ["nuoto", "Nuoto"], ["triathlon", "Triathlon"], ["altro", "Altro"]];
+// Solo gli sport per cui il sito sa creare allenamenti (triathlon = tutti e tre)
+const SPORTS = [["", "—"], ["corsa", "Corsa"], ["bici", "Bici"], ["nuoto", "Nuoto"], ["triathlon", "Triathlon (corsa, bici e nuoto)"]];
 
 export const athleteName = (a) => (a ? [a.nome, a.cognome].filter(Boolean).join(" ").trim() : "");
 
@@ -46,9 +47,49 @@ const paceSec = (s) => {
 };
 const fmtPace = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
 
+// Domini di posta più usati: per accorgersi degli errori di battitura (gmial.com, hotmal.it, ...)
+const COMMON_DOMAINS = [
+  "gmail.com", "googlemail.com", "hotmail.it", "hotmail.com", "outlook.it", "outlook.com", "live.it", "live.com",
+  "libero.it", "yahoo.it", "yahoo.com", "icloud.com", "me.com", "alice.it", "virgilio.it", "tiscali.it", "tim.it",
+  "fastwebnet.it", "email.it", "inwind.it", "aruba.it", "pec.it", "protonmail.com", "proton.me",
+];
+
+/** Distanza tra due parole contando come un errore anche due lettere scambiate. */
+function typoDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/** Controllo dell'email: "" se va bene, altrimenti cosa non va (con il suggerimento, se è un errore di battitura). */
+export function checkEmail(email) {
+  const e = String(email ?? "").trim();
+  if (!e) return "";
+  if (/\s/.test(e)) return "L'email non può contenere spazi.";
+  const m = /^([^@]+)@([^@]+)$/.exec(e);
+  if (!m) return "L'email deve avere una sola @ (es. mario.rossi@gmail.com).";
+  const [, user, domain] = m;
+  if (!/^[A-Za-z0-9._%+'-]+$/.test(user) || /^\.|\.$|\.\./.test(user)) return `La parte prima della @ («${user}») contiene caratteri non validi.`;
+  const dom = domain.toLowerCase();
+  if (!/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(dom)) return `Il dominio «${domain}» non sembra giusto (es. gmail.com, libero.it).`;
+  if (!COMMON_DOMAINS.includes(dom)) {
+    const near = COMMON_DOMAINS.find((d) => typoDistance(dom, d) === 1);
+    if (near) return `Controlla l'email: forse intendevi ${user}@${near}?`;
+  }
+  return "";
+}
+
 /** Messaggio d'errore per i valori del modulo, oppure "". */
 export function validateAthlete(v) {
-  if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return "L'email non sembra giusta (es. mario.rossi@gmail.com).";
+  const em = checkEmail(v.email);
+  if (em) return em;
   if (v.fcmax && !(Number(v.fcmax) >= 120 && Number(v.fcmax) <= 230)) return "La FC massima va da 120 a 230 battiti.";
   if (v.ftp && !(Number(v.ftp) >= 50 && Number(v.ftp) <= 700)) return "L'FTP va da 50 a 700 watt.";
   if (v.soglia && paceSec(v.soglia) === null) return "Scrivi il ritmo soglia come minuti:secondi al km, es. 4:45.";
