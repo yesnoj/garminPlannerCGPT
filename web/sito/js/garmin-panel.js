@@ -10,6 +10,8 @@
 import { buildGarminWorkout, workoutProblems, workoutName, mapSportType, isBlank } from "./dsl.js";
 import { detect, call, GarminError } from "./garmin.js";
 import { fmtDuration, fmtKm } from "./profile.js";
+import { initDetail, showDetail } from "./garmin-detail.js";
+import { garminToDsl } from "./garmin-data.js";
 
 let ctx = null; // { state, h, toast, persist, select, showTab, renderList, renderEditor }
 const $ = (id) => document.getElementById(id);
@@ -378,6 +380,7 @@ function pick(sel) {
   selected = sel;
   renderCalendar();
   renderSide();
+  showDetail(sel);
 }
 
 let busyLabel = "";
@@ -428,60 +431,30 @@ function renderSide(label = null) {
   if (busy) sync.append(h("p", { class: "gc-busy", id: "gc-busy", "aria-live": "polite" }, busyLabel));
   side.append(sync);
 
-  // --- dettaglio dell'elemento scelto nel calendario ---
-  if (!selected) {
-    side.append(h("p", { class: "muted gc-hint" }, "Clicca un allenamento nel calendario per vederlo qui."));
-    return;
-  }
-  const card = h("div", { class: "gc-card" });
-  if (selected.kind === "plan") {
-    const row = selected.row;
-    const st = rowGarminState(row);
-    card.append(h("p", { class: "gc-kicker" }, "Dal tuo piano"),
-      h("h3", {}, String(row.Description || "(senza nome)")),
-      h("p", { class: "muted" }, `${longDate(row.Date)}, ${SPORT_NAMES[mapSportType(row).sportTypeKey] || ""}`),
-      h("p", { class: `gc-state ${st}` }, STATE_TEXT[st]),
-      h("p", { class: "muted" }, `Su Garmin si chiamerà «${workoutName(row, ctx.state.usePrefix)}».`));
-    const acts = h("div", { class: "gc-actions" });
-    if (st !== "ok" && st !== "invalid") {
-      acts.append(h("button", { type: "button", class: "btn small primary", disabled: !canAct, onclick: () => uploadRows([row], "Caricamento") },
-        st === "changed" ? "Aggiorna su Garmin" : "Carica e pianifica"));
-    }
-    acts.append(h("button", { type: "button", class: "btn small ghost", onclick: () => openInPlan(row) }, "Apri nel piano"));
-    card.append(acts);
-  } else {
-    const it = selected.item;
-    if (it.itemType === "activity") {
-      card.append(h("p", { class: "gc-kicker" }, "Attività fatta"),
-        h("h3", {}, it.title),
-        h("p", { class: "muted" }, longDate(it.date)),
-        h("dl", { class: "gc-facts" },
-          it.distance ? [h("dt", {}, "Distanza"), h("dd", {}, fmtKm(it.distance / 100))] : null,
-          it.duration ? [h("dt", {}, "Tempo"), h("dd", {}, fmtDuration(it.duration / 1000))] : null,
-          it.averageHR ? [h("dt", {}, "FC media"), h("dd", {}, `${Math.round(it.averageHR)} bpm`)] : null),
-        h("div", { class: "gc-actions" },
-          h("a", { class: "btn small ghost", href: `https://connect.garmin.com/modern/activity/${it.id}`, target: "_blank", rel: "noopener" }, "Apri su Garmin Connect")));
-    } else {
-      const row = linkedRow(it);
-      const st = row ? rowGarminState(row) : null;
-      card.append(h("p", { class: "gc-kicker" }, row ? "Su Garmin, dal tuo piano" : "Su Garmin"),
-        h("h3", {}, it.title),
-        h("p", { class: "muted" }, `${longDate(it.date)}${SPORT_NAMES[it.sportTypeKey] ? `, ${SPORT_NAMES[it.sportTypeKey]}` : ""}`));
-      if (row && st === "changed") card.append(h("p", { class: "gc-state changed" }, STATE_TEXT.changed));
-      if (row && String(row.Date) !== it.date) card.append(h("p", { class: "gc-state unscheduled" }, `Nel piano è il ${longDate(row.Date)}.`));
-      const acts = h("div", { class: "gc-actions" });
-      if (row && (st === "changed" || st === "unscheduled")) {
-        acts.append(h("button", { type: "button", class: "btn small primary", disabled: !canAct, onclick: () => uploadRows([row], "Aggiornamento") },
-          st === "changed" ? "Aggiorna su Garmin" : "Sposta alla data del piano"));
-      }
-      if (row) acts.append(h("button", { type: "button", class: "btn small ghost", onclick: () => openInPlan(row) }, "Apri nel piano"));
-      acts.append(
-        h("button", { type: "button", class: "btn small ghost", disabled: !canAct, onclick: () => unscheduleItem(it) }, "Togli dal calendario"),
-        h("button", { type: "button", class: "btn small ghost danger", disabled: !canAct, onclick: () => deleteItem(it) }, "Elimina da Garmin"));
-      card.append(acts);
-    }
-  }
-  side.append(card);
+  side.append(h("p", { class: "muted gc-hint" },
+    "Clicca un allenamento o un'attività nel calendario per vederne i dettagli; trascinalo per spostarlo."));
+}
+
+/** Un allenamento che c'è su Garmin ma non nel piano diventa una riga del piano (testo DSL). */
+function importWorkout(workout, item) {
+  const sport = workout?.sportType?.sportTypeKey || "running";
+  const title = String(workout?.workoutName || item.title || "Allenamento");
+  const m = /^W(\d+)S(\d+)\s*-\s*/i.exec(title);
+  const row = {};
+  for (const c of ["Week", "Date", "Session", "Sport", "Description", "Steps", "WorkoutId", "WorkoutScheduleId", "ScheduledDate"]) row[c] = "";
+  Object.assign(row, {
+    Week: m ? Number(m[1]) : "", Session: m ? Number(m[2]) : "",
+    Date: item.date, Sport: ["running", "cycling", "swimming"].includes(sport) ? sport : "running",
+    Description: m ? title.slice(m[0].length) : title,
+    Steps: garminToDsl(workout),
+    WorkoutId: idOf(item.workoutId), WorkoutScheduleId: idOf(item.id), ScheduledDate: item.date,
+  });
+  const bad = workoutProblems(row, ctx.state.params).length > 0;
+  if (!bad) row._gcHash = JSON.stringify(garminJson(row)); // è la stessa versione che c'è su Garmin
+  ctx.state.workouts.push(row);
+  ctx.persist();
+  openInPlan(row);
+  ctx.toast(bad ? "Importato nel piano: controlla gli step segnati in rosso." : "Importato nel piano.");
 }
 
 function openInPlan(row) {
@@ -643,6 +616,10 @@ export function initGarmin(context) {
   $("gc-today").addEventListener("click", () => moveMonth(0));
   $("gc-refresh").addEventListener("click", () => (conn.status === "ok" ? loadMonth() : connect()));
   $("btn-garmin").addEventListener("click", editorUpload);
+  initDetail({
+    h: ctx.h, state: ctx.state, conn, call, linkedRow, uploadRows, unscheduleItem, deleteItem, openInPlan, importWorkout,
+    rowState: rowGarminState, stateText: (st) => STATE_TEXT[st], planWorkout: garminJson,
+  });
   renderAll();
   // Ci si collega da soli se ci si era già collegati in passato; altrimenti quando serve
   // (pulsante in alto, scheda Calendario, "Carica").

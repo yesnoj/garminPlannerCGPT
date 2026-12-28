@@ -1,0 +1,110 @@
+// Test di garmin-data.js: importazione da Garmin (garminToDsl) e confronto attività/allenamento.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildGarminWorkout } from "../sito/js/dsl.js";
+import { garminToDsl, executedSteps, fitStepList, speedText, paceOf } from "../sito/js/garmin-data.js";
+
+const cases = JSON.parse(readFileSync(new URL("./reference.json", import.meta.url), "utf-8"));
+
+/** Struttura essenziale di un allenamento, per confrontare l'originale con quello reimportato. */
+function shape(steps) {
+  return steps.map((st) => (st.type === "RepeatGroupDTO"
+    ? { rep: st.numberOfIterations, skip: Boolean(st.skipLastRestStep), steps: shape(st.workoutSteps) }
+    : {
+      type: st.stepType.stepTypeKey,
+      cond: st.endCondition.conditionTypeKey,
+      value: st.endConditionValue,
+      target: st.targetType.workoutTargetTypeKey,
+      a: st.targetValueOne, b: st.targetValueTwo, zone: st.zoneNumber ?? null,
+    }));
+}
+
+function close(a, b, path) {
+  if (typeof a === "number" && typeof b === "number") {
+    // il passo si riscrive al secondo: differenza massima ~0,5 s/km
+    assert.ok(Math.abs(a - b) <= 0.006 * Math.max(1, Math.abs(a)), `${path}: ${a} vs ${b}`);
+    return;
+  }
+  if (a === null || b === null || typeof a !== "object") { assert.equal(a ?? null, b ?? null, path); return; }
+  if (Array.isArray(a)) { assert.equal(a.length, b.length, `${path}.length`); a.forEach((v, i) => close(v, b[i], `${path}[${i}]`)); return; }
+  for (const k of Object.keys(a)) close(a[k], b[k], `${path}.${k}`);
+}
+
+test("garminToDsl: ogni allenamento valido dei casi di riferimento torna identico (passo al secondo)", () => {
+  let n = 0;
+  for (const c of cases) {
+    if (!c.expected?.ok && !c.ok) continue;
+    const row = { Description: "Test", Sport: "running", Week: 3, Session: 2, ...(c.row || {}), Steps: c.steps };
+    let orig;
+    try { orig = buildGarminWorkout(row, c.params, false); } catch { continue; }
+    const text = garminToDsl(orig);
+    let back;
+    try {
+      back = buildGarminWorkout({ ...row, Steps: text }, c.params, false);
+    } catch (e) {
+      throw new Error(`${c.name}: il testo importato non è valido\n${text}\n${e.message}`);
+    }
+    close(shape(back.workoutSegments[0].workoutSteps), shape(orig.workoutSegments[0].workoutSteps), c.name);
+    n++;
+  }
+  assert.ok(n > 50, `casi provati: ${n}`);
+});
+
+const RIPETUTE = {
+  workoutName: "Ripetute 5x1000m", sportType: { sportTypeKey: "running" },
+  workoutSegments: [{ workoutSteps: [
+    { type: "ExecutableStepDTO", stepType: { stepTypeKey: "warmup" }, endCondition: { conditionTypeKey: "time" }, endConditionValue: 720,
+      targetType: { workoutTargetTypeKey: "pace.zone" }, targetValueOne: 2.6666667, targetValueTwo: 2.739726, description: "warmup: 12min @ facile" },
+    { type: "RepeatGroupDTO", numberOfIterations: 5, workoutSteps: [
+      { type: "ExecutableStepDTO", stepType: { stepTypeKey: "interval" }, endCondition: { conditionTypeKey: "distance" }, endConditionValue: 1000,
+        targetType: { workoutTargetTypeKey: "pace.zone" }, targetValueOne: 3.125, targetValueTwo: 3.1746032, description: "spingi" },
+      { type: "ExecutableStepDTO", stepType: { stepTypeKey: "recovery" }, endCondition: { conditionTypeKey: "time" }, endConditionValue: 120,
+        targetType: { workoutTargetTypeKey: "no.target" } },
+    ] },
+    { type: "ExecutableStepDTO", stepType: { stepTypeKey: "cooldown" }, endCondition: { conditionTypeKey: "time" }, endConditionValue: 600,
+      targetType: { workoutTargetTypeKey: "heart.rate.zone" }, targetValueOne: 120, targetValueTwo: 140 },
+  ] }],
+};
+
+test("garminToDsl: allenamento letto da Garmin (con note e vecchie note-riga)", () => {
+  assert.equal(garminToDsl(RIPETUTE), [
+    "warmup: 12min @ 6:05-6:15",
+    "repeat 5:",
+    "  interval: 1000m @ 5:15-5:20 -- spingi",
+    "  recovery: 2min",
+    "cooldown: 10min @ 120-140",
+  ].join("\n"));
+});
+
+test("fitStepList: le ripetizioni vengono dopo i loro step (indici come wktStepIndex)", () => {
+  const list = fitStepList(RIPETUTE);
+  assert.deepEqual(list.map((x) => (x.repeat ? "repeat" : x.step.stepType.stepTypeKey)), ["warmup", "interval", "recovery", "repeat", "cooldown"]);
+});
+
+test("executedSteps: giri uniti per step e confrontati con l'obiettivo", () => {
+  const lap = (wktStepIndex, distance, duration, averageHR) => ({ wktStepIndex, distance, duration, averageHR });
+  const laps = [lap(0, 1000, 377, 130), lap(0, 960, 343, 139), lap(1, 1000, 317, 160), lap(2, 288, 120, 140),
+    lap(1, 1000, 330, 162), lap(2, 240, 120, 141), lap(4, 13, 10, 150)];
+  const ex = executedSteps(laps, RIPETUTE);
+  assert.equal(ex.length, 6);
+  assert.equal(ex[0].type, "warmup");
+  assert.equal(ex[0].laps.length, 2);
+  assert.equal(Math.round(ex[0].distance), 1960);
+  assert.equal(ex[1].type, "interval");
+  assert.equal(ex[1].rep, 1);
+  assert.equal(ex[1].reps, 5);
+  assert.equal(ex[1].verdict, "ok"); // 1000 m in 5:17 → dentro 5:15-5:20
+  assert.equal(ex[3].rep, 2);
+  assert.equal(ex[3].verdict, "low"); // 5:30/km: più lento del range
+  assert.equal(ex[2].verdict, null); // recupero senza obiettivo
+  assert.equal(ex[5].type, "cooldown");
+  assert.equal(ex[5].verdict, "high"); // FC 150 sopra 120-140
+});
+
+test("speedText e paceOf", () => {
+  assert.equal(paceOf(1000 / 317), "5:17");
+  assert.equal(speedText(1000 / 300), "5:00/km");
+  assert.equal(speedText(10, "cycling"), "36,0 km/h");
+  assert.equal(speedText(1, "swimming"), "1:40/100m");
+});

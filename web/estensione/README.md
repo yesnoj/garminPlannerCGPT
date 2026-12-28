@@ -11,6 +11,13 @@ esegue le richieste **dentro una scheda di connect.garmin.com**, con l'accesso c
 proprio come fa il sito di Garmin. La password non passa mai da Garmin Planner, e non c'è un login
 "imitato" che Garmin possa bloccare (il problema della libreria `garth` usata dall'app per PC).
 
+## Aggiornare
+
+Se l'hai caricata dalla cartella `web/estensione` del repository: dopo l'aggiornamento della cartella
+apri `chrome://extensions` e clicca l'icona **Ricarica** (freccia circolare) sotto "Garmin Planner".
+Se l'hai caricata dallo zip: scarica di nuovo lo zip dal sito, sostituisci la cartella e clicca **Ricarica**.
+Il sito ti avvisa quando serve una versione più nuova.
+
 ## Installazione (Chrome o Edge, una volta sola)
 
 1. Dal sito, scheda **Calendario** (o pulsante **Collega Garmin** in alto a destra), clicca **Scarica l'estensione** e apri lo zip.
@@ -22,7 +29,8 @@ proprio come fa il sito di Garmin. La password non passa mai da Garmin Planner, 
 
 - Gira solo su `garminplanner.frankprochilo.com` e su `connect.garmin.com`.
 - Il sito può chiedere solo queste operazioni (elenco fisso in `background.js`):
-  stato dell'accesso, calendario di un mese, crea allenamento, pianifica, togli dal calendario, elimina allenamento.
+  stato dell'accesso, calendario di un mese, crea allenamento, pianifica, togli dal calendario, elimina allenamento;
+  dalla versione 1.1 anche, in sola lettura, la struttura di un allenamento e riepilogo, giri, grafici e percorso di un'attività.
 - Se nessuna scheda di Garmin Connect è aperta, ne apre una in secondo piano e la chiude da sola
   dopo 4 minuti senza richieste. Se non hai fatto l'accesso, il sito te lo dice e ti porta alla pagina di Garmin.
 

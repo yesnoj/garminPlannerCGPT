@@ -18,7 +18,10 @@ let closeTimer = null;
 const isId = (v) => /^\d{1,20}$/.test(String(v));
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
 
-/** Operazioni consentite: ognuna diventa una sola chiamata a /gc-api di Garmin Connect. */
+/**
+ * Operazioni consentite: ognuna diventa una sola chiamata a /gc-api di Garmin Connect.
+ * Scrivono solo createWorkout, schedule, unschedule, deleteWorkout; le altre leggono e basta.
+ */
 const OPS = {
   status: () => ["GET", "/userprofile-service/socialProfile"],
   calendar: ({ year, month }) => {
@@ -40,6 +43,23 @@ const OPS = {
   deleteWorkout: ({ workoutId }) => {
     if (!isId(workoutId)) throw new Error("id non valido");
     return ["DELETE", `/workout-service/workout/${workoutId}`];
+  },
+  // --- sola lettura, per i dettagli (dalla versione 1.1) ---
+  getWorkout: ({ workoutId }) => {
+    if (!isId(workoutId)) throw new Error("id non valido");
+    return ["GET", `/workout-service/workout/${workoutId}`];
+  },
+  getActivity: ({ activityId }) => {
+    if (!isId(activityId)) throw new Error("id non valido");
+    return ["GET", `/activity-service/activity/${activityId}`];
+  },
+  getActivitySplits: ({ activityId }) => {
+    if (!isId(activityId)) throw new Error("id non valido");
+    return ["GET", `/activity-service/activity/${activityId}/splits`];
+  },
+  getActivityDetails: ({ activityId }) => {
+    if (!isId(activityId)) throw new Error("id non valido");
+    return ["GET", `/activity-service/activity/${activityId}/details?maxChartSize=600&maxPolylineSize=800`];
   },
 };
 
@@ -148,4 +168,4 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 chrome.tabs.onRemoved.addListener((id) => { if (id === ownTabId) { ownTabId = null; clearTimeout(closeTimer); } });
 
-chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: "https://garminplanner.frankprochilo.com/#garmin" }));
+chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: "https://garminplanner.frankprochilo.com/#calendario" }));

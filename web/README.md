@@ -23,6 +23,10 @@ ricaricarlo nell'app per PC, e viceversa.
   (uno o tutti quelli da oggi in poi), **aggiorna** gli allenamenti modificati dopo il caricamento,
   **togli dal calendario** ed **elimina**. Gli id Garmin finiscono nelle colonne `WorkoutId`,
   `WorkoutScheduleId`, `ScheduledDate` dell'Excel, come nell'app desktop.
+- **Dettagli dal Calendario** (estensione 1.1): clic su un allenamento → profilo e step come nell'editor,
+  con "Importa nel piano" per quelli creati su Garmin o sul telefono; clic su un'attività fatta → riepilogo,
+  **confronto con l'allenamento** step per step (nel ritmo / più veloce / più lento), giri, grafici di passo,
+  FC e quota, mappa del percorso (Leaflet + OpenStreetMap).
 
 Il sito non ha un server e non salva nulla online: il piano resta nel browser (e nell'Excel che salvi).
 Con Garmin Connect parla solo l'estensione, dentro una scheda di connect.garmin.com, con l'accesso
@@ -42,10 +46,12 @@ web/
 │   ├── js/excel.js     lettura/scrittura Excel (SheetJS)
 │   ├── js/defaults.js  parametri e modelli di partenza
 │   ├── js/garmin.js    dialogo con l'estensione (window.postMessage)
+│   ├── js/garmin-detail.js finestra di dettaglio: allenamenti, attività, confronto, grafici, mappa
+│   ├── js/garmin-data.js importazione da Garmin (testo DSL) e confronto giri/step
 │   ├── js/garmin-panel.js scheda Calendario e collegamento Garmin (in alto a destra): carica/pianifica, sposta, togli, elimina
 │   ├── download/       zip dell'estensione, da scaricare dal sito
 │   ├── fonts/          Barlow Semi Condensed / Barlow (licenza OFL)
-│   ├── vendor/         SheetJS 0.18.5 (licenza Apache 2.0)
+│   ├── vendor/         SheetJS 0.18.5 (Apache 2.0), Leaflet 1.9.4 (BSD-2)
 │   ├── _headers        regole di sicurezza della pagina
 │   └── 404.html, favicon.svg
 ├── estensione/         estensione Chrome/Edge per Garmin Connect (vedi il suo README)
