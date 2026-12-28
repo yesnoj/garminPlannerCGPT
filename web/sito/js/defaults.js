@@ -16,6 +16,20 @@ export const DEFAULT_PARAMS = [
   { Key: "HR_Z4", Metric: "hr", Expression: "85-90%", Notes: "% di HR_max" },
   { Key: "HR_Z5", Metric: "hr", Expression: "90-100%", Notes: "% di HR_max" },
   { Key: "hr_tolerance", Metric: "hr", Expression: "5", Notes: "± bpm attorno ai valori singoli" },
+  { Key: "FTP", Metric: "power", Expression: "250", Notes: "Potenza di soglia in watt: personalizzala" },
+  { Key: "Power_Z1", Metric: "power", Expression: "0-140W", Notes: "Recupero (fino al 55% FTP)" },
+  { Key: "Power_Z2", Metric: "power", Expression: "141-190W", Notes: "Fondo (56-75% FTP)" },
+  { Key: "Power_Z3", Metric: "power", Expression: "191-225W", Notes: "Medio / sweet spot (76-90% FTP)" },
+  { Key: "Power_Z4", Metric: "power", Expression: "226-262W", Notes: "Soglia (91-105% FTP)" },
+  { Key: "Power_Z5", Metric: "power", Expression: "263-300W", Notes: "VO2max (106-120% FTP)" },
+  { Key: "Cadence_Easy", Metric: "cadence", Expression: "75-85rpm", Notes: "Cadenza facile" },
+  { Key: "Cadence_Sprint", Metric: "cadence", Expression: "100-110rpm", Notes: "Cadenza alta / agilità" },
+  { Key: "Swim_Z1", Metric: "swim_pace", Expression: "2:30", Notes: "Recupero (min:sec ogni 100 m)" },
+  { Key: "Swim_Z2", Metric: "swim_pace", Expression: "2:10", Notes: "Fondo" },
+  { Key: "Swim_Z3", Metric: "swim_pace", Expression: "1:55", Notes: "Medio" },
+  { Key: "Swim_Z4", Metric: "swim_pace", Expression: "1:45", Notes: "Soglia" },
+  { Key: "Swim_Z5", Metric: "swim_pace", Expression: "1:35", Notes: "Sprint" },
+  { Key: "swim_tolerance", Metric: "swim_pace", Expression: "5", Notes: "± secondi attorno ai ritmi singoli" },
 ];
 
 export const NEW_WORKOUT_STEPS = "warmup: 10min @ Z2\ninterval: 30min @ Z2\ncooldown: 5min @ Z1";

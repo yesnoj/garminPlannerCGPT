@@ -6,6 +6,7 @@ import { readPlan, downloadPlan, WORKOUT_COLUMNS } from "./excel.js";
 import { DEFAULT_PARAMS, NEW_WORKOUT_STEPS, SPORTS, SNIPPETS } from "./defaults.js";
 import { segments, drawProfile, totals, easySpeed, estimateStep, fmtDuration, fmtKm } from "./profile.js";
 import { fromDsl, toDsl, moveNode, nudge, canMove, toggleSkipLast } from "./steps-tree.js";
+import { initParams, renderParams } from "./params-ui.js";
 import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown } from "./garmin-panel.js";
 
 const STORE_KEY = "garmin-planner:v1";
@@ -794,27 +795,6 @@ function saveFile() {
 // Parametri
 // ------------------------------------------------------------
 
-function renderParams() {
-  const body = $("params-body");
-  body.replaceChildren();
-  state.params.forEach((p, i) => {
-    const cell = (col, placeholder) => h("td", {},
-      h("input", {
-        type: "text", value: p[col] ?? "", placeholder, "aria-label": col,
-        oninput: (e) => { p[col] = e.target.value; paramsChanged(); },
-      }));
-    body.append(h("tr", {},
-      cell("Key", "es. Z2"),
-      cell("Metric", "pace"),
-      cell("Expression", "es. 6:00-6:20"),
-      cell("Notes", ""),
-      h("td", {}, h("button", {
-        type: "button", class: "icon-btn", title: "Elimina parametro", "aria-label": "Elimina parametro",
-        onclick: () => { state.params.splice(i, 1); renderParams(); paramsChanged(); },
-      }, "×"))));
-  });
-}
-
 function paramsChanged() {
   renderList();
   renderCheck();
@@ -874,12 +854,7 @@ function init() {
   $("btn-new").addEventListener("click", newPlan);
   $("btn-save").addEventListener("click", saveFile);
   $("file-input").addEventListener("change", (e) => { openFile(e.target.files[0]); e.target.value = ""; });
-  $("btn-param-add").addEventListener("click", () => {
-    state.params.push({ Key: "", Metric: "pace", Expression: "", Notes: "" });
-    renderParams();
-    const inputs = $("params-body").querySelectorAll("tr:last-child input");
-    inputs[0]?.focus();
-  });
+  initParams({ state, h, toast, changed: paramsChanged });
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));
   for (const t of document.querySelectorAll(".subtab")) t.addEventListener("click", () => showSub(t.dataset.sub));
 
