@@ -8,8 +8,8 @@
  *   plans          i piani di un utente (nome, data dell'ultima modifica)
  *   plan_versions  le versioni di ogni piano: il piano intero in JSON (allenamenti, parametri, ...)
  *
- * Segreti (Cloudflare > Worker > Impostazioni > Variabili e segreti):
- *   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+ * Configurazione: GOOGLE_CLIENT_ID in wrangler.jsonc (vars), GOOGLE_CLIENT_SECRET come segreto
+ * del Worker su Cloudflare (Impostazioni > Variabili e segreti).
  * Senza DB o senza segreti il sito funziona come prima e /api/me risponde { enabled: false }.
  */
 
