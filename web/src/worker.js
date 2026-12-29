@@ -216,7 +216,7 @@ async function finishLogin(req, env) {
 // ------------------------------------------------------------
 
 /** Dati dell'atleta: solo campi noti, solo testo. */
-const ATHLETE_KEYS = ["nome", "cognome", "email", "sport", "obiettivo", "gara", "fcmax", "ftp", "soglia", "allenatore", "note"];
+const ATHLETE_KEYS = ["nome", "cognome", "email", "sport", "obiettivo", "gara", "fcmax", "ftp", "soglia", "allenatore", "note", "garmin", "garminNome"];
 function cleanAthlete(a) {
   if (!a || typeof a !== "object") return null;
   const out = {};
@@ -278,6 +278,22 @@ async function api(req, env, path, user) {
               (SELECT workouts FROM plan_versions v WHERE v.plan_id = p.id ORDER BY id DESC LIMIT 1) AS workouts
        FROM plans p WHERE p.user_id = ? ORDER BY p.updated_at DESC`).bind(user.id).all();
     return json({ plans: results });
+  }
+
+  // scheda «Allievi»: i piani con l'atleta collegato a un utente Garmin (ultima versione, senza il file Excel)
+  if (path === "/api/coach" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT p.id, p.name, p.updated_at,
+              json_extract(v.data, '$.athlete') AS athlete, json_extract(v.data, '$.workouts') AS workouts,
+              json_extract(v.data, '$.params') AS params, json_extract(v.data, '$.usePrefix') AS usePrefix
+       FROM plans p JOIN plan_versions v ON v.id = (SELECT MAX(id) FROM plan_versions WHERE plan_id = p.id)
+       WHERE p.user_id = ? AND json_extract(v.data, '$.athlete.garmin') IS NOT NULL
+       ORDER BY p.updated_at DESC`).bind(user.id).all();
+    const parse = (x, d) => { try { return x ? JSON.parse(x) : d; } catch { return d; } };
+    return json({ plans: results.map((r) => ({
+      id: r.id, name: r.name, updated_at: r.updated_at, athlete: parse(r.athlete, null),
+      workouts: parse(r.workouts, []), params: parse(r.params, []), usePrefix: r.usePrefix !== 0,
+    })) });
   }
 
   if (path === "/api/plans" && method === "POST") {

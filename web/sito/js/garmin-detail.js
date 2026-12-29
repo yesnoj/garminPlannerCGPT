@@ -253,6 +253,33 @@ async function showActivity(item) {
   }
 }
 
+/**
+ * Attività di un allievo (scheda «Allievi»): stesso dettaglio delle tue, confrontata con
+ * l'allenamento del piano che gli hai preparato (workout), se c'è.
+ */
+export async function showAthleteActivity(item, workout, who) {
+  const token = open(who ? `Attività di ${who}` : "Attività", item.title, longDate(item.date));
+  const link = h("a", { class: "btn small ghost", href: `https://connect.garmin.com/modern/activity/${item.id}`, target: "_blank", rel: "noopener" }, "Apri su Garmin Connect");
+  headActions(link);
+  try {
+    const [act, splits, details] = await Promise.all([
+      api.call("getActivity", { activityId: item.id }),
+      api.call("getActivitySplits", { activityId: item.id }).catch(() => null),
+      api.call("getActivityDetails", { activityId: item.id }).catch(() => null),
+    ]);
+    if (!stillOpen(token)) return;
+    const data = activityData(item, act, splits, details);
+    data.wid = null;
+    data.workout = workout ? normalize(workout) : null;
+    $("gc-detail-meta").textContent = reportMeta(data);
+    renderReport(body(), data, { alive: () => stillOpen(token), mapId: "gc-map", readOnly: true });
+  } catch (e) {
+    if (stillOpen(token)) body().replaceChildren(errorBox(e.status === 403 || e.status === 404
+      ? "Garmin non ti fa vedere questa attività: l'atleta deve renderla visibile ai follower."
+      : e.message));
+  }
+}
+
 // ------------------------------------------------------------
 // Report di un'attività: lo stesso per la finestra e per la pagina condivisa
 // ------------------------------------------------------------
@@ -286,7 +313,7 @@ export function renderReport(container, data, opts = {}) {
   if (opts.h) h = opts.h;
   const inc = data.include || { compare: true, laps: true, charts: true, map: true };
   const parts = [summaryView(data.summary || {}, data.sportBase)];
-  if (inc.compare && data.wid) {
+  if (inc.compare && (data.wid || data.workout)) {
     parts.push(data.workout
       ? compareView(data.laps, data.workout, data.sportBase, data.wid, opts.readOnly)
       : h("section", { class: "gc-sec", id: "gc-compare" }, h("p", { class: "muted" }, "Carico l'allenamento associato…")));

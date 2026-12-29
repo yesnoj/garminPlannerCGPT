@@ -940,3 +940,46 @@ export function planChanged() {
   renderCalendar();
   renderSide();
 }
+
+// ------------------------------------------------------------
+// Allievi: persone con cui sei collegato su Garmin
+// ------------------------------------------------------------
+
+export const COACH_VERSION = "1.3.0";
+
+/** true se la versione dell'estensione è almeno `min`. */
+export function extAtLeast(min, v = conn.version) {
+  const a = String(v || "0").split(".").map(Number);
+  const b = String(min).split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  return true;
+}
+
+/** Stato del collegamento a Garmin, per la scheda Allievi. */
+export const garminConn = () => conn;
+
+let connCache = null;
+/**
+ * Le persone con cui sei collegato su Garmin: [{ id, name, location }].
+ * null se non si può (estensione assente o vecchia, Garmin non collegato).
+ */
+export async function listConnections(force = false) {
+  if (conn.status !== "ok" || !extAtLeast(COACH_VERSION)) return null;
+  if (connCache && !force) return connCache;
+  try {
+    const d = await call("connections", {}, 20000);
+    connCache = (d?.userConnections || [])
+      .filter((c) => c.displayName)
+      .map((c) => ({ id: String(c.displayName), name: c.fullName || c.displayName, location: c.location || "" }))
+      .sort((a, b) => a.name.localeCompare(b.name, "it"));
+    return connCache;
+  } catch {
+    return null;
+  }
+}
+
+/** Attività di un'altra persona visibili a te (le più recenti per prime). */
+export async function userActivities(user, limit = 60) {
+  const d = await call("userActivities", { user, start: 0, limit });
+  return d?.activityList || [];
+}

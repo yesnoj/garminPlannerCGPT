@@ -4,9 +4,16 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.8.0";
+export const VERSION = "2.9.0";
 
 export const CHANGES = [
+  { version: "2.9.0", date: "2026-12-29", notes: [
+    "Nuova scheda «Allievi» per chi prepara i piani: una scheda per atleta con la settimana giorno per giorno, gli allenamenti fatti nelle ultime 4 settimane, i km, l'ultima attività e le cose da guardare.",
+    "Clic su un atleta: previsto e fatto settimana per settimana, quanti step ha centrato e il dettaglio di ogni attività confrontata con il tuo piano.",
+    "Dati dell'atleta: si sceglie chi è su Garmin tra le persone con cui sei collegato. Serve l'estensione 1.3.",
+    "Le attività degli atleti si leggono dal tuo Garmin Connect (quelle visibili ai follower): il sito non le salva.",
+    "Sul telefono il confronto con l'allenamento mostra di nuovo la colonna «Esito».",
+  ] },
   { version: "2.8.0", date: "2026-12-29", notes: ["Link condivisi: incollandoli su WhatsApp, Telegram o in una mail l'anteprima mostra il nome dell'allenamento, il giorno, la distanza, il tempo e il passo, con il logo del sito."] },
   { version: "2.7.4", date: "2026-12-29", notes: ["Confronto con l'allenamento: quello che fai dopo la fine dell'allenamento (l'orologio fa un giro per km) è una sola riga «Oltre il piano», con distanza, tempo e passo totali."] },
   { version: "2.7.3", date: "2026-12-29", notes: ["Finestra «Link pronto»: solo «Copia il link» e «Chiudi»."] },

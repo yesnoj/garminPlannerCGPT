@@ -1,7 +1,9 @@
 /*
  * Dati dell'atleta di un piano (per l'allenatore che prepara il piano e lo manda in Excel).
  *
- * Nel piano: state.athlete = { nome, cognome, email, sport, obiettivo, gara, fcmax, ftp, soglia, allenatore, note } | null
+ * Nel piano: state.athlete = { nome, cognome, email, sport, obiettivo, gara, fcmax, ftp, soglia, allenatore, note,
+ *                               garmin, garminNome } | null
+ * garmin = nome utente Garmin dell'atleta (scelto tra le persone con cui sei collegato): serve alla scheda «Allievi».
  * Nell'Excel: foglio "Atleta" con due colonne, Campo | Valore.
  * I valori utili per le zone finiscono anche nei Parametri: FC massima -> HR_max, FTP -> FTP (e zone di potenza),
  * ritmo soglia -> threshold (e, se richiesto, zone di corsa Z1-Z5).
@@ -19,6 +21,8 @@ export const ATHLETE_FIELDS = [
   { name: "soglia", label: "Ritmo soglia (min/km)", sheet: "Ritmo soglia" },
   { name: "allenatore", label: "Allenatore", sheet: "Allenatore" },
   { name: "note", label: "Note", sheet: "Note" },
+  { name: "garmin", label: "Utente Garmin", sheet: "Utente Garmin" },
+  { name: "garminNome", label: "Nome su Garmin", sheet: "Nome su Garmin" },
 ];
 
 // Solo gli sport per cui il sito sa creare allenamenti (triathlon = tutti e tre)
@@ -161,7 +165,7 @@ export function applyAthleteToParams(a, params, opts = { zones: true }) {
 // ------------------------------------------------------------
 
 /** Campi del modulo (per formDialog), con i valori attuali. */
-export function athleteFormFields(a = {}, { start = false, withZones = true } = {}) {
+export function athleteFormFields(a = {}, { start = false, withZones = true, connections } = {}) {
   a = a || {};
   const fields = [
     { section: "Atleta" },
@@ -182,7 +186,31 @@ export function athleteFormFields(a = {}, { start = false, withZones = true } = 
   );
   if (withZones) fields.push({ name: "zones", type: "checkbox", value: true, label: "Calcola le zone di potenza dall'FTP e quelle di corsa dal ritmo soglia" });
   fields.push({ name: "note", label: "Note", type: "textarea", value: a.note, rows: 2, placeholder: "infortuni, giorni liberi, preferenze…" });
+  if (connections !== false) fields.push(...garminField(a, connections));
   return fields;
+}
+
+/**
+ * Scelta dell'atleta su Garmin, per seguirlo nella scheda «Allievi».
+ * connections: [{ id, name, location }] dalle persone con cui sei collegato su Garmin, oppure null se non disponibile.
+ */
+function garminField(a, connections) {
+  const options = [["", "— non collegato —"]];
+  for (const c of connections || []) options.push([c.id, c.location ? `${c.name} (${c.location})` : c.name]);
+  if (a.garmin && !options.some(([v]) => v === a.garmin)) options.push([a.garmin, a.garminNome || a.garmin]);
+  return [
+    { section: "Seguilo nella scheda «Allievi»" },
+    { name: "garmin", label: "L'atleta su Garmin", type: "select", options, value: a.garmin || "",
+      hint: connections
+        ? "Le persone con cui sei collegato su Garmin Connect. L'atleta deve rendere le sue attività visibili ai follower."
+        : "Per scegliere dall'elenco collega Garmin (estensione 1.3 o successiva) nella scheda Calendario." },
+  ];
+}
+
+/** Nome su Garmin dell'atleta scelto nel modulo. */
+export function garminNameFor(id, connections, previous) {
+  if (!id) return "";
+  return (connections || []).find((c) => c.id === id)?.name || (previous?.garmin === id ? previous.garminNome : "") || "";
 }
 
 // ------------------------------------------------------------

@@ -34,6 +34,7 @@
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" class="tab" data-tab="workouts" aria-selected="true">Allenamenti</button>
     <button type="button" role="tab" class="tab" data-tab="calendario" aria-selected="false">Calendario</button>
+    <button type="button" role="tab" class="tab" data-tab="allievi" aria-selected="false">Allievi</button>
     <button type="button" role="tab" class="tab" data-tab="params" aria-selected="false">Parametri</button>
     <button type="button" role="tab" class="tab" data-tab="guide" aria-selected="false">Guida</button>
   </nav>
@@ -160,6 +161,20 @@
       </div>
     </section>
 
+    <!-- ================= ALLIEVI ================= -->
+    <section class="panel" id="tab-allievi" role="tabpanel" hidden>
+      <div class="gc-head coach-head">
+        <div>
+          <h2>Allievi</h2>
+          <p class="muted">Come vanno gli atleti per cui prepari i piani: cosa hanno fatto, cosa hanno saltato, come sono andati rispetto al piano. Le attività arrivano dal tuo Garmin Connect, quelle che loro rendono visibili ai follower.</p>
+        </div>
+        <span class="spacer"></span>
+        <span class="gc-cal-note" id="coach-note" aria-live="polite"></span>
+        <button type="button" class="btn small ghost" id="coach-refresh">Aggiorna</button>
+      </div>
+      <div id="coach-body"></div>
+    </section>
+
     <!-- ================= PARAMETRI ================= -->
     <section class="panel" id="tab-params" role="tabpanel" hidden>
       <div class="params-head">
@@ -183,6 +198,7 @@
           <li><a href="#guida-garmin">Collegare Garmin Connect</a></li>
           <li><a href="#guida-uso">Caricare, aggiornare e controllare</a></li>
           <li><a href="#guida-allenatori">Se prepari i piani per i tuoi atleti</a></li>
+          <li><a href="#guida-allievi">Seguire gli allievi</a></li>
         </ol>
       </nav>
       <h2 id="guida-modello" class="guide-step"><span class="guide-num" aria-hidden="true">1</span>Parti dal modello o da un piano nuovo</h2>
@@ -339,6 +355,24 @@ cooldown: 15min @ 120-135</pre>
             e con l'estensione lo carica sul suo Garmin Connect dalla scheda <b>Calendario</b>.</li>
         </ol>
         <p class="muted">Con <b>Accedi</b> puoi tenere online tutti i piani dei tuoi atleti, con le versioni precedenti, in <b>I miei piani</b>.</p>
+      </div>
+
+      <h2 id="guida-allievi" class="guide-step"><span class="guide-num" aria-hidden="true">7</span>Seguire gli allievi</h2>
+      <div class="gc-setup">
+        <ol class="gc-steps">
+          <li>Su <b>Garmin Connect</b> tu e l'atleta vi seguite a vicenda, e lui rende le sue attività visibili ai follower
+            (privacy delle attività su Garmin Connect).</li>
+          <li>Apri il suo piano, premi il nome dell'atleta in alto e in <b>L'atleta su Garmin</b> sceglilo tra le persone con cui sei collegato.
+            Serve l'estensione 1.3 o successiva, collegata a Garmin.</li>
+          <li>Salva il piano online con <b>Accedi</b> e <b>I miei piani</b>.</li>
+          <li>Nella scheda <b>Allievi</b> trovi una scheda per atleta: la settimana in corso giorno per giorno (✓ fatto, ✗ saltato, ○ da fare),
+            quanti allenamenti ha fatto nelle ultime 4 settimane, i km della settimana, l'ultima attività e le cose da guardare
+            (allenamenti saltati, giorni senza attività, piano finito).</li>
+          <li>Clic sull'atleta: le ultime settimane con previsto e fatto affiancati e, per gli allenamenti fatti con l'orologio,
+            quanti step ha centrato. Clic su un'attività: il dettaglio completo, con il confronto step per step con il tuo piano.</li>
+        </ol>
+        <p class="muted">Le attività degli atleti si leggono al momento dal tuo Garmin Connect: il sito non le salva.
+          Un'attività conta per un allenamento del piano se è dello stesso giorno e dello stesso sport.</p>
       </div>
     </section>
   </main>

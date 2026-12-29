@@ -14,13 +14,14 @@ import { VERSION, CHANGES } from "./version.js";
 import { combo, keyName, isTouchOnly, isMac, SUGGEST_KEYS } from "./keys.js";
 import { confirmDialog, formDialog } from "./dialog.js";
 import {
-  athleteName, cleanAthlete, validateAthlete, applyAthleteToParams, athleteFormFields, athleteFileName, exportFileName,
+  athleteName, cleanAthlete, validateAthlete, applyAthleteToParams, athleteFormFields, athleteFileName, exportFileName, garminNameFor,
 } from "./athlete.js";
 import { checkPlan, summary as checkSummary, lineOf, showDate } from "./plan-check.js";
 import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans, saveCloudNow, shareActivity } from "./account.js";
 import { initPalette, renderPalette, templatesFor, showSuggestionsNow } from "./dsl-palette.js";
 import { initParams, renderParams, fillEmptyGroups, addDefaults } from "./params-ui.js";
-import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown, garminStatus } from "./garmin-panel.js";
+import { initCoach, coachShown, coachHidden } from "./coach.js";
+import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown, garminStatus, listConnections } from "./garmin-panel.js";
 
 const STORE_KEY = "garmin-planner:v1";
 const $ = (id) => document.getElementById(id);
@@ -1177,12 +1178,14 @@ async function newPlan() {
     });
     if (!ok) return;
   }
+  const conns = await listConnections();
   const v = await formDialog({
     title: "Nuovo piano",
     intro: "Se lo prepari per un atleta, i suoi dati finiscono nell'Excel che gli mandi. Se è per te, i dati sono facoltativi (FTP, FC massima e ritmo soglia servono a calcolare le zone).",
-    fields: [perField(false), ...athleteFormFields({}, { start: true })], ok: "Crea il piano", wide: true, validate: validatePlanFor,
+    fields: [perField(false), ...athleteFormFields({}, { start: true, connections: conns })], ok: "Crea il piano", wide: true, validate: validatePlanFor,
   });
   if (!v) return;
+  v.garminNome = garminNameFor(v.garmin, conns, null);
   if (state.cloud) await flushCloudBeforeReplace();
   state.athlete = cleanAthlete(v);
   state.forOther = v.per === "atleta";
@@ -1223,12 +1226,14 @@ function renderAthlete() {
 }
 
 async function editAthlete() {
+  const conns = await listConnections();
   const v = await formDialog({
     title: athleteName(state.athlete) ? "Dati dell'atleta" : "Aggiungi l'atleta",
     intro: "Finiscono nel foglio «Atleta» dell'Excel e nei piani online. FC massima, FTP e ritmo soglia aggiornano anche i Parametri.",
-    fields: [perField(state.forOther), ...athleteFormFields(state.athlete || {})], ok: "Salva", wide: true, validate: validatePlanFor,
+    fields: [perField(state.forOther), ...athleteFormFields(state.athlete || {}, { connections: conns })], ok: "Salva", wide: true, validate: validatePlanFor,
   });
   if (!v) return;
+  v.garminNome = garminNameFor(v.garmin, conns, state.athlete);
   if ((v.per === "atleta") !== state.forOther) setForOther(v.per === "atleta");
   const before = JSON.stringify(state.athlete);
   state.athlete = cleanAthlete(v);
@@ -1442,6 +1447,7 @@ function showTab(name) {
   // Allenamenti e Calendario: tutto dentro lo schermo, scorrono solo le liste
   document.body.classList.toggle("fit", name === "workouts" || name === "calendario");
   if (name === "calendario") garminShown();
+  if (name === "allievi") coachShown(); else coachHidden();
 }
 
 function init() {
@@ -1530,6 +1536,7 @@ function init() {
   $("athlete-chip").addEventListener("click", editAthlete);
   renderParams();
   initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor, deleteRow, duplicateRow, athleteName, exportExcel: () => saveFile(), shareActivity });
+  initCoach({ h, toast, showTab });
   initAccount({ state, h, toast, flush, garminStatus, athleteName, snapshot: planSnapshot, load: loadPlan, readExcel: excelToPlan });
   renderList();
   renderEditor();

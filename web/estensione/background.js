@@ -17,10 +17,14 @@ let closeTimer = null;
 
 const isId = (v) => /^\d{1,20}$/.test(String(v));
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
+const isUser = (v) => /^[\w.-]{1,64}$/.test(String(v)); // nome utente Garmin (spesso un codice tipo uuid)
+const intIn = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi;
 
 /**
  * Operazioni consentite: ognuna diventa una sola chiamata a /gc-api di Garmin Connect.
  * Scrivono solo createWorkout, schedule, unschedule, deleteWorkout; le altre leggono e basta.
+ * connections e userActivities (dalla 1.3) leggono le persone con cui sei collegato e le attività
+ * che loro hanno reso visibili ai follower: servono alla scheda «Allievi» del sito.
  */
 const OPS = {
   status: () => ["GET", "/userprofile-service/socialProfile"],
@@ -60,6 +64,12 @@ const OPS = {
   getActivityDetails: ({ activityId }) => {
     if (!isId(activityId)) throw new Error("id non valido");
     return ["GET", `/activity-service/activity/${activityId}/details?maxChartSize=600&maxPolylineSize=800`];
+  },
+  // --- sola lettura, per gli allievi (dalla versione 1.3) ---
+  connections: () => ["GET", "/userprofile-service/socialProfile/connections"],
+  userActivities: ({ user, start = 0, limit = 50 }) => {
+    if (!isUser(user) || !intIn(start, 0, 2000) || !intIn(limit, 1, 100)) throw new Error("richiesta non valida");
+    return ["GET", `/activitylist-service/activities/${encodeURIComponent(user)}?start=${Number(start)}&limit=${Number(limit)}`];
   },
 };
 

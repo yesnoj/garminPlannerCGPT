@@ -856,7 +856,7 @@ table.params td.param-status { min-width: 200px; }
   .stats { gap: 22px; }
   .stats dd { font-size: 26px; }
   .profile-chart { height: 110px; }
-  .steps-table th:nth-child(4), .steps-table td:nth-child(4) { display: none; }
+  .steps-table:not(.gc-compare):not(.coach-table) th:nth-child(4), .steps-table:not(.gc-compare):not(.coach-table) td:nth-child(4) { display: none; }
 }
 
 /* pagina Privacy */
@@ -971,3 +971,83 @@ button.check-item:hover { border-color: var(--accent); background: var(--accent-
 .report-body { background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; }
 .report-foot { margin-top: 14px; font-size: 13px; }
 @media (max-width: 600px) { .report-main { padding: 12px 8px 30px; } }
+
+/* ================= Allievi ================= */
+.coach-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.coach-head > div { flex: 1 1 420px; max-width: 760px; }
+.coach-empty { max-width: 640px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 10px; justify-items: start; }
+.coach-empty h3 { font-size: 22px; margin: 0; }
+.coach-empty p { margin: 0; }
+.coach-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.coach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.coach-card {
+  display: grid; gap: 12px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+}
+.coach-card { align-content: start; }
+.coach-card:hover { border-color: var(--line-strong); }
+.coach-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.coach-card-head { display: flex; gap: 10px; align-items: center; }
+.coach-avatar {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font: 700 16px/1 var(--display);
+}
+.coach-who { display: grid; min-width: 0; }
+.coach-who strong { font: 700 20px/1.15 var(--display); }
+.coach-who small, .coach-who p { overflow-wrap: anywhere; }
+.coach-who h3 { font-size: 26px; margin: 0; }
+.coach-who p { margin: 0; }
+.coach-week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.coach-week li { display: grid; gap: 2px; justify-items: center; padding: 4px 0 6px; border-radius: 6px; background: var(--sunken); }
+.coach-week li.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.coach-day { font-size: 12px; color: var(--muted); }
+.coach-marks { display: flex; gap: 2px; min-height: 20px; align-items: center; }
+.coach-mark { font-weight: 800; font-size: 15px; line-height: 1; }
+.coach-mark.done { color: var(--ok); }
+.coach-mark.missed { color: var(--danger); }
+.coach-mark.today, .coach-mark.todo { color: var(--muted); }
+.coach-mark.extra { color: var(--st-recovery); }
+.coach-mark.none { color: var(--line-strong); }
+.coach-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 0; }
+.coach-stats dt { font-size: 12.5px; color: var(--muted); }
+.coach-stats dd { margin: 0; font: 700 19px/1.2 var(--display); }
+.coach-stats small { display: block; font-size: 12.5px; }
+.coach-line { margin: 0; }
+.coach-alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.coach-alert { margin: 0; padding: 6px 10px; border-radius: 6px; font-size: 13.5px; background: var(--sunken); }
+.coach-alert.bad { background: var(--danger-soft); color: var(--danger); }
+.coach-alert.warn { background: var(--tint-warmup); }
+.coach-page { display: grid; gap: 14px; }
+.coach-page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.coach-weeksec h3 { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.coach-weeksec h3 small { font: 400 14px var(--text); }
+.coach-table { table-layout: fixed; width: 100%; }
+.coach-table col.c-day { width: 84px; }
+.coach-table col.c-plan, .coach-table col.c-done { width: 34%; }
+.coach-table td { vertical-align: top; overflow-wrap: anywhere; }
+.coach-table td small { display: block; font-size: 12.5px; }
+.coach-table td.today { font-weight: 700; color: var(--accent); }
+.coach-row.clickable { cursor: pointer; }
+.coach-row.clickable:hover td, .coach-row.clickable:focus-visible td { background: var(--sunken); }
+.coach-row.missed td:nth-child(2) { color: var(--danger); }
+.coach-out small { display: block; }
+.coach-out small.ok { color: var(--ok); }
+.coach-out small.warn { color: #b45309; }
+@media (prefers-color-scheme: dark) { .coach-out small.warn { color: var(--st-warmup); } }
+@media (max-width: 700px) {
+  .coach-grid { grid-template-columns: minmax(0, 1fr); }
+  /* sul telefono ogni riga diventa un riquadro: giorno ed esito sopra, previsto e fatto sotto */
+  .coach-page { grid-template-columns: minmax(0, 1fr); }
+  .coach-table, .coach-table tbody { display: block; width: 100%; }
+  .coach-table colgroup, .coach-table thead { display: none; }
+  .coach-table tr { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "day out" "plan plan" "done done"; gap: 2px 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .coach-table td { display: block; padding: 0; border: 0; }
+  .coach-table td:nth-child(1) { grid-area: day; font-weight: 600; }
+  .coach-table td:nth-child(2) { grid-area: plan; }
+  .coach-table td:nth-child(3) { grid-area: done; }
+  .coach-table td:nth-child(4) { display: block; grid-area: out; justify-self: end; text-align: right; }
+  .coach-table td:nth-child(2)::before { content: "Previsto: "; color: var(--muted); font-size: 13px; }
+  .coach-table td:nth-child(3)::before { content: "Fatto: "; color: var(--muted); font-size: 13px; }
+  .coach-table td small { display: inline; margin-left: 4px; }
+  .coach-out small { display: block !important; margin-left: 0 !important; }
+}

@@ -85,6 +85,7 @@ export async function initAccount(context) {
 }
 
 function renderAccount() {
+  document.dispatchEvent(new CustomEvent("account-change"));
   const box = $("account");
   if (!box) return;
   box.hidden = !acc.enabled;
@@ -501,3 +502,19 @@ export function planReplaced() {
   acc.savedAt = null;
   renderCloudState();
 }
+
+// ------------------------------------------------------------
+// Scheda «Allievi»
+// ------------------------------------------------------------
+
+/** { enabled, user } dell'account. */
+export const accountState = () => ({ enabled: acc.enabled, user: acc.user });
+
+/** I piani salvati online con l'atleta collegato a Garmin (ultima versione). */
+export async function coachPlans() {
+  const { plans } = await call("GET", "/api/coach");
+  return plans || [];
+}
+
+/** Apre nell'editor un piano salvato online. */
+export const openPlanById = (id) => openPlan(id);
