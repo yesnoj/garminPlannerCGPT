@@ -392,7 +392,7 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname;
     // pagina di un report condiviso: /r/<id> mostra report.html (che poi legge /api/share/<id>)
-    if (path.startsWith("/r/")) return env.ASSETS.fetch(new Request(new URL("/report", url), req));
+    if (path.startsWith("/r/")) return reportPage(req, env, url);
     if (!path.startsWith("/api/") && !path.startsWith("/auth/")) return env.ASSETS.fetch(req);
 
     if (path === "/api/version") {
@@ -435,3 +435,78 @@ export default {
     return fail(404, "Richiesta sconosciuta.");
   },
 };
+
+// ------------------------------------------------------------
+// Pagina del report condiviso con titolo e descrizione per l'anteprima dei link (WhatsApp, Telegram, Mail…)
+// ------------------------------------------------------------
+
+const SPORT_IT = { running: "Corsa", cycling: "Bici", swimming: "Nuoto" };
+const DAYS_IT = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+const MONTHS_IT = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+
+function clock(sec) {
+  const t = Math.round(sec);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** Riga di descrizione del report: sport, giorno, località, distanza, tempo e passo o velocità. */
+export function shareDescription(r) {
+  const parts = [];
+  const sport = SPORT_IT[r.sport] || "";
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date || "");
+  const day = d ? (() => { const dt = new Date(Date.UTC(+d[1], +d[2] - 1, +d[3])); return `${DAYS_IT[dt.getUTCDay()]} ${+d[3]} ${MONTHS_IT[+d[2] - 1]} ${d[1]}`; })() : "";
+  const head = [sport, day, r.location].filter(Boolean).join(", ");
+  if (head) parts.push(head);
+  const km = r.distance > 0 ? r.distance / 1000 : 0;
+  const stats = [];
+  if (km) stats.push(km >= 1 ? `${km.toFixed(1).replace(".", ",")} km` : `${Math.round(r.distance)} m`);
+  if (r.duration > 0) stats.push(`${km ? "in " : ""}${clock(r.duration)}`);
+  // come nel riepilogo del sito: la velocità media di Garmin, se c'è
+  const mps = r.speed > 0 ? r.speed : km && r.duration > 0 ? r.distance / r.duration : 0;
+  if (mps) {
+    if (r.sport === "cycling") stats.push(`(${(mps * 3.6).toFixed(1).replace(".", ",")} km/h)`);
+    else if (r.sport === "swimming") stats.push(`(${clock(100 / mps)}/100 m)`);
+    else stats.push(`(${clock(1000 / mps)}/km)`);
+  }
+  if (stats.length) parts.push(stats.join(" "));
+  return parts.length ? `${parts.join(". ")}.` : "Report di un allenamento condiviso con Garmin Planner.";
+}
+
+async function reportPage(req, env, url) {
+  const page = await env.ASSETS.fetch(new Request(new URL("/report", url), req));
+  const id = (/^\/r\/([\w-]{10,40})/.exec(url.pathname) || [])[1];
+  let title = "Report non disponibile";
+  let desc = "Questo report non esiste più: chi l'ha condiviso l'ha disattivato.";
+  try {
+    if (id && configured(env)) {
+      await ensureSchema(env.DB);
+      const r = await env.DB.prepare(`SELECT title, activity_date AS date,
+          json_extract(data, '$.sportBase') AS sport, json_extract(data, '$.location') AS location,
+          json_extract(data, '$.summary.distance') AS distance, json_extract(data, '$.summary.duration') AS duration,
+          json_extract(data, '$.summary.averageSpeed') AS speed
+        FROM shares WHERE id = ?`).bind(id).first();
+      if (r) { title = r.title || "Allenamento"; desc = shareDescription(r); }
+    }
+  } catch { /* la pagina si apre comunque e il report lo carica lo script */ }
+  const image = new URL("/og-image.png", url).href;
+  const tags = `
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Garmin Planner">
+  <meta property="og:title" content="${esc(title)}">
+  <meta property="og:description" content="${esc(desc)}">
+  <meta property="og:url" content="${esc(url.origin + url.pathname)}">
+  <meta property="og:image" content="${esc(image)}">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta name="description" content="${esc(desc)}">
+  <meta name="twitter:card" content="summary">`;
+  return new HTMLRewriter()
+    .on("title", { element(el) { el.setInnerContent(`${title} · Garmin Planner`); } })
+    .on("head", { element(el) { el.append(tags, { html: true }); } })
+    .transform(page);
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}

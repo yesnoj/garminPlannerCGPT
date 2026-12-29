@@ -34,3 +34,11 @@ test("condivisione: privacy della mappa, parametri scelti, sezioni", () => {
   assert.equal(noMap.poly.length, 0);
   assert.equal(noMap.workout, null);
 });
+
+test("anteprima del link: descrizione come nel riepilogo del sito", async () => {
+  const { shareDescription } = await import("../src/worker.js");
+  assert.equal(shareDescription({ sport: "running", date: "2026-12-28", location: "Locri", distance: 7700, duration: 2944, speed: 1000 / 381 }),
+    "Corsa, lunedì 28 dicembre 2026, Locri. 7,7 km in 49:04 (6:21/km).");
+  assert.equal(shareDescription({ sport: "cycling", date: "2026-12-20", distance: 42000, duration: 5400 }), "Bici, domenica 20 dicembre 2026. 42,0 km in 1:30:00 (28,0 km/h).");
+  assert.equal(shareDescription({}), "Report di un allenamento condiviso con Garmin Planner.");
+});
