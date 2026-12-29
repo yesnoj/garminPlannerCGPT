@@ -659,12 +659,19 @@ table.params input.invalid, .param-add input.invalid { border-color: var(--dange
 .param-help { margin: 8px 0 2px; font-size: 13px; color: var(--muted); }
 .param-add .param-status { margin: 4px 0 0; }
 @media (max-width: 860px) { .param-add-grid { grid-template-columns: 1fr 1fr; } }
-table.params { width: 100%; border-collapse: collapse; }
+table.params { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 760px; }
+/* stesse larghezze in tutte le tabelle (corsa, bici, nuoto, FC): colonne allineate tra loro */
+table.params .pc-name { width: 15%; }
+table.params .pc-type { width: 13%; }
+table.params .pc-value { width: 17%; }
+table.params .pc-read { width: 26%; }
+table.params .pc-notes { width: auto; }
+table.params .pc-del { width: 44px; }
+table.params td.param-type { color: var(--muted); font-size: 14px; padding-left: 9px; }
+table.params select, table.params input { width: 100%; box-sizing: border-box; }
 table.params th { text-align: left; font: 600 15px/1 var(--display); color: var(--muted); padding: 12px 8px; border-bottom: 1px solid var(--line); background: var(--sunken); }
 table.params td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
 table.params tr:last-child td { border-bottom: 0; }
-table.params td:nth-child(1) { width: 17%; }
-table.params td:last-child { width: 1%; }
 table.params input { font-size: 14px; padding: 5px 8px; border-color: transparent; background: transparent; }
 table.params input:hover { border-color: var(--line); }
 table.params input:focus { background: var(--surface); }

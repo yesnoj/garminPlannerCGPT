@@ -203,8 +203,9 @@ export function renderParams() {
     const tbody = h("tbody", {});
     for (const { p, i } of rows) tbody.append(paramRow(p, i, g));
     const table = h("table", { class: "params" },
+      h("colgroup", {}, ...["name", "type", "value", "read", "notes", "del"].map((c) => h("col", { class: `pc-${c}` }))),
       h("thead", {}, h("tr", {},
-        h("th", {}, "Nome"), g.id === "bike" || g.id === "other" ? h("th", {}, "Tipo") : null,
+        h("th", {}, "Nome"), h("th", {}, "Tipo"),
         h("th", {}, "Valore"), h("th", {}, "Come si legge"), h("th", {}, "Note"), h("th", {}))),
       tbody);
     const card = h("section", { class: `param-group ${g.cls}` },
@@ -212,11 +213,16 @@ export function renderParams() {
         h("div", {}, h("h3", {}, g.title), h("p", {}, g.desc)),
         h("div", { class: "param-group-actions" },
           g.id !== "other" && missingDefaults(state.params, g.id).length
-            ? h("button", {
-              type: "button", class: "btn small ghost",
-              title: missingDefaults(state.params, g.id).map((d) => d.Key).join(", "),
-              onclick: () => { addDefaults(state.params, g.id); ctx.changed(); renderParams(); },
-            }, "Aggiungi quelle predefinite")
+            ? (() => {
+              // compare solo se a questo sport manca qualcuno dei parametri standard: li aggiunge con i valori di partenza
+              const miss = missingDefaults(state.params, g.id).map((d) => d.Key);
+              const names = miss.length <= 3 ? miss.join(", ") : `${miss.slice(0, 2).join(", ")} e altri ${miss.length - 2}`;
+              return h("button", {
+                type: "button", class: "btn small ghost",
+                title: `Rispetto ai parametri standard qui mancano: ${miss.join(", ")}. Li aggiunge con valori di partenza da personalizzare; quelli che hai non cambiano.`,
+                onclick: () => { addDefaults(state.params, g.id); ctx.changed(); renderParams(); },
+              }, `Aggiungi i mancanti: ${names}`);
+            })()
             : null,
           g.id !== "other" ? h("button", { type: "button", class: "btn small primary", onclick: () => startAdd(g.id) }, "+ Aggiungi") : null)),
       rows.length ? h("div", { class: "table-wrap" }, table) : h("p", { class: "muted param-empty" }, "Nessun parametro: aggiungine uno con + Aggiungi."),
@@ -250,6 +256,11 @@ function paramRow(p, i, g) {
     typeCell = h("td", {}, sel);
   } else if (g.id === "other") {
     typeCell = h("td", {}, input("Metric", { placeholder: "pace" }));
+  } else {
+    // stessa colonna in tutte le tabelle, così restano allineate: qui il tipo si legge soltanto
+    const TYPE_TEXT = { pace: "Ritmo", swim_pace: "Ritmo nuoto", hr: "Freq. cardiaca", power: "Potenza", cadence: "Cadenza" };
+    const scalar = SCALARS[String(p.Key ?? "").trim().toLowerCase()];
+    typeCell = h("td", { class: "param-type" }, scalar ? "Valore" : TYPE_TEXT[metric] || metric || "");
   }
   return h("tr", { "data-index": String(i) },
     h("td", {}, input("Key", { class: "param-key" })),

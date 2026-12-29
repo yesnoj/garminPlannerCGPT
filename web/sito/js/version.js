@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.4.3";
+export const VERSION = "2.4.4";
 
 export const CHANGES = [
+  { version: "2.4.4", date: "2026-12-29", notes: [
+    "Parametri: colonne allineate tra corsa, bici, nuoto e frequenza cardiaca (stessa colonna «Tipo» in tutte).",
+    "Il pulsante per i parametri standard mancanti dice quali aggiunge (es. «Aggiungi i mancanti: easy_range, threshold»).",
+  ] },
   { version: "2.4.3", date: "2026-12-29", notes: [
     "Confronto con l'allenamento: il passo conta in secondi interi (5:25,4 è 5:25), senza altre tolleranze.",
     "Tolto «più tranquillo»: anche recuperi, riscaldamento e defaticamento dicono «più lento/più veloce di …».",
