@@ -17,7 +17,7 @@ import {
   athleteName, cleanAthlete, validateAthlete, applyAthleteToParams, athleteFormFields, athleteFileName, exportFileName,
 } from "./athlete.js";
 import { checkPlan, summary as checkSummary, lineOf, showDate } from "./plan-check.js";
-import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans, saveCloudNow } from "./account.js";
+import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans, saveCloudNow, shareActivity } from "./account.js";
 import { initPalette, renderPalette, templatesFor, showSuggestionsNow } from "./dsl-palette.js";
 import { initParams, renderParams, fillEmptyGroups, addDefaults } from "./params-ui.js";
 import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown, garminStatus } from "./garmin-panel.js";
@@ -1529,7 +1529,7 @@ function init() {
   renderAthlete();
   $("athlete-chip").addEventListener("click", editAthlete);
   renderParams();
-  initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor, deleteRow, duplicateRow, athleteName, exportExcel: () => saveFile() });
+  initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor, deleteRow, duplicateRow, athleteName, exportExcel: () => saveFile(), shareActivity });
   initAccount({ state, h, toast, flush, garminStatus, athleteName, snapshot: planSnapshot, load: loadPlan, readExcel: excelToPlan });
   renderList();
   renderEditor();

@@ -41,6 +41,7 @@ export function initDetail(context) {
   api = context;
   h = context.h;
   const dlg = $("gc-detail");
+  if (!dlg) return; // pagina del report condiviso: niente finestra
   $("gc-detail-close").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); // clic fuori dal riquadro
   dlg.addEventListener("close", () => { openToken++; $("gc-detail-body").replaceChildren(); });
@@ -223,41 +224,149 @@ async function showActivity(item) {
       api.call("getActivityDetails", { activityId: item.id }).catch(() => null),
     ]);
     if (!stillOpen(token)) return;
-    const sport = act?.activityTypeDTO?.typeKey || "running";
-    const sportBase = /cycl|bik/.test(sport) ? "cycling" : /swim/.test(sport) ? "swimming" : "running";
-    $("gc-detail-meta").textContent = `${longDate(item.date)}${SPORT_NAMES[sport] ? `, ${SPORT_NAMES[sport]}` : ""}${act?.locationName ? `, ${act.locationName}` : ""}`;
-    const laps = splits?.lapDTOs || [];
-    const parts = [summaryView(act?.summaryDTO || {}, sportBase)];
+    const data = activityData(item, act, splits, details);
+    $("gc-detail-meta").textContent = reportMeta(data);
+    const share = api.share ? btn("Condividi", () => api.share(data), "primary") : null;
+    renderReport(body(), data, { alive: () => stillOpen(token), mapId: "gc-map", actions: [share, link] });
 
-    const wid = act?.metadataDTO?.associatedWorkoutId;
-    if (wid) {
-      parts.push(h("section", { class: "gc-sec", id: "gc-compare" }, h("p", { class: "muted" }, "Carico l'allenamento associato…")));
-    }
-    if (laps.length) parts.push(lapsView(laps, sportBase));
-    const poly = details?.geoPolylineDTO?.polyline?.filter((p) => p.lat && p.lon) || [];
-    const track = poly.length > 1 ? mapTrack() : null;
-    const charts = details?.activityDetailMetrics?.length ? chartsView(details, sportBase, track) : null;
-    const mapSec = poly.length > 1 ? h("section", { class: "gc-sec gc-map-sec" }, h("h3", {}, "Percorso"), h("div", { class: "gc-map", id: "gc-map" })) : null;
-    // grafici e mappa affiancati: passando sul grafico si vede il punto sulla mappa
-    if (charts && mapSec) parts.push(h("div", { class: "gc-charts-map" }, charts, mapSec));
-    else parts.push(...[charts, mapSec].filter(Boolean));
-    parts.push(actions(link));
-    body().replaceChildren(...parts);
-    if (poly.length > 1) drawMap(poly, token, track);
-
-    if (wid) {
+    if (data.wid) {
       try {
-        const workout = normalize(await api.call("getWorkout", { workoutId: wid }));
+        data.workout = normalize(await api.call("getWorkout", { workoutId: data.wid }));
         if (!stillOpen(token)) return;
-        $("gc-compare").replaceWith(compareView(laps, workout, sportBase, wid));
+        $("gc-compare")?.replaceWith(compareView(data.laps, data.workout, data.sportBase, data.wid));
       } catch (e) {
-        if (stillOpen(token)) $("gc-compare").replaceWith(h("section", { class: "gc-sec" }, h("h3", {}, "Confronto con l'allenamento"),
+        if (stillOpen(token)) $("gc-compare")?.replaceWith(h("section", { class: "gc-sec" }, h("h3", {}, "Confronto con l'allenamento"),
           h("p", { class: "muted" }, e.status === 404 ? "L'allenamento associato non è più su Garmin." : e.message)));
       }
     }
   } catch (e) {
     if (stillOpen(token)) body().replaceChildren(errorBox(e.message), actions(link));
   }
+}
+
+// ------------------------------------------------------------
+// Report di un'attività: lo stesso per la finestra e per la pagina condivisa
+// ------------------------------------------------------------
+
+/** I dati di un'attività come li usa il report. */
+function activityData(item, act, splits, details) {
+  const sport = act?.activityTypeDTO?.typeKey || "running";
+  return {
+    v: 1,
+    title: item.title || act?.activityName || "Attività",
+    date: item.date,
+    sport,
+    sportBase: /cycl|bik/.test(sport) ? "cycling" : /swim/.test(sport) ? "swimming" : "running",
+    location: act?.locationName || "",
+    summary: act?.summaryDTO || {},
+    laps: splits?.lapDTOs || [],
+    details: details?.activityDetailMetrics?.length ? details : null,
+    poly: details?.geoPolylineDTO?.polyline?.filter((p) => p.lat && p.lon) || [],
+    wid: act?.metadataDTO?.associatedWorkoutId || null,
+    workout: null,
+  };
+}
+
+export const reportMeta = (d) => `${longDate(d.date)}${SPORT_NAMES[d.sport] ? `, ${SPORT_NAMES[d.sport]}` : ""}${d.location ? `, ${d.location}` : ""}`;
+
+/**
+ * Disegna il report di un'attività in `container`.
+ * opts: { alive() -> bool, mapId, actions: [pulsanti], prefKey, only: [id parametri], shown: [id] , h }
+ */
+export function renderReport(container, data, opts = {}) {
+  if (opts.h) h = opts.h;
+  const inc = data.include || { compare: true, laps: true, charts: true, map: true };
+  const parts = [summaryView(data.summary || {}, data.sportBase)];
+  if (inc.compare && data.wid) {
+    parts.push(data.workout
+      ? compareView(data.laps, data.workout, data.sportBase, data.wid, opts.readOnly)
+      : h("section", { class: "gc-sec", id: "gc-compare" }, h("p", { class: "muted" }, "Carico l'allenamento associato…")));
+  }
+  if (inc.laps && data.laps?.length) parts.push(lapsView(data.laps, data.sportBase));
+  const poly = inc.map ? data.poly || [] : [];
+  const track = poly.length > 1 ? mapTrack() : null;
+  const charts = inc.charts && data.details ? chartsView(data.details, data.sportBase, track, { prefKey: opts.prefKey, only: data.metrics, shown: data.shown }) : null;
+  const mapId = opts.mapId || "gc-map";
+  const mapSec = poly.length > 1 ? h("section", { class: "gc-sec gc-map-sec" }, h("h3", {}, "Percorso"), h("div", { class: "gc-map", id: mapId })) : null;
+  if (charts && mapSec) parts.push(h("div", { class: "gc-charts-map" }, charts, mapSec));
+  else parts.push(...[charts, mapSec].filter(Boolean));
+  const acts = (opts.actions || []).filter(Boolean);
+  if (acts.length) parts.push(actions(...acts));
+  container.replaceChildren(...parts);
+  if (poly.length > 1) drawMap(poly, 0, track, { mapId, alive: opts.alive || (() => true) });
+}
+
+/** Parametri dei grafici disponibili in un'attività: [{ id, name }]. */
+export function availableMetrics(details, sport) {
+  if (!details) return [];
+  const idx = {};
+  for (const d of details.metricDescriptors || []) idx[d.key] = d.metricsIndex;
+  return metricDefs(sport).filter((m) => {
+    const k = idx[m.key] !== undefined ? m.key : (m.alt && idx[m.alt] !== undefined ? m.alt : null);
+    if (!k) return false;
+    return details.activityDetailMetrics.filter((r) => r.metrics[idx[k]] !== null && r.metrics[idx[k]] !== undefined).length >= 5;
+  }).map((m) => ({ id: m.id, name: m.name, def: m.def }));
+}
+
+/** Parametri dei grafici che stai guardando adesso. */
+export function shownMetrics() {
+  try { return JSON.parse(localStorage.getItem(CHART_PREF_KEY) || "null") || []; } catch { return []; }
+}
+
+const R = 6371000;
+const dist = (a, b) => {
+  const toR = (x) => (x * Math.PI) / 180;
+  const dLat = toR(b[0] - a[0]);
+  const dLon = toR(b[1] - a[1]);
+  const q = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a[0])) * Math.cos(toR(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(q));
+};
+
+/**
+ * Prepara i dati da condividere: solo le sezioni e i parametri scelti, grafici alleggeriti
+ * (al massimo ~1500 punti) e, per la privacy, niente posizioni entro `hideM` metri da partenza e arrivo.
+ */
+export function buildShareData(data, choice) {
+  const out = {
+    v: 1, title: choice.title || data.title, date: data.date, sport: data.sport, sportBase: data.sportBase,
+    location: choice.location ? data.location : "", summary: data.summary,
+    include: { compare: Boolean(choice.compare && data.workout), laps: Boolean(choice.laps), charts: Boolean(choice.charts && choice.metrics.length), map: Boolean(choice.map) },
+    laps: choice.laps || choice.compare ? data.laps : [],
+    wid: choice.compare && data.workout ? data.wid : null,
+    workout: choice.compare ? data.workout : null,
+    metrics: choice.metrics, shown: choice.shown,
+    details: null, poly: [],
+  };
+  const hideM = choice.hideM ?? 300;
+  const ends = data.poly?.length > 1 ? [[data.poly[0].lat, data.poly[0].lon], [data.poly[data.poly.length - 1].lat, data.poly[data.poly.length - 1].lon]] : null;
+  const nearEnds = (p) => ends && (dist(p, ends[0]) < hideM || dist(p, ends[1]) < hideM);
+  if (out.include.map && data.poly?.length > 1) {
+    out.poly = data.poly.filter((p) => !nearEnds([p.lat, p.lon])).map((p) => ({ lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) }));
+    if (out.poly.length < 2) { out.poly = []; out.include.map = false; }
+  }
+  if ((out.include.charts || out.include.map) && data.details) {
+    const keep = new Set(["sumDuration", "sumElapsedDuration"]);
+    const defs = metricDefs(data.sportBase).filter((m) => choice.metrics.includes(m.id));
+    for (const m of defs) { keep.add(m.key); if (m.alt) keep.add(m.alt); }
+    if (out.include.map) { keep.add("directLatitude"); keep.add("directLongitude"); }
+    const desc = (data.details.metricDescriptors || []).filter((d) => keep.has(d.key));
+    const rows = data.details.activityDetailMetrics;
+    const step = Math.max(1, Math.ceil(rows.length / 1500));
+    const latI = data.details.metricDescriptors.find((d) => d.key === "directLatitude")?.metricsIndex;
+    const lonI = data.details.metricDescriptors.find((d) => d.key === "directLongitude")?.metricsIndex;
+    const newRows = [];
+    for (let i = 0; i < rows.length; i += step) {
+      const r = rows[i].metrics;
+      const hidden = latI !== undefined && r[latI] && r[lonI] && nearEnds([r[latI], r[lonI]]);
+      newRows.push({ metrics: desc.map((d) => {
+        if ((d.key === "directLatitude" || d.key === "directLongitude") && (hidden || !out.include.map)) return null;
+        const v = r[d.metricsIndex];
+        return typeof v === "number" ? +v.toFixed(d.key.startsWith("directL") ? 6 : 3) : v;
+      }) });
+    }
+    out.details = { metricDescriptors: desc.map((d, i) => ({ key: d.key, metricsIndex: i })), activityDetailMetrics: newRows };
+  }
+  return out;
 }
 
 function summaryView(s, sport) {
@@ -281,9 +390,9 @@ const VERDICT = {
   cadence: { ok: "✓ nella cadenza", high: "cadenza più alta", low: "cadenza più bassa" },
 };
 
-function compareView(laps, workout, sport, wid) {
+function compareView(laps, workout, sport, wid, readOnly = false) {
   const ex = executedSteps(laps, workout, sport);
-  const linked = api.state.workouts.find((r) => String(r.WorkoutId) === String(wid));
+  const linked = readOnly || !api ? null : api.state.workouts.find((r) => String(r.WorkoutId) === String(wid));
   const withTarget = ex.filter((e) => e.verdict);
   const okCount = withTarget.filter((e) => e.verdict === "ok").length;
   const rows = ex.map((e) => {
@@ -353,7 +462,8 @@ function metricDefs(sport) {
   ];
 }
 
-function chartsView(details, sport, track) {
+function chartsView(details, sport, track, opts = {}) {
+  const prefKey = opts.prefKey || CHART_PREF_KEY;
   const idx = {};
   for (const d of details.metricDescriptors || []) idx[d.key] = d.metricsIndex;
   const rows = details.activityDetailMetrics.map((m) => m.metrics);
@@ -367,6 +477,7 @@ function chartsView(details, sport, track) {
   // serie disponibili (con almeno qualche valore)
   const series = [];
   metricDefs(sport).forEach((m) => {
+    if (opts.only && !opts.only.includes(m.id)) return; // report condiviso: solo i parametri scelti
     const k = idx[m.key] !== undefined ? m.key : (m.alt && idx[m.alt] !== undefined ? m.alt : null);
     if (!k) return;
     const raw = rows.map((r) => r[idx[k]]);
@@ -381,9 +492,11 @@ function chartsView(details, sport, track) {
   if (!series.length) return h("span");
 
   let shown;
-  try { shown = new Set(JSON.parse(localStorage.getItem(CHART_PREF_KEY) || "null") || []); } catch { shown = null; }
+  try { shown = new Set(JSON.parse(localStorage.getItem(prefKey) || "null") || []); } catch { shown = null; }
+  if ((!shown || !shown.size) && opts.shown?.length) shown = new Set(opts.shown);
   if (!shown || !shown.size || ![...shown].some((id) => series.some((s) => s.id === id))) shown = new Set(series.filter((s) => s.def).map((s) => s.id));
-  const saveShown = () => { try { localStorage.setItem(CHART_PREF_KEY, JSON.stringify([...shown])); } catch { /* niente */ } };
+  if (![...shown].some((id) => series.some((s) => s.id === id))) shown = new Set([series[0].id]);
+  const saveShown = () => { try { localStorage.setItem(prefKey, JSON.stringify([...shown])); } catch { /* niente */ } };
 
   const tAll = time.filter((x) => x !== null && x !== undefined);
   const tMin = Math.min(...tAll);
@@ -486,7 +599,10 @@ function chartsView(details, sport, track) {
     }));
     // tacche dei minuti
     const span = view[1] - view[0];
-    const step = [30, 60, 120, 300, 600, 1200, 1800].find((s) => span / s <= 10) || 3600;
+    // un'etichetta ogni ~70 px al massimo, così sul telefono non si sovrappongono
+    const width = axis.clientWidth || 600;
+    const maxTicks = Math.max(3, Math.min(10, Math.floor(width / 70)));
+    const step = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600].find((s) => span / s <= maxTicks) || 7200;
     axis.replaceChildren(now);
     for (let t = Math.ceil(view[0] / step) * step; t <= view[1]; t += step) {
       const tick = h("span", {}, formatSeconds(Math.round(t)));
@@ -657,10 +773,10 @@ function loadLeaflet() {
   leaflet = new Promise((resolve, reject) => {
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = "vendor/leaflet/leaflet.css";
+    css.href = "/vendor/leaflet/leaflet.css";
     document.head.append(css);
     const js = document.createElement("script");
-    js.src = "vendor/leaflet/leaflet.js";
+    js.src = "/vendor/leaflet/leaflet.js";
     js.onload = () => resolve(window.L);
     js.onerror = () => { leaflet = null; reject(new Error("mappa non disponibile")); };
     document.head.append(js);
@@ -668,12 +784,14 @@ function loadLeaflet() {
   return leaflet;
 }
 
-async function drawMap(points, token, track) {
+async function drawMap(points, token, track, opts = {}) {
+  const mapId = opts.mapId || "gc-map";
+  const alive = opts.alive || (() => stillOpen(token));
   try {
     const L = await loadLeaflet();
-    if (!stillOpen(token) || !$("gc-map")) return;
+    if (!alive() || !$(mapId)) return;
     // la rotellina scorre la finestra; il pizzico sul trackpad (Ctrl+rotellina) fa lo zoom della mappa
-    const map = L.map("gc-map", { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0, zoomDelta: 0.5 });
+    const map = L.map(mapId, { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0, zoomDelta: 0.5 });
     map.getContainer().addEventListener("wheel", (e) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
@@ -692,7 +810,7 @@ async function drawMap(points, token, track) {
     // la finestra potrebbe essere stata ridimensionata mentre la mappa si creava
     setTimeout(() => map.invalidateSize(), 50);
   } catch (e) {
-    const el = $("gc-map");
+    const el = $(mapId);
     if (el) el.replaceWith(h("p", { class: "muted" }, e.message));
   }
 }

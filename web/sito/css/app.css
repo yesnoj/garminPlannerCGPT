@@ -953,3 +953,11 @@ button.check-item:hover { border-color: var(--accent); background: var(--accent-
 .guide .gc-setup { max-width: none; }
 /* riquadri della Guida tutti uguali (passi 1, 4, 5, 6) */
 .guide .gc-setup, .guide .guide-start { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); padding: 18px 22px; }
+/* pagina del report condiviso */
+.report-page { min-height: 100vh; }
+.report-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 700 22px/1 var(--display); }
+.report-main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; }
+.report-head { position: static; border-radius: 10px 10px 0 0; }
+.report-body { background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; }
+.report-foot { margin-top: 14px; font-size: 13px; }
+@media (max-width: 600px) { .report-main { padding: 12px 8px 30px; } }

@@ -19,7 +19,9 @@ const SESSION_DAYS = 60;
 const MAX_PLAN_BYTES = 4 * 1024 * 1024; // un piano (anche con il file Excel originale) sta ben sotto
 const MAX_PLANS = 300;
 const MAX_VERSIONS = 100; // per piano: le più vecchie si tolgono
-const VERSION_WINDOW_MS = 30 * 60 * 1000; // modifiche entro 30 minuti aggiornano la stessa versione
+const VERSION_WINDOW_MS = 30 * 60 * 1000;
+const MAX_SHARE_BYTES = 3 * 1024 * 1024; // report di un'attività (grafici già alleggeriti dal sito)
+const MAX_SHARES = 500; // modifiche entro 30 minuti aggiornano la stessa versione
 
 const GOOGLE = {
   auth: "https://accounts.google.com/o/oauth2/v2/auth",
@@ -90,6 +92,10 @@ const SCHEMA = [
      id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id TEXT NOT NULL, created_at INTEGER NOT NULL,
      updated_at INTEGER NOT NULL, workouts INTEGER NOT NULL, bytes INTEGER NOT NULL, data TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS versions_plan ON plan_versions(plan_id, id)`,
+  `CREATE TABLE IF NOT EXISTS shares (
+     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, activity_date TEXT,
+     created_at INTEGER NOT NULL, views INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL, data TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS shares_user ON shares(user_id, created_at)`,
 ];
 
 let schemaReady = false;
@@ -336,11 +342,38 @@ async function api(req, env, path, user) {
     return json({ ...plan, version: { id: v.id, created_at: v.created_at, updated_at: v.updated_at }, data: JSON.parse(v.data) });
   }
 
+  // --- report condivisi ---
+  if (path === "/api/shares" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT id, title, activity_date, created_at, views, bytes FROM shares WHERE user_id = ? ORDER BY created_at DESC").bind(user.id).all();
+    return json({ shares: results });
+  }
+  if (path === "/api/shares" && method === "POST") {
+    const title = cleanName(body?.title);
+    const data = body?.data;
+    if (!title || !data || typeof data !== "object") return fail(400, "Mancano il titolo o i dati del report.");
+    const text = JSON.stringify(data);
+    const bytes = new TextEncoder().encode(text).length;
+    if (bytes > MAX_SHARE_BYTES) return fail(413, "Il report è troppo grande: togli qualche parametro dei grafici.");
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM shares WHERE user_id = ?").bind(user.id).first("n");
+    if (count >= MAX_SHARES) return fail(400, `Hai già ${MAX_SHARES} link: disattivane qualcuno.`);
+    const id = randomToken(16); // casuale e lungo: non si indovina
+    const date = /^\d{4}-\d{2}-\d{2}/.test(String(body?.date || "")) ? String(body.date).slice(0, 10) : null;
+    await env.DB.prepare("INSERT INTO shares (id, user_id, title, activity_date, created_at, views, bytes, data) VALUES (?, ?, ?, ?, ?, 0, ?, ?)")
+      .bind(id, user.id, title, date, now(), bytes, text).run();
+    return json({ id }, 201);
+  }
+  if ((m = /^\/api\/shares\/([\w-]{10,40})$/.exec(path)) && method === "DELETE") {
+    await env.DB.prepare("DELETE FROM shares WHERE id = ? AND user_id = ?").bind(m[1], user.id).run();
+    return json({ deleted: true });
+  }
+
   if (path === "/api/account" && method === "DELETE") {
     // cancella tutto: piani, versioni, sessioni e l'utente
     await env.DB.batch([
       env.DB.prepare("DELETE FROM plan_versions WHERE plan_id IN (SELECT id FROM plans WHERE user_id = ?)").bind(user.id),
       env.DB.prepare("DELETE FROM plans WHERE user_id = ?").bind(user.id),
+      env.DB.prepare("DELETE FROM shares WHERE user_id = ?").bind(user.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
       env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
     ]);
@@ -358,6 +391,8 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
+    // pagina di un report condiviso: /r/<id> mostra report.html (che poi legge /api/share/<id>)
+    if (path.startsWith("/r/")) return env.ASSETS.fetch(new Request(new URL("/report", url), req));
     if (!path.startsWith("/api/") && !path.startsWith("/auth/")) return env.ASSETS.fetch(req);
 
     if (path === "/api/version") {
@@ -372,6 +407,16 @@ export default {
       return json({ enabled: true, user: user ? { email: user.email, name: user.name } : null });
     }
     if (!configured(env)) return fail(503, "Gli account non sono ancora attivi su questo sito.");
+
+    // report condiviso: si apre senza account
+    let sm;
+    if ((sm = /^\/api\/share\/([\w-]{10,40})$/.exec(path)) && req.method === "GET") {
+      await ensureSchema(env.DB);
+      const row = await env.DB.prepare("SELECT title, created_at, data FROM shares WHERE id = ?").bind(sm[1]).first();
+      if (!row) return fail(404, "Questo report non esiste più: chi l'ha condiviso l'ha disattivato.");
+      await env.DB.prepare("UPDATE shares SET views = views + 1 WHERE id = ?").bind(sm[1]).run();
+      return json({ title: row.title, created_at: row.created_at, data: JSON.parse(row.data) }, 200, { "x-robots-tag": "noindex" });
+    }
 
     // le richieste che cambiano qualcosa devono venire da questo sito
     if (req.method !== "GET" && req.headers.get("origin") !== url.origin) return fail(403, "Richiesta non consentita.");

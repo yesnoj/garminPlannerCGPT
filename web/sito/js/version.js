@@ -4,9 +4,16 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.6.1";
+export const VERSION = "2.7.0";
 
 export const CHANGES = [
+  { version: "2.7.0", date: "2026-12-29", notes: [
+    "Condividi un'attività: dal dettaglio crei un link al report (riepilogo, confronto col piano, giri, grafici, mappa) che chiunque può aprire senza account né Garmin.",
+    "Scegli cosa includere e quali parametri dei grafici; chi apre il link sceglie quali grafici vedere tra quelli inclusi.",
+    "La mappa condivisa non mostra i primi e gli ultimi 300 m; puoi anche toglierla o togliere la località.",
+    "«I miei link condivisi» nel menu dell'account: vedi le visite e disattivi un link quando vuoi.",
+    "Grafici: sul telefono le etichette del tempo non si sovrappongono più.",
+  ] },
   { version: "2.6.1", date: "2026-12-29", notes: ["Guida: i titoli di tutti i passi stanno fuori dai riquadri, allineati allo stesso modo."] },
   { version: "2.6.0", date: "2026-12-29", notes: [
     "Calendario: per ogni allenamento previsto si vede se è stato fatto (✓ verde con l'allenamento sull'orologio, ✓ arancione se lo stesso giorno c'è un'attività dello stesso sport, ✗ se non risulta fatto).",

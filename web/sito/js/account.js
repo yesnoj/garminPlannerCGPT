@@ -7,6 +7,7 @@
  */
 
 import { confirmDialog, formDialog } from "./dialog.js";
+import { availableMetrics, shownMetrics, buildShareData } from "./garmin-detail.js";
 
 let ctx = null; // { state, h, toast, flush, snapshot(), load(data, cloud) }
 const acc = { enabled: false, user: null, saving: false, savedAt: null, error: "", timer: null, dirty: false };
@@ -118,6 +119,7 @@ async function accountMenu(e) {
     { label: "Apri Garmin Connect", action: () => (garmin?.open || (() => window.open("https://connect.garmin.com/app/calendar", "_blank", "noopener")))() },
     "-",
     { label: "I miei piani", action: openPlans },
+    { label: "I miei link condivisi", action: openShares },
     { label: ctx.state.cloud ? "Salva una nuova versione" : "Salva online", action: () => saveOnline(true) },
     "-",
     { label: "Privacy e dati", action: () => window.open("/privacy", "_blank", "noopener") },
@@ -407,6 +409,107 @@ async function confirmDeleteAccount() {
     renderAccount();
     ctx.toast("Account eliminato con tutti i piani online. Il piano aperto resta in questo browser.");
   } catch (e) { ctx.toast(e.message); }
+}
+
+// ------------------------------------------------------------
+// Condividere il report di un'attività
+// ------------------------------------------------------------
+
+const shareUrl = (id) => `${location.origin}/r/${id}`;
+
+/** Dal dettaglio di un'attività: sceglie cosa includere, salva il report online e dà il link. */
+export async function shareActivity(data) {
+  if (!acc.enabled) { ctx.toast("La condivisione non è disponibile su questo sito."); return; }
+  if (!acc.user) {
+    const ok = await confirmDialog({
+      title: "Accedi per condividere",
+      text: ["Il report va salvato online per poterlo aprire da un link: serve l'accesso con Google.", "Dopo l'accesso riapri l'attività e premi di nuovo «Condividi»."],
+      ok: "Accedi con Google",
+    });
+    if (ok) location.href = "/auth/google?back=%23calendario";
+    return;
+  }
+  const metrics = availableMetrics(data.details, data.sportBase);
+  const looking = shownMetrics();
+  const fields = [
+    { name: "title", label: "Titolo del report", value: data.title, required: true },
+    { section: "Cosa includere" },
+    ...(data.wid ? [{ name: "compare", type: "checkbox", value: Boolean(data.workout), label: data.workout ? "Confronto con l'allenamento previsto" : "Confronto con l'allenamento (non ancora caricato: chiudi e riapri l'attività)" }] : []),
+    { name: "laps", type: "checkbox", value: true, label: "Giri" },
+    ...(metrics.length ? [{ name: "charts", type: "checkbox", value: true, label: "Grafici" }] : []),
+    ...(data.poly?.length > 1 ? [{ name: "map", type: "checkbox", value: true, label: "Mappa del percorso (senza i primi e gli ultimi 300 m, per non mostrare da dove parti)" }] : []),
+    ...(data.location ? [{ name: "location", type: "checkbox", value: true, label: `Località (${data.location})` }] : []),
+  ];
+  if (metrics.length) {
+    fields.push({ section: "Parametri dei grafici da includere" });
+    for (const m of metrics) fields.push({ name: `m_${m.id}`, type: "checkbox", value: true, label: m.name });
+  }
+  const v = await formDialog({
+    title: "Condividi l'attività",
+    intro: "Chi riceve il link vede il report in sola lettura, senza bisogno di account o di Garmin. Può scegliere quali grafici guardare tra quelli che includi.",
+    fields, ok: "Crea il link", wide: true,
+  });
+  if (!v) return;
+  const chosen = metrics.filter((m) => v[`m_${m.id}`]).map((m) => m.id);
+  const shown = looking.filter((id) => chosen.includes(id));
+  const payload = buildShareData(data, {
+    title: v.title, compare: v.compare, laps: v.laps, charts: v.charts, map: v.map, location: v.location,
+    metrics: chosen, shown: shown.length ? shown : chosen.filter((id) => metrics.find((m) => m.id === id)?.def),
+  });
+  try {
+    const r = await call("POST", "/api/shares", { title: v.title, date: data.date, data: payload });
+    await showLink(shareUrl(r.id), v.title);
+  } catch (e) {
+    ctx.toast(`Non riesco a creare il link: ${e.message}`);
+  }
+}
+
+async function showLink(url, title) {
+  const canShare = typeof navigator.share === "function";
+  const ok = await confirmDialog({
+    title: "Link pronto",
+    text: [url, "Chi lo apre vede il report in sola lettura. Puoi disattivarlo quando vuoi da «I miei link condivisi», nel menu del tuo account."],
+    ok: canShare ? "Condividi…" : "Copia il link", cancel: "Chiudi",
+  });
+  if (!ok) return;
+  if (canShare) {
+    try { await navigator.share({ title, text: `${title} (Garmin Planner)`, url }); } catch { /* annullato */ }
+  } else {
+    try { await navigator.clipboard.writeText(url); ctx.toast("Link copiato: incollalo dove vuoi."); } catch { ctx.toast(url); }
+  }
+}
+
+async function openShares() {
+  const { h } = ctx;
+  const d = dialog();
+  d.onclose = null;
+  const body = h("div", { class: "plans-body" }, h("p", { class: "muted" }, "Carico i tuoi link…"));
+  d.replaceChildren(
+    h("header", { class: "plans-head" },
+      h("div", {}, h("h2", { id: "plans-title" }, "I miei link condivisi"),
+        h("p", { class: "muted" }, "I report delle attività che hai condiviso. Disattivando un link, chi lo apre non vede più niente.")),
+      h("button", { type: "button", class: "btn ghost small", onclick: () => d.close() }, "Chiudi")),
+    body);
+  if (!d.open) d.showModal();
+  try {
+    const { shares } = await call("GET", "/api/shares");
+    if (!shares.length) { body.replaceChildren(h("p", { class: "plans-empty" }, "Non hai ancora condiviso niente. Apri un'attività nel Calendario e premi «Condividi».")); return; }
+    body.replaceChildren(h("ul", { class: "plans-list" }, ...shares.map((sh) => h("li", { class: "plans-item" },
+      h("div", { class: "plans-info" },
+        h("b", {}, sh.title),
+        h("span", { class: "muted" }, `${sh.activity_date ? `attività del ${new Date(sh.activity_date).toLocaleDateString("it-IT")}, ` : ""}creato ${fmtWhen(sh.created_at)}, ${sh.views === 1 ? "1 visita" : `${sh.views || 0} visite`}`)),
+      h("div", { class: "plans-actions" },
+        h("a", { class: "btn small ghost", href: shareUrl(sh.id), target: "_blank", rel: "noopener" }, "Apri"),
+        h("button", { type: "button", class: "btn small ghost", onclick: async () => { try { await navigator.clipboard.writeText(shareUrl(sh.id)); ctx.toast("Link copiato."); } catch { ctx.toast(shareUrl(sh.id)); } } }, "Copia link"),
+        h("button", { type: "button", class: "btn small ghost danger", onclick: async (e) => {
+          const b = e.currentTarget;
+          if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Conferma: disattiva"; return; }
+          try { await call("DELETE", `/api/shares/${sh.id}`); ctx.toast("Link disattivato."); } catch (err) { ctx.toast(err.message); }
+          openShares();
+        } }, "Disattiva"))))));
+  } catch (e) {
+    body.replaceChildren(h("p", { class: "gc-error" }, `Non riesco a leggere i link: ${e.message}`));
+  }
 }
 
 /** Il piano aperto è cambiato del tutto (nuovo piano, Excel aperto): non è più collegato a quello online. */

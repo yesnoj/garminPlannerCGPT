@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Versione web di Garmin Planner (sito statico per Cloudflare Pages)",
   "scripts": {
-    "test": "node --test test/dsl.test.mjs test/steps-tree.test.mjs test/garmin-data.test.mjs test/dsl-palette.test.mjs test/plan-check.test.mjs test/athlete.test.mjs test/version.test.mjs && python3 estensione/crea_zip.py --check",
+    "test": "node --test test/dsl.test.mjs test/steps-tree.test.mjs test/garmin-data.test.mjs test/dsl-palette.test.mjs test/plan-check.test.mjs test/athlete.test.mjs test/version.test.mjs test/share.test.mjs && python3 estensione/crea_zip.py --check",
     "reference": "python3 test/make_reference.py",
     "zip-estensione": "python3 estensione/crea_zip.py",
     "serve": "python3 -m http.server 8000 --directory sito"

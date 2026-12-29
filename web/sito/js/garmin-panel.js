@@ -910,7 +910,7 @@ export function initGarmin(context) {
   $("btn-garmin").addEventListener("click", editorUpload);
   initDetail({
     h: ctx.h, state: ctx.state, conn, call, linkedRow, uploadRows, unscheduleItem, deleteItem, openInPlan, importWorkout,
-    rowState: rowGarminState, stateText: (st) => STATE_TEXT[st], planWorkout: garminJson,
+    rowState: rowGarminState, stateText: (st) => STATE_TEXT[st], planWorkout: garminJson, share: ctx.shareActivity,
   });
   renderAll();
   // Ci si collega da soli se ci si era già collegati in passato; altrimenti quando serve
