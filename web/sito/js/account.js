@@ -131,17 +131,38 @@ async function accountMenu(e) {
 }
 
 /** Sotto il nome del file: «Salvato online oggi alle 18:02», «Salvataggio…», errori. */
+// nuvoletta con la spunta (salvato), i puntini (sto salvando) o il punto esclamativo (non salvato)
+const CLOUD = "M7 18.5h10a4 4 0 0 0 .7-7.94A5.75 5.75 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5Z";
+const CLOUD_MARK = { ok: "m9 13.4 2.2 2.2 4-4.2", busy: "M9 13.8h.01M12 13.8h.01M15 13.8h.01", err: "M12 10.6v2.8M12 15.8h.01", off: "" };
+function cloudIcon(kind) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of [CLOUD, CLOUD_MARK[kind]].filter(Boolean)) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+/** Stato del salvataggio online: in alto solo icona e una parola, il resto nel suggerimento. Clic: I miei piani. */
 function renderCloudState() {
   const el = $("cloud-state");
   if (!el) return;
   const cloud = ctx.state.cloud;
-  el.classList.remove("err");
-  if (!acc.enabled || !cloud) { el.textContent = ""; el.hidden = true; return; }
+  el.onclick = () => { if (acc.user) openPlans(); else location.href = "/auth/google"; };
+  if (!acc.enabled || !cloud) { el.replaceChildren(); el.hidden = true; return; }
   el.hidden = false;
-  if (!acc.user) { el.textContent = "Online: accedi per salvare"; return; }
-  if (acc.error) { el.textContent = `Non salvato online: ${acc.error}`; el.classList.add("err"); return; }
-  if (acc.saving || acc.dirty) { el.textContent = "Salvataggio online…"; return; }
-  el.textContent = acc.savedAt ? `Salvato online ${fmtWhen(acc.savedAt)}` : "Piano online";
+  const [kind, word, full] = !acc.user ? ["off", "Accedi", "Piano online: accedi per salvare le modifiche"]
+    : acc.error ? ["err", "Non salvato", `Non salvato online: ${acc.error}`]
+      : acc.saving || acc.dirty ? ["busy", "Salvo…", "Salvataggio online in corso"]
+        : acc.savedAt ? ["ok", "Salvato", `Salvato online ${fmtWhen(acc.savedAt)}`] : ["ok", "Online", "Piano online"];
+  el.dataset.kind = kind;
+  el.title = acc.user ? `${full}\nClic per aprire «I miei piani»` : full;
+  el.setAttribute("aria-label", full);
+  el.replaceChildren(cloudIcon(kind), word);
 }
 
 // ------------------------------------------------------------
