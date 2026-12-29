@@ -407,7 +407,7 @@ function compareView(laps, workout, sport, wid, readOnly = false) {
   const rows = ex.map((e) => {
     const key = e.step?.targetType?.workoutTargetTypeKey;
     const kind = key === "heart.rate.zone" ? "hr" : key === "cadence" ? "cadence" : "pace";
-    const label = e.extra ? `${STEP_LABELS[e.type] || e.type} (oltre il piano)` : `${STEP_LABELS[e.type] || e.type}${e.reps > 1 ? ` ${e.rep}/${e.reps}` : ""}`;
+    const label = e.extra ? `Oltre il piano${e.laps.length > 1 ? ` (${e.laps.length} giri)` : ""}` : `${STEP_LABELS[e.type] || e.type}${e.reps > 1 ? ` ${e.rep}/${e.reps}` : ""}`;
     const done = [fmtKm(e.distance), formatSeconds(Math.round(e.duration)), kind === "hr" && e.hr ? `${Math.round(e.hr)} bpm` : speedText(e.speed, sport)]
       .filter((x) => x && x !== "–").join(", ");
     const planned = e.step ? `${describeDuration(e.step)}${key && key !== "no.target" ? ` @ ${describeTarget(e.step, sport)}` : ""}` : "–";

@@ -134,6 +134,11 @@ test("confronto come nello screenshot: passi in secondi interi, recuperi giudica
   assert.equal(offText(ex[1]), "di 3 s/km");
   assert.equal(offText(ex[2]), "di 3:19 min/km");
   assert.equal(ex[7].extra, true);
+  // dopo la fine dell'allenamento l'orologio fa un giro per km: diventano una sola riga
+  const after = executedSteps([...laps, lap(null, 1000, 430), lap(undefined, 288, 114)], workout);
+  assert.equal(after.length, 8);
+  assert.equal(after[7].laps.length, 3);
+  assert.equal(Math.round(after[7].distance), 669 + 1000 + 288);
   const fast = executedSteps([lap(2, 1000, 330)], workout)[0];
   assert.equal(fast.verdict, "high");
   assert.equal(offText(fast), "di 1:15 min/km");

@@ -4,9 +4,10 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.7.3";
+export const VERSION = "2.7.4";
 
 export const CHANGES = [
+  { version: "2.7.4", date: "2026-12-29", notes: ["Confronto con l'allenamento: quello che fai dopo la fine dell'allenamento (l'orologio fa un giro per km) è una sola riga «Oltre il piano», con distanza, tempo e passo totali."] },
   { version: "2.7.3", date: "2026-12-29", notes: ["Finestra «Link pronto»: solo «Copia il link» e «Chiudi»."] },
   { version: "2.7.2", date: "2026-12-29", notes: [
     "«Condividi» crea subito il link con tutto il report, senza la finestra di scelta: chi lo apre sceglie quali grafici guardare.",

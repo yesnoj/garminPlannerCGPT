@@ -180,14 +180,16 @@ export function executedSteps(laps, workout, sport = "running") {
   const fit = fitStepList(workout);
   const groups = [];
   for (const lap of laps || []) {
-    const idx = lap.wktStepIndex;
+    // i giri dopo la fine dell'allenamento (l'orologio continua a registrare, spesso con un giro per km)
+    // non corrispondono a nessuno step: li si mette tutti insieme in un unico gruppo
+    const idx = fit[lap.wktStepIndex] ? lap.wktStepIndex : "extra";
     const last = groups[groups.length - 1];
-    if (last && idx !== null && idx !== undefined && last.idx === idx) last.laps.push(lap);
+    if (last && last.idx === idx) last.laps.push(lap);
     else groups.push({ idx, laps: [lap] });
   }
   const seen = new Map();
   return groups.map((g) => {
-    const entry = g.idx !== null && g.idx !== undefined ? fit[g.idx] : null;
+    const entry = g.idx === "extra" ? null : fit[g.idx];
     const st = entry?.step || null;
     const distance = g.laps.reduce((t, l) => t + (l.distance || 0), 0);
     const duration = g.laps.reduce((t, l) => t + (l.duration || 0), 0);
