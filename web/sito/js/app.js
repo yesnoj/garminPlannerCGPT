@@ -1496,6 +1496,13 @@ function init() {
   // tasto destro sulle barre del grafico
   $("profile-chart").addEventListener("contextmenu", (e) => { const hit = chartSegAt(e); if (hit) stepMenu(e, hit.seg.id); });
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));
+  // indice della Guida: scorre al passo senza cambiare l'indirizzo (che decide la scheda aperta)
+  for (const a of document.querySelectorAll(".guide-index a")) {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      document.querySelector(a.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
   $("btn-add-step").addEventListener("click", addStepMenu);
   keyHints();
   initVersion();

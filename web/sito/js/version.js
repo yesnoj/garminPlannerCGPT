@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.4.4";
+export const VERSION = "2.5.0";
 
 export const CHANGES = [
+  { version: "2.5.0", date: "2026-12-29", notes: [
+    "Guida a passi numerati con indice: modello o piano nuovo, step, zone e Parametri, collegare Garmin, caricare e aggiornare, piani per gli atleti.",
+    "Nuova sezione della Guida su caricare, aggiornare e controllare gli allenamenti.",
+  ] },
   { version: "2.4.4", date: "2026-12-29", notes: [
     "Parametri: colonne allineate tra corsa, bici, nuoto e frequenza cardiaca (stessa colonna «Tipo» in tutte).",
     "Il pulsante per i parametri standard mancanti dice quali aggiunge (es. «Aggiungi i mancanti: easy_range, threshold»).",

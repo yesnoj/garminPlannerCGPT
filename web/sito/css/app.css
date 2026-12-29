@@ -925,3 +925,11 @@ button.check-item:hover { border-color: var(--accent); background: var(--accent-
 .version-entry h3 { font-size: 19px; margin: 0 0 4px; }
 .version-entry h3 span { font: 400 13px var(--text); }
 .version-entry ul { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 14px; }
+/* Guida a passi numerati */
+.guide-num { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 10px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 700 17px/1 var(--display); vertical-align: 3px; }
+.guide-index { margin-bottom: 18px; }
+.guide-index h2 { margin-bottom: 6px; }
+.guide-index ol { margin: 0; padding-left: 22px; display: grid; gap: 3px; columns: 2; }
+.guide-index a { color: var(--accent); }
+@media (max-width: 700px) { .guide-index ol { columns: 1; } }
+#tab-guide [id^="guida-"] { scroll-margin-top: 16px; }

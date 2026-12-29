@@ -173,17 +173,29 @@
 
     <!-- ================= GUIDA ================= -->
     <section class="panel guide" id="tab-guide" role="tabpanel" hidden>
-      <div class="guide-start">
+      <nav class="guide-index" aria-label="In questa guida">
+        <h2>Guida</h2>
+        <ol>
+          <li><a href="#guida-modello">Parti dal modello o da un piano nuovo</a></li>
+          <li><a href="#guida-step">Come si scrivono gli step</a></li>
+          <li><a href="#guida-obiettivi">Obiettivi per sport: zone e Parametri</a></li>
+          <li><a href="#guida-garmin">Collegare Garmin Connect</a></li>
+          <li><a href="#guida-uso">Caricare, aggiornare e controllare</a></li>
+          <li><a href="#guida-allenatori">Se prepari i piani per i tuoi atleti</a></li>
+        </ol>
+      </nav>
+      <div class="guide-start" id="guida-modello">
         <div>
-          <h2>Parti dal modello</h2>
+          <h2><span class="guide-num" aria-hidden="true">1</span>Parti dal modello o da un piano nuovo</h2>
           <p>Un Excel pronto con 12 allenamenti di esempio di <b>corsa, bici e nuoto</b>, tutti i parametri
             (zone di ritmo, potenza, nuoto e frequenza cardiaca) e un foglio con gli esempi di scrittura.
-            Mettici i tuoi valori, cambia date e allenamenti, poi aprilo qui con <b>Apri Excel</b> (o con l'app per PC).</p>
+            Mettici i tuoi valori, cambia date e allenamenti, poi aprilo qui con <b>Apri Excel</b> (o con l'app per PC).
+            Oppure premi <b>Nuovo piano</b> in alto e crea gli allenamenti direttamente qui.</p>
         </div>
         <a class="btn primary" href="download/modello_garmin_planner.xlsx" download>Scarica il modello Excel</a>
       </div>
 
-      <h2>Come si scrivono gli step</h2>
+      <h2 id="guida-step"><span class="guide-num" aria-hidden="true">2</span>Come si scrivono gli step</h2>
       <p>Una riga per step, nel formato <code>tipo: durata @ obiettivo</code>. L'obiettivo è facoltativo.
         Vale per tutti gli sport: cambia solo il tipo di obiettivo.</p>
       <pre>warmup: 15min @ Z2
@@ -224,7 +236,7 @@ cooldown: 10min @ Z1</pre>
         </div>
       </div>
 
-      <h2 class="guide-sports-title">Obiettivi per sport</h2>
+      <h2 class="guide-sports-title" id="guida-obiettivi"><span class="guide-num" aria-hidden="true">3</span>Obiettivi per sport: zone e Parametri</h2>
       <p>Lo sport si sceglie nel campo <b>Sport</b> dell'allenamento (nell'Excel: <code>Corsa</code>, <code>Bici</code> o <code>Nuoto</code>).
         I nomi come <code>Z2</code> o <code>Power_Z4</code> sono parametri: i loro valori li imposti nella scheda <b>Parametri</b>.</p>
       <div class="guide-sports">
@@ -280,21 +292,8 @@ cooldown: 15min @ 120-135</pre>
         </div>
       </div>
 
-      <div class="gc-setup" id="guida-allenatori">
-        <h2>Se prepari i piani per i tuoi atleti</h2>
-        <ol class="gc-steps">
-          <li>Premi <b>Nuovo piano</b>, scegli <b>Per un atleta</b> e scrivi nome, cognome e obiettivo. Un piano per un atleta non si carica sul tuo Garmin: si crea e si esporta. Se metti FC massima, FTP o ritmo soglia,
-            il sito calcola le sue zone nei <b>Parametri</b> (potenza dall'FTP, corsa dal ritmo soglia).</li>
-          <li>Scrivi gli allenamenti come al solito. I dati dell'atleta li rivedi o cambi cliccando <b>Atleta: …</b> in alto.</li>
-          <li>Premi <b>Esporta Excel</b>: il file si chiama già con nome dell'atleta, obiettivo e data dell'esportazione (es. <i>Mario_Rossi_Mezza_di_Roma_2027-01-10_1830.xlsx</i>) e contiene un foglio <b>Atleta</b> con i suoi dati.</li>
-          <li>Manda il file all'atleta. Lui lo apre su questo sito con <b>Apri Excel</b>, vede di chi è il piano e chi l'ha preparato,
-            e con l'estensione lo carica sul suo Garmin Connect dalla scheda <b>Calendario</b>.</li>
-        </ol>
-        <p class="muted">Con <b>Accedi</b> puoi tenere online tutti i piani dei tuoi atleti, con le versioni precedenti, in <b>I miei piani</b>.</p>
-      </div>
-
       <div class="gc-setup" id="guida-garmin">
-        <h2>Collegare Garmin Connect</h2>
+        <h2><span class="guide-num" aria-hidden="true">4</span>Collegare Garmin Connect</h2>
         <p>Un sito da solo non può usare il tuo account Garmin: lo impedisce il browser, per sicurezza.
           Questa piccola estensione per <b>Chrome</b> o <b>Edge</b> fa da ponte: usa l'accesso che hai già fatto
           su connect.garmin.com, quindi la tua password non passa mai da qui. Si installa una volta sola.</p>
@@ -314,6 +313,31 @@ cooldown: 15min @ 120-135</pre>
           Scarica lo zip dell'estensione, estrailo con l'app File, poi in Vivaldi tocca il pulsante Estensioni nella barra degli indirizzi →
           <i>Gestisci estensioni</i> → attiva <i>Modalità sviluppatore</i> → <i>Carica estensione non pacchettizzata</i> e scegli la cartella.
           Poi accedi a Garmin Connect in Vivaldi e apri questo sito sempre da Vivaldi.</p>
+      </div>
+
+      <div class="gc-setup" id="guida-uso">
+        <h2><span class="guide-num" aria-hidden="true">5</span>Caricare, aggiornare e controllare</h2>
+        <ol class="gc-steps">
+          <li>Nella scheda <b>Allenamenti</b>, sotto l'editor, <b>Carica e pianifica</b> manda l'allenamento su Garmin e lo mette
+            nel calendario alla sua data. Nella scheda <b>Calendario</b>, <b>Carica e pianifica</b> nel riquadro a destra li manda tutti insieme.</li>
+          <li>Se cambi un allenamento già caricato, lo stesso pulsante diventa <b>Aggiorna su Garmin</b>: sostituisce la versione vecchia.</li>
+          <li>Nel <b>Calendario</b> trascina un allenamento per cambiargli giorno; con il tasto destro lo togli dal calendario, lo elimini o lo duplichi.</li>
+          <li>Clicca un'attività fatta per vedere dati, grafici, mappa e il <b>confronto con l'allenamento previsto</b> step per step.</li>
+          <li>Per conservare il piano usa <b>Esporta Excel</b>; se hai fatto <b>Accedi</b>, lo trovi anche in <b>I miei piani</b>, con le versioni precedenti.</li>
+        </ol>
+      </div>
+
+      <div class="gc-setup" id="guida-allenatori">
+        <h2><span class="guide-num" aria-hidden="true">6</span>Se prepari i piani per i tuoi atleti</h2>
+        <ol class="gc-steps">
+          <li>Premi <b>Nuovo piano</b>, scegli <b>Per un atleta</b> e scrivi nome, cognome e obiettivo. Un piano per un atleta non si carica sul tuo Garmin: si crea e si esporta. Se metti FC massima, FTP o ritmo soglia,
+            il sito calcola le sue zone nei <b>Parametri</b> (potenza dall'FTP, corsa dal ritmo soglia).</li>
+          <li>Scrivi gli allenamenti come al solito. I dati dell'atleta li rivedi o cambi cliccando <b>Atleta: …</b> in alto.</li>
+          <li>Premi <b>Esporta Excel</b>: il file si chiama già con nome dell'atleta, obiettivo e data dell'esportazione (es. <i>Mario_Rossi_Mezza_di_Roma_2027-01-10_1830.xlsx</i>) e contiene un foglio <b>Atleta</b> con i suoi dati.</li>
+          <li>Manda il file all'atleta. Lui lo apre su questo sito con <b>Apri Excel</b>, vede di chi è il piano e chi l'ha preparato,
+            e con l'estensione lo carica sul suo Garmin Connect dalla scheda <b>Calendario</b>.</li>
+        </ol>
+        <p class="muted">Con <b>Accedi</b> puoi tenere online tutti i piani dei tuoi atleti, con le versioni precedenti, in <b>I miei piani</b>.</p>
       </div>
     </section>
   </main>
