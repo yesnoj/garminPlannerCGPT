@@ -450,6 +450,8 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .gc-sec h3 { font-size: 20px; margin-bottom: 8px; }
 .gc-detail-body .gc-state { margin: 0; }
 .gc-detail-actions { margin-top: 0; }
+.gc-detail-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
+.gc-detail-tools .gc-detail-actions:empty { display: none; }
 .gc-loading { margin: 8px 0; }
 .gc-error { margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--danger-soft); color: var(--danger); }
 .gc-steps-ro { margin-top: 10px; }
@@ -516,6 +518,11 @@ body.dragging .steps-table .drop-end { display: table-row; }
 @media (prefers-color-scheme: dark) { .gc-verdict.high, .gc-verdict.low { color: var(--st-warmup); } }
 @media (max-width: 700px) {
   .gc-detail-head, .gc-detail-body { padding-left: 12px; padding-right: 12px; }
+  .gc-detail-head { flex-wrap: wrap; gap: 8px; }
+  .gc-detail-head > div:first-child { flex: 1 1 100%; padding-right: 76px; }
+  .gc-detail-tools { flex: 1 1 100%; justify-content: flex-start; }
+  .gc-detail-tools:not(:has(.btn:not(#gc-detail-close))) { display: contents; }
+  .gc-detail-tools #gc-detail-close { position: absolute; top: 12px; right: 12px; }
   .gc-chart-row { grid-template-columns: 1fr; gap: 4px; }
   .gc-axis { margin-left: 0; }
 }

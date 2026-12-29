@@ -51,6 +51,7 @@ function open(kicker, title, meta) {
   $("gc-detail-kicker").textContent = kicker;
   $("gc-detail-title").textContent = title;
   $("gc-detail-meta").textContent = meta;
+  $("gc-detail-actions")?.replaceChildren();
   $("gc-detail-body").replaceChildren(h("p", { class: "muted gc-loading" }, "Carico da Garmin Connect…"));
   const dlg = $("gc-detail");
   if (!dlg.open) dlg.showModal();
@@ -160,6 +161,13 @@ function actions(...buttons) {
   return h("div", { class: "gc-actions gc-detail-actions" }, buttons.filter(Boolean));
 }
 
+/** Mette i pulsanti in alto, nella testata del dettaglio (accanto a «Chiudi»), e li restituisce. */
+function headActions(...buttons) {
+  const box = $("gc-detail-actions");
+  box.replaceChildren(...buttons.filter(Boolean));
+  return box;
+}
+
 const btn = (label, onclick, cls = "ghost") => h("button", { type: "button", class: `btn small ${cls}`, onclick }, label);
 
 async function showGarminWorkout(item) {
@@ -168,14 +176,14 @@ async function showGarminWorkout(item) {
     `${longDate(item.date)}${SPORT_NAMES[item.sportTypeKey] ? `, ${SPORT_NAMES[item.sportTypeKey]}` : ""}`);
   const st = row ? api.rowState(row) : null;
   const close = () => $("gc-detail").close();
-  const acts = actions(
+  const acts = headActions(
     row && (st === "changed" || st === "unscheduled" || st === "unknown")
       ? btn(st === "changed" ? "Aggiorna su Garmin" : st === "unknown" ? "Ricarica su Garmin" : "Sposta alla data del piano", () => { close(); api.uploadRows([row], "Aggiornamento"); }, "primary") : null,
     row ? btn("Apri nel piano", () => { close(); api.openInPlan(row); }) : null,
     btn("Togli dal calendario", () => { close(); api.unscheduleItem(item); }),
     btn("Elimina da Garmin", async () => { if (await api.deleteItem(item)) close(); }, "ghost danger"));
   const problem = needsUpdate();
-  if (problem) { body().replaceChildren(errorBox(problem), acts); return; }
+  if (problem) { body().replaceChildren(errorBox(problem)); return; }
   try {
     const workout = await api.call("getWorkout", { workoutId: item.workoutId });
     if (!stillOpen(token)) return;
@@ -185,9 +193,9 @@ async function showGarminWorkout(item) {
     if (!row) {
       acts.prepend(btn("Importa nel piano", () => { close(); api.importWorkout(workout, item); }, "primary"));
     }
-    body().replaceChildren(...extra, workoutView(workout), acts);
+    body().replaceChildren(...extra, workoutView(workout));
   } catch (e) {
-    if (stillOpen(token)) body().replaceChildren(errorBox(e.message), acts);
+    if (stillOpen(token)) body().replaceChildren(errorBox(e.message));
   }
 }
 
@@ -196,7 +204,7 @@ function showPlanRow(row) {
   open(st0(row) === "export" ? "Dal piano dell'atleta" : "Dal tuo piano", String(row.Description || "(senza nome)"), longDate(row.Date));
   const st = api.rowState(row);
   const close = () => $("gc-detail").close();
-  const acts = actions(
+  headActions(
     st !== "ok" && st !== "invalid" && st !== "export" && api.conn.status === "ok"
       ? btn(st === "changed" ? "Aggiorna su Garmin" : "Carica e pianifica", () => { close(); api.uploadRows([row], "Caricamento"); }, "primary") : null,
     btn("Apri nel piano", () => { close(); api.openInPlan(row); }));
@@ -204,8 +212,7 @@ function showPlanRow(row) {
   try { workout = api.planWorkout(row); } catch { workout = null; }
   body().replaceChildren(
     h("p", { class: `gc-state ${st}` }, api.stateText(st)),
-    workout ? workoutView(workout) : errorBox("L'allenamento ha errori: aprilo nel piano per correggerlo."),
-    acts);
+    workout ? workoutView(workout) : errorBox("L'allenamento ha errori: aprilo nel piano per correggerlo."));
 }
 
 // ------------------------------------------------------------
@@ -215,8 +222,9 @@ function showPlanRow(row) {
 async function showActivity(item) {
   const token = open("Attività fatta", item.title, longDate(item.date));
   const link = h("a", { class: "btn small ghost", href: `https://connect.garmin.com/modern/activity/${item.id}`, target: "_blank", rel: "noopener" }, "Apri su Garmin Connect");
+  headActions(link);
   const problem = needsUpdate();
-  if (problem) { body().replaceChildren(errorBox(problem), actions(link)); return; }
+  if (problem) { body().replaceChildren(errorBox(problem)); return; }
   try {
     const [act, splits, details] = await Promise.all([
       api.call("getActivity", { activityId: item.id }),
@@ -227,7 +235,8 @@ async function showActivity(item) {
     const data = activityData(item, act, splits, details);
     $("gc-detail-meta").textContent = reportMeta(data);
     const share = api.share ? btn("Condividi", () => api.share(data), "primary") : null;
-    renderReport(body(), data, { alive: () => stillOpen(token), mapId: "gc-map", actions: [share, link] });
+    headActions(share, link);
+    renderReport(body(), data, { alive: () => stillOpen(token), mapId: "gc-map" });
 
     if (data.wid) {
       try {
@@ -240,7 +249,7 @@ async function showActivity(item) {
       }
     }
   } catch (e) {
-    if (stillOpen(token)) body().replaceChildren(errorBox(e.message), actions(link));
+    if (stillOpen(token)) body().replaceChildren(errorBox(e.message));
   }
 }
 

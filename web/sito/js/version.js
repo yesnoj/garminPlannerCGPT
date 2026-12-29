@@ -4,9 +4,10 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.7.0";
+export const VERSION = "2.7.1";
 
 export const CHANGES = [
+  { version: "2.7.1", date: "2026-12-29", notes: ["Dettaglio di attività e allenamenti: i pulsanti (Condividi, Apri su Garmin Connect, Aggiorna, Apri nel piano…) sono in alto accanto a «Chiudi», sempre visibili."] },
   { version: "2.7.0", date: "2026-12-29", notes: [
     "Condividi un'attività: dal dettaglio crei un link al report (riepilogo, confronto col piano, giri, grafici, mappa) che chiunque può aprire senza account né Garmin.",
     "Scegli cosa includere e quali parametri dei grafici; chi apre il link sceglie quali grafici vedere tra quelli inclusi.",
