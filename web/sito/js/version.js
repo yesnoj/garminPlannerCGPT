@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.4.2";
+export const VERSION = "2.4.3";
 
 export const CHANGES = [
+  { version: "2.4.3", date: "2026-12-29", notes: [
+    "Confronto con l'allenamento: il passo conta in secondi interi (5:25,4 è 5:25), senza altre tolleranze.",
+    "Tolto «più tranquillo»: anche recuperi, riscaldamento e defaticamento dicono «più lento/più veloce di …».",
+  ] },
   { version: "2.4.2", date: "2026-12-29", notes: [
     "Confronto con l'allenamento: un passo che si legge uguale al limite (es. 5:25 con obiettivo 5:20-5:25) ora risulta «nel ritmo».",
     "Riscaldamento, recupero e defaticamento più lenti del previsto: «✓ più tranquillo», contano come centrati.",

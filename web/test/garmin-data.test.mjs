@@ -109,7 +109,7 @@ test("speedText e paceOf", () => {
   assert.equal(speedText(1, "swimming"), "1:40/100m");
 });
 
-test("confronto come nello screenshot: arrotondamenti, step tranquilli, giro in più", async () => {
+test("confronto come nello screenshot: passi in secondi interi, recuperi giudicati come gli altri", async () => {
   const { executedSteps, offText } = await import("../sito/js/garmin-data.js");
   const v = (pace) => 1000 / pace; // m/s da secondi al km
   const step = (type, lo, hi) => ({ type: "ExecutableStepDTO", stepType: { stepTypeKey: type }, targetType: { workoutTargetTypeKey: "pace.zone" }, targetValueOne: v(hi), targetValueTwo: v(lo) });
@@ -121,19 +121,23 @@ test("confronto come nello screenshot: arrotondamenti, step tranquilli, giro in 
   // FIT: 0 warmup, 1 interval, 2 recovery, 3 ripetizione, 4 cooldown
   const lap = (idx, distance, duration) => ({ wktStepIndex: idx, distance, duration });
   const laps = [
-    lap(0, 900 / 371 * 1000, 900), // 6:11/km contro 6:00-6:10
-    lap(1, 2000, 656), // 5:28/km  ->  più lento di 3 s/km
-    lap(2, 284, 180), // 10:33/km in recupero -> più tranquillo
+    lap(0, 900 / 371 * 1000, 900), // 6:11/km contro 6:00-6:10 -> più lento di 1 s/km
+    lap(1, 2000, 656), // 5:28/km -> più lento di 3 s/km
+    lap(2, 284, 180), // 10:34/km in recupero -> più lento anche lui
     lap(1, 2000, 648), lap(2, 367, 180),
-    lap(1, 2000, 650.8), // 5:25,4 -> si legge 5:25: nel ritmo
+    lap(1, 2000, 650.8), // 5:25,4 -> conta 5:25: nel ritmo
     lap(4, 1428, 600), lap(99, 669, 270),
   ];
   const ex = executedSteps(laps, workout);
-  assert.deepEqual(ex.map((e) => e.verdict), ["ok", "low", "easy", "ok", "easy", "ok", "ok", null]);
+  assert.deepEqual(ex.map((e) => e.verdict), ["low", "low", "low", "ok", "low", "ok", "ok", null]);
+  assert.equal(offText(ex[0]), "di 1 s/km");
   assert.equal(offText(ex[1]), "di 3 s/km");
+  assert.equal(offText(ex[2]), "di 3:19 min/km");
   assert.equal(ex[7].extra, true);
-  // più veloce in recupero resta da segnalare
   const fast = executedSteps([lap(2, 1000, 330)], workout)[0];
   assert.equal(fast.verdict, "high");
-  assert.equal(offText(fast), "di 75 s/km");
+  assert.equal(offText(fast), "di 1:15 min/km");
+  // bici: km/h con un decimale; FC in bpm interi
+  const bike = { workoutSegments: [{ workoutSteps: [{ ...step("interval", 0, 0), targetType: { workoutTargetTypeKey: "speed.zone" }, targetValueOne: 30 / 3.6, targetValueTwo: 32 / 3.6 }] }] };
+  assert.equal(executedSteps([lap(0, 29.96 / 3.6 * 600, 600)], bike, "cycling")[0].verdict, "ok"); // 29,96 si legge 30,0
 });

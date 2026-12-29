@@ -126,22 +126,33 @@ export function fitStepList(workout) {
 }
 
 /**
- * Valore fatto rispetto all'obiettivo [lo, hi], con un minimo di tolleranza per gli arrotondamenti
- * (un passo medio di 5:25,4 si legge «5:25» e deve risultare dentro 5:20-5:25).
- * tolRel: frazione del limite (0,6% ≈ 2 s/km al passo di 5:30); tolAbs: unità intere (bpm, passi/min).
- * Ritorna { verdict: "ok"|"low"|"high", off: quanto è fuori dal limite (stesse unità del valore) } o null.
+ * Valore fatto rispetto all'obiettivo [lo, hi], confrontati come si leggono sullo schermo:
+ * passi in secondi interi (5:25,4 è 5:25), velocità in decimi di km/h, FC e cadenza in numeri interi.
+ * Ritorna { verdict: "ok"|"low"|"high", off: quanto è fuori dal limite (in m/s, bpm o passi/min) } o null.
  */
-function judge(value, lo, hi, tolRel = 0, tolAbs = 0) {
+function judge(value, lo, hi, kind, sport) {
   if (!value || (!lo && !hi)) return null;
   const min = Math.min(lo, hi);
   const max = Math.max(lo, hi);
-  if (value < min * (1 - tolRel) - tolAbs) return { verdict: "low", off: min - value };
-  if (value > max * (1 + tolRel) + tolAbs) return { verdict: "high", off: value - max };
+  let v = value;
+  let a = min;
+  let b = max;
+  if (kind === "pace" && sport !== "cycling") {
+    // passo in secondi interi: più secondi = più lento, quindi i confronti si invertono
+    const per = sport === "swimming" ? 100 : 1000;
+    const p = Math.round(per / value);
+    const slow = Math.round(per / min);
+    const fast = Math.round(per / max);
+    if (p > slow) return { verdict: "low", off: min - value };
+    if (p < fast) return { verdict: "high", off: value - max };
+    return { verdict: "ok", off: 0 };
+  }
+  const r = kind === "pace" ? (x) => Math.round(x * 36) / 10 : Math.round; // bici: km/h con un decimale
+  v = r(v); a = r(a); b = r(b);
+  if (v < a) return { verdict: "low", off: min - value };
+  if (v > b) return { verdict: "high", off: value - max };
   return { verdict: "ok", off: 0 };
 }
-
-// negli step tranquilli andare più piano del previsto va bene (recupero camminato, riscaldamento più lento)
-const EASY_TYPES = new Set(["warmup", "cooldown", "recovery", "rest"]);
 
 /** Quanto si è fuori dall'obiettivo, in parole: «di 3 s/km», «di 1,2 km/h», «di 5 bpm». */
 export function offText(e, sport = "running") {
@@ -151,10 +162,12 @@ export function offText(e, sport = "running") {
   if (sport === "cycling") return `di ${(e.off * 3.6).toFixed(1).replace(".", ",")} km/h`;
   // passo: differenza in secondi tra il passo fatto e il limite più vicino
   const per = sport === "swimming" ? 100 : 1000;
-  const limit = e.verdict === "high" || e.verdict === "fast" ? e.hi : e.lo;
+  const limit = e.verdict === "high" ? e.hi : e.lo;
   // come si leggono i passi sullo schermo (secondi interi), così i conti tornano con quello che vedi
   const r = Math.abs(Math.round(per / e.speed) - Math.round(per / limit));
-  return r ? `di ${r} s/${sport === "swimming" ? "100 m" : "km"}` : "";
+  const unit = sport === "swimming" ? "100 m" : "km";
+  if (!r) return "";
+  return r < 60 ? `di ${r} s/${unit}` : `di ${mmss(r)} min/${unit}`;
 }
 
 /**
@@ -163,7 +176,7 @@ export function offText(e, sport = "running") {
  * Ritorna [{ step, type, rep, reps, distance, duration, speed, hr, cadence, target, verdict, laps }].
  * verdict: "ok" nel range, "high" sopra (più veloce / FC più alta), "low" sotto, null senza obiettivo.
  */
-export function executedSteps(laps, workout) {
+export function executedSteps(laps, workout, sport = "running") {
   const fit = fitStepList(workout);
   const groups = [];
   for (const lap of laps || []) {
@@ -192,12 +205,10 @@ export function executedSteps(laps, workout) {
     const hi = Math.max(st?.targetValueOne || 0, st?.targetValueTwo || 0);
     let j = null;
     let kind = null;
-    if (tkey === "pace.zone" || tkey === "speed.zone") { kind = "pace"; j = judge(speed, lo, hi, 0.006); }
-    else if (tkey === "heart.rate.zone") { kind = "hr"; j = judge(hr, lo, hi, 0, 1); }
-    else if (tkey === "cadence") { kind = "cadence"; j = judge(cadence, lo, hi, 0, 1); }
-    let verdict = j?.verdict || null;
-    // più piano del previsto in uno step tranquillo: va bene
-    if (verdict === "low" && EASY_TYPES.has(type)) verdict = "easy";
+    if (tkey === "pace.zone" || tkey === "speed.zone") { kind = "pace"; j = judge(speed, lo, hi, "pace", sport); }
+    else if (tkey === "heart.rate.zone") { kind = "hr"; j = judge(hr, lo, hi, "hr", sport); }
+    else if (tkey === "cadence") { kind = "cadence"; j = judge(cadence, lo, hi, "cadence", sport); }
+    const verdict = j?.verdict || null;
     return {
       step: st, type, extra: !st,
       rep: n, reps, distance, duration, speed, hr, cadence, verdict, off: j?.off || 0, kind, lo, hi, laps: g.laps,

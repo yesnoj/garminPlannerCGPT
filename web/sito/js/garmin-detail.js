@@ -276,17 +276,16 @@ function summaryView(s, sport) {
 }
 
 const VERDICT = {
-  pace: { ok: "✓ nel ritmo", high: "più veloce", low: "più lento", easy: "✓ più tranquillo" },
-  hr: { ok: "✓ nella zona", high: "FC più alta", low: "FC più bassa", easy: "✓ più tranquillo" },
-  cadence: { ok: "✓ nella cadenza", high: "cadenza più alta", low: "cadenza più bassa", easy: "✓ cadenza più bassa" },
+  pace: { ok: "✓ nel ritmo", high: "più veloce", low: "più lento" },
+  hr: { ok: "✓ nella zona", high: "FC più alta", low: "FC più bassa" },
+  cadence: { ok: "✓ nella cadenza", high: "cadenza più alta", low: "cadenza più bassa" },
 };
-const CENTRATO = new Set(["ok", "easy"]);
 
 function compareView(laps, workout, sport, wid) {
-  const ex = executedSteps(laps, workout);
+  const ex = executedSteps(laps, workout, sport);
   const linked = api.state.workouts.find((r) => String(r.WorkoutId) === String(wid));
   const withTarget = ex.filter((e) => e.verdict);
-  const okCount = withTarget.filter((e) => CENTRATO.has(e.verdict)).length;
+  const okCount = withTarget.filter((e) => e.verdict === "ok").length;
   const rows = ex.map((e) => {
     const key = e.step?.targetType?.workoutTargetTypeKey;
     const kind = key === "heart.rate.zone" ? "hr" : key === "cadence" ? "cadence" : "pace";
@@ -298,8 +297,8 @@ function compareView(laps, workout, sport, wid) {
       h("td", {}, h("span", { class: "dot" }), label),
       h("td", {}, planned),
       h("td", {}, done),
-      h("td", { class: `gc-verdict ${e.verdict || ""}`, title: e.verdict === "easy" ? "Più piano del previsto: in uno step tranquillo va bene" : "" },
-        e.verdict ? `${VERDICT[kind][e.verdict]}${e.verdict === "low" || e.verdict === "high" ? ` ${offText(e, sport)}`.trimEnd() : ""}` : ""));
+      h("td", { class: `gc-verdict ${e.verdict || ""}` },
+        e.verdict ? `${VERDICT[kind][e.verdict]}${e.verdict === "ok" ? "" : ` ${offText(e, sport)}`.trimEnd()}` : ""));
   });
   return h("section", { class: "gc-sec" },
     h("h3", {}, `Confronto con l'allenamento «${workout.workoutName || ""}»`),
