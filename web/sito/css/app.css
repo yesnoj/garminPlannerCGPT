@@ -1051,3 +1051,12 @@ button.check-item:hover { border-color: var(--accent); background: var(--accent-
   .coach-table td small { display: inline; margin-left: 4px; }
   .coach-out small { display: block !important; margin-left: 0 !important; }
 }
+
+/* inviti agli allievi */
+.coach-card.locked, .coach-card.locked:hover { cursor: default; border: 1px dashed var(--line-strong); }
+.invite-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.coach-consent { font-size: 13px; }
+.invite-main { max-width: 680px; }
+.invite-box { max-width: none; }
+.invite-box h1 { font: 700 28px/1.15 var(--display); margin: 0; overflow-wrap: anywhere; }
+.invite-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }

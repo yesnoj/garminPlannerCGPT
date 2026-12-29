@@ -96,6 +96,13 @@ const SCHEMA = [
      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, activity_date TEXT,
      created_at INTEGER NOT NULL, views INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL, data TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS shares_user ON shares(user_id, created_at)`,
+  // consenso dell'allievo a essere seguito nella scheda «Allievi» (uno per allenatore e utente Garmin)
+  // status: pending | accepted | declined | revoked; id è anche il codice segreto del link di invito
+  `CREATE TABLE IF NOT EXISTS coach_links (
+     id TEXT PRIMARY KEY, coach_id TEXT NOT NULL, garmin TEXT NOT NULL, garmin_name TEXT, athlete_name TEXT,
+     athlete_user_id TEXT, status TEXT NOT NULL, created_at INTEGER NOT NULL, answered_at INTEGER,
+     UNIQUE (coach_id, garmin))`,
+  `CREATE INDEX IF NOT EXISTS coach_links_athlete ON coach_links(athlete_user_id)`,
 ];
 
 let schemaReady = false;
@@ -134,7 +141,9 @@ async function startLogin(req, env) {
   const state = randomToken(24);
   const verifier = randomToken(48);
   const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-  const back = (url.searchParams.get("back") || "").startsWith("#") ? url.searchParams.get("back") : "";
+  // dopo l'accesso si torna a una scheda del sito (#...) o a un invito (/i/...), mai altrove
+  const wanted = url.searchParams.get("back") || "";
+  const back = wanted.startsWith("#") || /^\/i\/[\w-]{10,40}$/.test(wanted) ? wanted : "";
   const auth = new URL(google(env).auth);
   auth.search = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
@@ -153,7 +162,7 @@ async function startLogin(req, env) {
 }
 
 function backHome(origin, note, extraCookies = []) {
-  const h = new Headers({ location: `${origin}/${note}`, "cache-control": "no-store" });
+  const h = new Headers({ location: `${origin}/${note.replace(/^\//, "")}`, "cache-control": "no-store" });
   for (const c of extraCookies) h.append("set-cookie", c);
   h.append("set-cookie", setCookie(STATE_COOKIE, "", 0));
   return new Response(null, { status: 302, headers: h });
@@ -240,6 +249,24 @@ function planPayload(body) {
 }
 const cleanName = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);
 
+const INVITE_GONE = "Questo invito non esiste più: chi l'ha mandato l'ha ritirato o ne ha creato uno nuovo.";
+
+/** Quello che può vedere chi apre un invito. Dopo la risposta, i nomi li vedono solo le due persone coinvolte. */
+async function inviteInfo(env, id, user) {
+  const l = await env.DB.prepare(
+    `SELECT l.*, u.name AS coach, u.email AS coachEmail FROM coach_links l JOIN users u ON u.id = l.coach_id WHERE l.id = ?`).bind(id).first();
+  if (!l) return null;
+  const me = user ? { name: user.name, email: user.email } : null;
+  const own = Boolean(user && user.id === l.coach_id);
+  const mine = Boolean(user && user.id === l.athlete_user_id);
+  if (l.athlete_user_id && !own && !mine) return { taken: true, user: me };
+  return {
+    status: l.status, own, mine, user: me, answered_at: l.answered_at,
+    coach: l.coach || "Un allenatore", coachEmail: user ? l.coachEmail : null,
+    athlete: l.athlete_name || "", garminName: l.garmin_name || "",
+  };
+}
+
 async function ownPlan(env, user, id) {
   return env.DB.prepare("SELECT id, name, created_at, updated_at FROM plans WHERE id = ? AND user_id = ?").bind(id, user.id).first();
 }
@@ -289,11 +316,61 @@ async function api(req, env, path, user) {
        FROM plans p JOIN plan_versions v ON v.id = (SELECT MAX(id) FROM plan_versions WHERE plan_id = p.id)
        WHERE p.user_id = ? AND json_extract(v.data, '$.athlete.garmin') IS NOT NULL
        ORDER BY p.updated_at DESC`).bind(user.id).all();
+    const { results: links } = await env.DB.prepare(
+      `SELECT l.id, l.garmin, l.status, l.created_at, l.answered_at, u.name AS byName, u.email AS byEmail
+       FROM coach_links l LEFT JOIN users u ON u.id = l.athlete_user_id WHERE l.coach_id = ?`).bind(user.id).all();
     const parse = (x, d) => { try { return x ? JSON.parse(x) : d; } catch { return d; } };
     return json({ plans: results.map((r) => ({
       id: r.id, name: r.name, updated_at: r.updated_at, athlete: parse(r.athlete, null),
       workouts: parse(r.workouts, []), params: parse(r.params, []), usePrefix: r.usePrefix !== 0,
-    })) });
+    })), links });
+  }
+
+  // invito a un allievo: si crea da un proprio piano, da cui si legge chi è l'atleta
+  if (path === "/api/coach/invite" && method === "POST") {
+    const plan = await ownPlan(env, user, String(body?.planId || ""));
+    const row = plan && await env.DB.prepare(
+      "SELECT json_extract(data, '$.athlete') AS athlete FROM plan_versions WHERE plan_id = ? ORDER BY id DESC LIMIT 1").bind(plan.id).first();
+    const a = row?.athlete ? JSON.parse(row.athlete) : null;
+    if (!a?.garmin) return fail(400, "Nei dati dell'atleta di questo piano manca chi è su Garmin.");
+    const old = await env.DB.prepare("SELECT id, status FROM coach_links WHERE coach_id = ? AND garmin = ?").bind(user.id, a.garmin).first();
+    if (old && (old.status === "pending" || old.status === "accepted")) return json({ id: old.id, status: old.status });
+    const id = randomToken(16);
+    const name = [a.nome, a.cognome].filter(Boolean).join(" ") || a.garminNome || "";
+    // dopo un rifiuto o una revoca serve un invito nuovo: il vecchio link non vale più
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM coach_links WHERE coach_id = ? AND garmin = ?").bind(user.id, a.garmin),
+      env.DB.prepare(`INSERT INTO coach_links (id, coach_id, garmin, garmin_name, athlete_name, status, created_at)
+        VALUES (?, ?, ?, ?, ?, 'pending', ?)`).bind(id, user.id, a.garmin, a.garminNome || "", name, now()),
+    ]);
+    return json({ id, status: "pending" }, 201);
+  }
+  // l'allenatore ritira l'invito o smette di seguire l'allievo
+  if ((m = /^\/api\/coach\/links\/([\w-]{10,40})$/.exec(path)) && method === "DELETE") {
+    await env.DB.prepare("DELETE FROM coach_links WHERE id = ? AND coach_id = ?").bind(m[1], user.id).run();
+    return json({ deleted: true });
+  }
+
+  // lato allievo: chi mi segue, risposta a un invito e revoca
+  if (path === "/api/followers" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT l.id, l.status, l.answered_at, l.garmin_name, u.name AS coach, u.email AS coachEmail
+       FROM coach_links l JOIN users u ON u.id = l.coach_id
+       WHERE l.athlete_user_id = ? AND l.status = 'accepted' ORDER BY l.answered_at DESC`).bind(user.id).all();
+    return json({ followers: results });
+  }
+  if ((m = /^\/api\/invite\/([\w-]{10,40})$/.exec(path)) && method === "POST") {
+    if (typeof body?.accept !== "boolean") return fail(400, "Risposta non valida.");
+    const link = await env.DB.prepare("SELECT coach_id FROM coach_links WHERE id = ?").bind(m[1]).first();
+    if (!link) return fail(404, INVITE_GONE);
+    if (link.coach_id === user.id) return fail(403, "È un tuo invito: deve rispondere l'allievo, con il suo account.");
+    // risponde solo chi ha risposto la prima volta (o chiunque abbia il link, se nessuno l'ha ancora fatto)
+    const r = await env.DB.prepare(
+      `UPDATE coach_links SET athlete_user_id = ?1, answered_at = ?2,
+         status = CASE WHEN ?3 = 1 THEN 'accepted' WHEN status IN ('accepted', 'revoked') THEN 'revoked' ELSE 'declined' END
+       WHERE id = ?4 AND (athlete_user_id IS NULL OR athlete_user_id = ?1)`).bind(user.id, now(), body.accept ? 1 : 0, m[1]).run();
+    if (!r.meta.changes) return fail(403, "A questo invito ha già risposto un altro account.");
+    return json(await inviteInfo(env, m[1], user));
   }
 
   if (path === "/api/plans" && method === "POST") {
@@ -390,6 +467,7 @@ async function api(req, env, path, user) {
       env.DB.prepare("DELETE FROM plan_versions WHERE plan_id IN (SELECT id FROM plans WHERE user_id = ?)").bind(user.id),
       env.DB.prepare("DELETE FROM plans WHERE user_id = ?").bind(user.id),
       env.DB.prepare("DELETE FROM shares WHERE user_id = ?").bind(user.id),
+      env.DB.prepare("DELETE FROM coach_links WHERE coach_id = ?1 OR athlete_user_id = ?1").bind(user.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
       env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
     ]);
@@ -409,6 +487,8 @@ export default {
     const path = url.pathname;
     // pagina di un report condiviso: /r/<id> mostra report.html (che poi legge /api/share/<id>)
     if (path.startsWith("/r/")) return reportPage(req, env, url);
+    // invito di un allenatore: /i/<codice> mostra invito.html
+    if (path.startsWith("/i/")) return invitePage(req, env, url);
     if (!path.startsWith("/api/") && !path.startsWith("/auth/")) return env.ASSETS.fetch(req);
 
     if (path === "/api/version") {
@@ -432,6 +512,13 @@ export default {
       if (!row) return fail(404, "Questo report non esiste più: chi l'ha condiviso l'ha disattivato.");
       await env.DB.prepare("UPDATE shares SET views = views + 1 WHERE id = ?").bind(sm[1]).run();
       return json({ title: row.title, created_at: row.created_at, data: JSON.parse(row.data) }, 200, { "x-robots-tag": "noindex" });
+    }
+
+    // invito: si legge anche prima di accedere, per sapere chi lo manda
+    if ((sm = /^\/api\/invite\/([\w-]{10,40})$/.exec(path)) && req.method === "GET") {
+      await ensureSchema(env.DB);
+      const info = await inviteInfo(env, sm[1], await currentUser(req, env));
+      return info ? json(info, 200, { "x-robots-tag": "noindex" }) : fail(404, INVITE_GONE);
     }
 
     // le richieste che cambiano qualcosa devono venire da questo sito
@@ -490,7 +577,6 @@ export function shareDescription(r) {
 }
 
 async function reportPage(req, env, url) {
-  const page = await env.ASSETS.fetch(new Request(new URL("/report", url), req));
   const id = (/^\/r\/([\w-]{10,40})/.exec(url.pathname) || [])[1];
   let title = "Report non disponibile";
   let desc = "Questo report non esiste più: chi l'ha condiviso l'ha disattivato.";
@@ -505,6 +591,27 @@ async function reportPage(req, env, url) {
       if (r) { title = r.title || "Allenamento"; desc = shareDescription(r); }
     }
   } catch { /* la pagina si apre comunque e il report lo carica lo script */ }
+  return withPreview(req, env, url, "/report", title, desc);
+}
+
+async function invitePage(req, env, url) {
+  const id = (/^\/i\/([\w-]{10,40})/.exec(url.pathname) || [])[1];
+  let title = "Invito non disponibile";
+  let desc = INVITE_GONE;
+  try {
+    if (id && configured(env)) {
+      await ensureSchema(env.DB);
+      const l = await inviteInfo(env, id, null);
+      if (l?.taken) { title = "Invito di un allenatore"; desc = "A questo invito è già stata data una risposta."; }
+      else if (l) { title = `${l.coach} vuole seguire i tuoi allenamenti`; desc = "Apri il link per leggere cosa vedrà e scegliere se accettare."; }
+    }
+  } catch { /* la pagina si apre comunque e l'invito lo carica lo script */ }
+  return withPreview(req, env, url, "/invito", title, desc);
+}
+
+/** Una pagina del sito con titolo e descrizione per l'anteprima del link. */
+async function withPreview(req, env, url, file, title, desc) {
+  const page = await env.ASSETS.fetch(new Request(new URL(file, url), req));
   const image = new URL("/og-image.png", url).href;
   const tags = `
   <meta property="og:type" content="article">

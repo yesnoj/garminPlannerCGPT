@@ -11,7 +11,7 @@
     "directory": "./sito",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/auth/*", "/r/*"]
+    "run_worker_first": ["/api/*", "/auth/*", "/r/*", "/i/*"]
   },
   // Database degli account e dei piani online (le tabelle le crea il Worker al primo uso).
   // Il segreto GOOGLE_CLIENT_SECRET sta nelle impostazioni del Worker su Cloudflare (Variabili e segreti).

@@ -4,9 +4,14 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.9.0";
+export const VERSION = "2.10.0";
 
 export const CHANGES = [
+  { version: "2.10.0", date: "2026-12-29", notes: [
+    "Allievi: serve il loro consenso. Premi «Invita», mandi il link e l'allievo accetta o rifiuta con il suo account; finché non accetta non vedi i suoi allenamenti.",
+    "L'allievo può revocare quando vuole da «Chi mi segue» nel menu dell'account, o dal link dell'invito. Anche l'allenatore può ritirare l'invito o smettere di seguire.",
+    "Pagina «Privacy e dati» aggiornata con inviti e report condivisi.",
+  ] },
   { version: "2.9.0", date: "2026-12-29", notes: [
     "Nuova scheda «Allievi» per chi prepara i piani: una scheda per atleta con la settimana giorno per giorno, gli allenamenti fatti nelle ultime 4 settimane, i km, l'ultima attività e le cose da guardare.",
     "Clic su un atleta: previsto e fatto settimana per settimana, quanti step ha centrato e il dettaglio di ogni attività confrontata con il tuo piano.",

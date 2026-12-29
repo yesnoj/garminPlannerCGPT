@@ -121,6 +121,7 @@ async function accountMenu(e) {
     "-",
     { label: "I miei piani", action: openPlans },
     { label: "I miei link condivisi", action: openShares },
+    { label: "Chi mi segue", action: openFollowers },
     { label: ctx.state.cloud ? "Salva una nuova versione" : "Salva online", action: () => saveOnline(true) },
     "-",
     { label: "Privacy e dati", action: () => window.open("/privacy", "_blank", "noopener") },
@@ -448,13 +449,13 @@ export async function shareActivity(data) {
   }
 }
 
-async function showLink(url) {
+async function showLink(url, note = "Chi lo apre vede il report completo in sola lettura e sceglie quali grafici guardare. La mappa non mostra i primi e gli ultimi 300 m. Puoi disattivarlo quando vuoi da «I miei link condivisi», nel menu del tuo account.") {
   const { h } = ctx;
   const box = h("span", { class: "share-url" },
-    h("input", { type: "text", readonly: true, value: url, "aria-label": "Link del report", onfocus: (e) => e.target.select() }));
+    h("input", { type: "text", readonly: true, value: url, "aria-label": "Link da copiare", onfocus: (e) => e.target.select() }));
   const ok = await confirmDialog({
     title: "Link pronto",
-    text: [box, "Chi lo apre vede il report completo in sola lettura e sceglie quali grafici guardare. La mappa non mostra i primi e gli ultimi 300 m. Puoi disattivarlo quando vuoi da «I miei link condivisi», nel menu del tuo account."],
+    text: [box, note],
     ok: "Copia il link", cancel: "Chiudi",
   });
   if (!ok) return;
@@ -512,8 +513,53 @@ export const accountState = () => ({ enabled: acc.enabled, user: acc.user });
 
 /** I piani salvati online con l'atleta collegato a Garmin (ultima versione). */
 export async function coachPlans() {
-  const { plans } = await call("GET", "/api/coach");
-  return plans || [];
+  const { plans, links } = await call("GET", "/api/coach");
+  return { plans: plans || [], links: links || [] };
+}
+
+const inviteUrl = (id) => `${location.origin}/i/${id}`;
+
+/** Crea (o riprende) l'invito per l'atleta di un piano e ne mostra il link. Ritorna { id, status }. */
+export async function inviteAthlete(planId, name) {
+  const r = await call("POST", "/api/coach/invite", { planId });
+  if (r.status === "pending") {
+    await showLink(inviteUrl(r.id), `Mandalo a ${name}. Lo apre anche dal telefono, legge cosa vedrai e sceglie se accettare. Finché non accetta non vedi i suoi allenamenti.`);
+  }
+  return r;
+}
+
+/** Ritira un invito o smette di seguire un allievo. */
+export const removeCoachLink = (id) => call("DELETE", `/api/coach/links/${id}`);
+
+/** Lato allievo: gli allenatori a cui ha dato il consenso, con la revoca. */
+async function openFollowers() {
+  const { h } = ctx;
+  const d = dialog();
+  d.onclose = null;
+  const body = h("div", { class: "plans-body" }, h("p", { class: "muted" }, "Carico…"));
+  d.replaceChildren(
+    h("header", { class: "plans-head" },
+      h("div", {}, h("h2", { id: "plans-title" }, "Chi mi segue"),
+        h("p", { class: "muted" }, "Gli allenatori a cui hai dato il consenso di vedere qui i tuoi allenamenti. Chi ti segue su Garmin si gestisce da Garmin Connect.")),
+      h("button", { type: "button", class: "btn ghost small", onclick: () => d.close() }, "Chiudi")),
+    body);
+  if (!d.open) d.showModal();
+  try {
+    const { followers } = await call("GET", "/api/followers");
+    if (!followers.length) { body.replaceChildren(h("p", { class: "plans-empty" }, "Nessuno. Se un allenatore ti manda un invito, lo accetti o lo rifiuti dal suo link.")); return; }
+    body.replaceChildren(h("ul", { class: "plans-list" }, ...followers.map((f) => h("li", { class: "plans-item" },
+      h("div", { class: "plans-info" }, h("b", {}, f.coach || f.coachEmail),
+        h("span", { class: "muted" }, `${f.coachEmail || ""}, consenso dato ${fmtWhen(f.answered_at)}`)),
+      h("div", { class: "plans-actions" },
+        h("button", { type: "button", class: "btn small ghost danger", onclick: async (e) => {
+          const b = e.currentTarget;
+          if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Conferma: revoca"; return; }
+          try { await call("POST", `/api/invite/${f.id}`, { accept: false }); ctx.toast("Consenso revocato."); } catch (err) { ctx.toast(err.message); }
+          openFollowers();
+        } }, "Revoca"))))));
+  } catch (e) {
+    body.replaceChildren(h("p", { class: "gc-error" }, `Non riesco a leggere l'elenco: ${e.message}`));
+  }
 }
 
 /** Apre nell'editor un piano salvato online. */

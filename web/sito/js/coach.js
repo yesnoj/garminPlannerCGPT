@@ -1,6 +1,9 @@
 /*
  * Scheda «Allievi»: come vanno gli atleti che segui.
  *
+ * Serve il consenso dell'allievo: riceve un link di invito, lo accetta con il suo account e può
+ * revocarlo. Finché non c'è il consenso le sue attività non vengono nemmeno chieste a Garmin.
+ *
  * Gli allievi sono i piani salvati online in cui, nei dati dell'atleta, hai scelto chi è su Garmin.
  * Le attività si leggono al momento dal tuo Garmin Connect (quelle che l'atleta rende visibili ai
  * follower), tramite l'estensione: sul nostro server non si salva niente dei suoi allenamenti.
@@ -11,7 +14,8 @@ import { executedSteps, speedText } from "./garmin-data.js";
 import { call } from "./garmin.js";
 import { showAthleteActivity } from "./garmin-detail.js";
 import { garminConn, extAtLeast, COACH_VERSION, userActivities, connect } from "./garmin-panel.js";
-import { accountState, coachPlans, openPlanById } from "./account.js";
+import { accountState, coachPlans, openPlanById, inviteAthlete, removeCoachLink } from "./account.js";
+import { confirmDialog } from "./dialog.js";
 import { matchPlan, athleteStats, athleteAlerts, simpleActivity, sportBase, ymd, addDays, mondayOf, parseYmd } from "./coach-data.js";
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +39,8 @@ export function initCoach(context) {
 /** La scheda è stata aperta. */
 export function coachShown() {
   S.shown = true;
-  maybeLoad();
+  // a ogni apertura si rilegge chi ha dato il consenso: una revoca vale subito
+  if (blocker()) render(); else load();
 }
 export function coachHidden() { S.shown = false; }
 
@@ -76,7 +81,8 @@ async function load(force = false) {
   if (force) checks.clear();
   render();
   try {
-    const plans = await coachPlans();
+    const { plans, links } = await coachPlans();
+    const consent = new Map(links.map((l) => [l.garmin, l]));
     const byId = new Map();
     for (const p of plans) {
       const a = p.athlete || {};
@@ -84,7 +90,8 @@ async function load(force = false) {
       if (!byId.has(a.garmin)) {
         byId.set(a.garmin, {
           id: a.garmin, name: [a.nome, a.cognome].filter(Boolean).join(" ") || a.garminNome || a.garmin,
-          garminName: a.garminNome || "", goal: a.obiettivo || "", race: a.gara || "", plans: [], planned: [], acts: [], error: "", loading: true,
+          garminName: a.garminNome || "", goal: a.obiettivo || "", race: a.gara || "", plans: [], planned: [], acts: [], error: "",
+          link: consent.get(a.garmin) || null, loading: consent.get(a.garmin)?.status === "accepted",
         });
       }
       const ath = byId.get(a.garmin);
@@ -100,6 +107,7 @@ async function load(force = false) {
     render();
     const since = addDays(mondayOf(today()), -7 * WEEKS_BACK);
     for (const ath of S.athletes) {
+      if (!allowed(ath)) continue;
       try {
         const list = await userActivities(ath.id, 80);
         ath.acts = list.map(simpleActivity).filter((x) => x.date >= since);
@@ -117,6 +125,7 @@ async function load(force = false) {
 }
 
 const today = () => ymd(new Date());
+const allowed = (ath) => ath.link?.status === "accepted";
 
 /** Perché non si vedono le attività di un allievo. */
 async function notVisibleReason(e) {
@@ -176,7 +185,7 @@ function render() {
   const busy = S.athletes.some((a) => a.loading);
   note.textContent = busy ? "Leggo le attività da Garmin Connect…" : S.loadedAt ? `Aggiornato alle ${new Date(S.loadedAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : "";
   if (!S.athletes.length) { box.replaceChildren(emptyState()); return; }
-  const open = S.athletes.find((a) => a.id === S.open);
+  const open = S.athletes.find((a) => a.id === S.open && allowed(a));
   box.replaceChildren(open ? athletePage(open) : overview());
 }
 
@@ -187,21 +196,63 @@ function emptyState() {
     h("ol", { class: "coach-steps" },
       h("li", {}, "Su Garmin Connect segui l'atleta e fatti seguire; lui deve rendere le sue attività visibili ai follower."),
       h("li", {}, "Apri il suo piano, premi il nome dell'atleta in alto e in «L'atleta su Garmin» sceglilo dall'elenco."),
-      h("li", {}, "Salva il piano online: l'atleta compare qui.")));
+      h("li", {}, "Salva il piano online: l'atleta compare qui."),
+      h("li", {}, "Premi «Invita» e mandagli il link: quando accetta vedi i suoi allenamenti.")));
 }
+
+// --- consenso ---
+
+const CONSENT = {
+  none: "Per vedere i suoi allenamenti serve il suo consenso: mandagli un invito.",
+  pending: "In attesa: non ha ancora risposto all'invito.",
+  declined: "Ha rifiutato l'invito.",
+  revoked: "Ha revocato il consenso.",
+};
+
+/** Scheda di un allievo che non ha (ancora) dato il consenso. */
+function consentCard(ath) {
+  const st = ath.link?.status || "none";
+  return h("div", { class: "coach-card locked" }, cardHead(ath),
+    h("p", { class: `coach-alert ${st === "pending" ? "warn" : ""}` }, CONSENT[st]),
+    h("div", { class: "invite-actions" },
+      h("button", { type: "button", class: `btn small ${st === "pending" ? "ghost" : "primary"}`, onclick: () => invite(ath) },
+        st === "pending" ? "Mostra il link" : st === "none" ? "Invita" : "Manda un nuovo invito"),
+      st === "pending" ? h("button", { type: "button", class: "btn small ghost danger", onclick: () => unlink(ath) }, "Ritira l'invito") : null));
+}
+
+async function invite(ath) {
+  try {
+    await inviteAthlete(ath.plans[0].id, ath.name);
+    load();
+  } catch (e) { ctx.toast(`Non riesco a creare l'invito: ${e.message}`); }
+}
+
+async function unlink(ath) {
+  const following = allowed(ath);
+  const ok = await confirmDialog({
+    title: following ? `Smettere di seguire ${ath.name}?` : "Ritirare l'invito?",
+    text: [following ? "Non vedrai più i suoi allenamenti qui. Il piano resta; per seguirlo di nuovo servirà un nuovo invito." : "Il link che hai mandato non funzionerà più."],
+    ok: following ? "Smetti di seguire" : "Ritira l'invito", danger: true,
+  });
+  if (!ok) return;
+  try { await removeCoachLink(ath.link.id); S.open = null; load(); } catch (e) { ctx.toast(e.message); }
+}
+
+const cardHead = (ath) => h("div", { class: "coach-card-head" },
+  h("span", { class: "coach-avatar", "aria-hidden": "true" }, initials(ath.name)),
+  h("span", { class: "coach-who" }, h("strong", {}, ath.name), h("small", { class: "muted" }, [ath.goal, ath.race && `gara ${shortDate(ath.race)}`].filter(Boolean).join(", ") || ath.plans.map((p) => p.name).join(", "))));
 
 // --- panoramica: una scheda per allievo ---
 
 function overview() {
   const t = today();
   return h("div", { class: "coach-grid" }, S.athletes.map((ath) => {
+    if (!allowed(ath)) return consentCard(ath);
     const items = matchPlan(ath.planned, ath.acts, t);
     const st = athleteStats(items, t);
     const alerts = ath.loading || ath.error ? [] : athleteAlerts(st);
     return h("button", { type: "button", class: "coach-card", onclick: () => { S.open = ath.id; render(); window.scrollTo(0, 0); } },
-      h("div", { class: "coach-card-head" },
-        h("span", { class: "coach-avatar", "aria-hidden": "true" }, initials(ath.name)),
-        h("span", { class: "coach-who" }, h("strong", {}, ath.name), h("small", { class: "muted" }, [ath.goal, ath.race && `gara ${shortDate(ath.race)}`].filter(Boolean).join(", ") || ath.plans.map((p) => p.name).join(", ")))),
+      cardHead(ath),
       weekStrip(items, st.week0, t),
       ath.loading ? h("p", { class: "muted coach-line" }, "Leggo le attività…")
         : ath.error ? h("p", { class: "coach-alert bad" }, ath.error)
@@ -246,9 +297,11 @@ function athletePage(ath) {
     h("button", { type: "button", class: "btn small ghost", onclick: () => { S.open = null; render(); } }, "‹ Tutti gli allievi"),
     h("div", { class: "coach-who" },
       h("h3", {}, ath.name),
-      h("p", { class: "muted" }, [ath.garminName && ath.garminName !== ath.name ? `su Garmin: ${ath.garminName}` : "", ath.goal, ath.race && `gara ${shortDate(ath.race)}`].filter(Boolean).join(", "))),
+      h("p", { class: "muted" }, [ath.garminName && ath.garminName !== ath.name ? `su Garmin: ${ath.garminName}` : "", ath.goal, ath.race && `gara ${shortDate(ath.race)}`].filter(Boolean).join(", ")),
+      h("p", { class: "muted coach-consent" }, `Consenso dato il ${new Date(ath.link.answered_at).toLocaleDateString("it-IT")} da ${ath.link.byEmail || ath.link.byName || "un account"}`)),
     h("span", { class: "spacer" }),
-    h("button", { type: "button", class: "btn small ghost", title: `Apri «${ath.plans[0].name}» nell'editor`, onclick: () => openPlan(ath.plans[0].id) }, "Apri il piano"));
+    h("button", { type: "button", class: "btn small ghost", title: `Apri «${ath.plans[0].name}» nell'editor`, onclick: () => openPlan(ath.plans[0].id) }, "Apri il piano"),
+    h("button", { type: "button", class: "btn small ghost danger", onclick: () => unlink(ath) }, "Smetti di seguire"));
   if (ath.loading) return h("div", {}, head, h("p", { class: "muted" }, "Leggo le attività…"));
   if (ath.error) return h("div", {}, head, h("p", { class: "coach-alert bad" }, ath.error));
   const alerts = athleteAlerts(st);
