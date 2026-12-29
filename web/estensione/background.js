@@ -17,7 +17,7 @@ let closeTimer = null;
 
 const isId = (v) => /^\d{1,20}$/.test(String(v));
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
-const isUser = (v) => /^[\w.-]{1,64}$/.test(String(v)); // nome utente Garmin (spesso un codice tipo uuid)
+const isUser = (v) => /^[\w.-]{1,64}$/.test(String(v)) && /\w/.test(String(v)); // nome utente Garmin (spesso un codice tipo uuid)
 const intIn = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi;
 
 /**

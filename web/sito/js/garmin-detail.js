@@ -362,12 +362,19 @@ const dist = (a, b) => {
  * Prepara i dati da condividere: solo le sezioni e i parametri scelti, grafici alleggeriti
  * (al massimo ~1500 punti) e, per la privacy, niente posizioni entro `hideM` metri da partenza e arrivo.
  */
+/** Copia senza coordinate: riepilogo e giri di Garmin contengono il punto esatto di partenza e di arrivo. */
+function withoutGeo(v) {
+  if (Array.isArray(v)) return v.map(withoutGeo);
+  if (!v || typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v).filter(([k]) => !/latitude|longitude/i.test(k)).map(([k, x]) => [k, withoutGeo(x)]));
+}
+
 export function buildShareData(data, choice) {
   const out = {
     v: 1, title: choice.title || data.title, date: data.date, sport: data.sport, sportBase: data.sportBase,
-    location: choice.location ? data.location : "", summary: data.summary,
+    location: choice.location ? data.location : "", summary: withoutGeo(data.summary),
     include: { compare: Boolean(choice.compare && data.workout), laps: Boolean(choice.laps), charts: Boolean(choice.charts && choice.metrics.length), map: Boolean(choice.map) },
-    laps: choice.laps || choice.compare ? data.laps : [],
+    laps: choice.laps || choice.compare ? withoutGeo(data.laps) : [],
     wid: choice.compare && data.workout ? data.wid : null,
     workout: choice.compare ? data.workout : null,
     metrics: choice.metrics, shown: choice.shown,
@@ -379,6 +386,8 @@ export function buildShareData(data, choice) {
   if (out.include.map && data.poly?.length > 1) {
     out.poly = data.poly.filter((p) => !nearEnds([p.lat, p.lon])).map((p) => ({ lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) }));
     if (out.poly.length < 2) { out.poly = []; out.include.map = false; }
+  } else {
+    out.include.map = false; // senza percorso non si sa dove sono partenza e arrivo: niente posizioni nemmeno nei grafici
   }
   if ((out.include.charts || out.include.map) && data.details) {
     const keep = new Set(["sumDuration", "sumElapsedDuration"]);

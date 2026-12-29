@@ -49,7 +49,8 @@ export function mergeCoachPlan(mine, coach, today, seed = []) {
   const seeds = new Set(seed.filter((r) => s(r.WorkoutId)));
   const rows = coach.map((c) => {
     const row = {};
-    for (const [k, v] of Object.entries(c)) if (!k.startsWith("_") && !GARMIN_KEYS.includes(k)) row[k] = v;
+    // solo colonne vere: niente nomi che in JavaScript hanno un significato speciale
+    for (const [k, v] of Object.entries(c)) if (!k.startsWith("_") && !GARMIN_KEYS.includes(k) && !["constructor", "prototype"].includes(k)) row[k] = v;
     for (const k of GARMIN_KEYS) if (!k.startsWith("_")) row[k] = "";
     row._coachDate = s(c.Date);
     const o = match.get(c);

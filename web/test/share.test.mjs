@@ -42,3 +42,23 @@ test("anteprima del link: descrizione come nel riepilogo del sito", async () => 
   assert.equal(shareDescription({ sport: "cycling", date: "2026-12-20", distance: 42000, duration: 5400 }), "Bici, domenica 20 dicembre 2026. 42,0 km in 1:30:00 (28,0 km/h).");
   assert.equal(shareDescription({}), "Report di un allenamento condiviso con Garmin Planner.");
 });
+
+test("condivisione: niente coordinate di partenza e arrivo in riepilogo e giri", async () => {
+  const { scrubShare } = await import("../src/worker.js");
+  const geo = { startLatitude: 44.6, startLongitude: 10.9, endLatitude: 44.61, endLongitude: 10.91 };
+  const d2 = { ...data, summary: { distance: 2000, ...geo }, laps: [{ distance: 1000, ...geo, lengthDTOs: [{ startLatitude: 1 }] }] };
+  const out = buildShareData(d2, { compare: false, laps: true, charts: true, map: true, location: true, metrics: ["pace"], shown: ["pace"] });
+  assert.ok(!/latitude|longitude/i.test(JSON.stringify([out.summary, out.laps])));
+  assert.equal(out.summary.distance, 2000);
+  assert.equal(d2.summary.startLatitude, 44.6); // l'originale non si tocca
+  // senza percorso: niente mappa e niente posizioni nei grafici
+  const noPoly = buildShareData({ ...data, poly: [] }, { laps: false, charts: true, map: true, metrics: ["pace"], shown: [] });
+  assert.equal(noPoly.include.map, false);
+  assert.ok(!noPoly.details.metricDescriptors.some((x) => /Latitude|Longitude/.test(x.key)));
+  // il server le toglie anche dai report vecchi o mandati da altri programmi
+  const old = { summary: { distance: 5, ...geo }, laps: [{ ...geo, a: 1 }], poly: [{ lat: 1, lon: 2 }], details: { metricDescriptors: [{ key: "directLatitude" }] } };
+  assert.equal(scrubShare(old), true);
+  assert.deepEqual([old.summary, old.laps], [{ distance: 5 }, [{ a: 1 }]]);
+  assert.equal(old.poly.length, 1);
+  assert.equal(scrubShare(old), false);
+});

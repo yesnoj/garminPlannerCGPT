@@ -4,9 +4,15 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.12.0";
+export const VERSION = "2.13.0";
 
 export const CHANGES = [
+  { version: "2.13.0", date: "2026-12-29", notes: [
+    "Sicurezza dei link condivisi: nei dati del report non ci sono più le coordinate esatte di partenza e arrivo (sono state tolte anche dai link già creati).",
+    "Libreria che legge gli Excel aggiornata a una versione senza difetti di sicurezza noti.",
+    "Chi rifiuta un invito non mostra più nome ed email all'allenatore; se l'allenatore elimina un piano inviato, sparisce dai piani ricevuti dell'allievo.",
+    "Server più robusto: limite al numero di richieste, limiti di dimensione chiari, errori sempre leggibili, protezioni aggiuntive del browser.",
+  ] },
   { version: "2.12.0", date: "2026-12-29", notes: [
     "Allenatori: «Invia il piano» lo manda all'allievo direttamente dal sito. L'Excel resta, come sempre.",
     "Allievi: il piano dell'allenatore compare in alto appena entri; lo apri e con «Carica su Garmin» finisce nel tuo calendario.",

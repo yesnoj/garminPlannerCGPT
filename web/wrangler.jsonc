@@ -24,6 +24,12 @@
   },
   // Data e identificativo di ogni pubblicazione (mostrati accanto al numero di versione del sito)
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  // Limite di richieste per indirizzo, in ogni sede di Cloudflare: RL_API per /api e /auth,
+  // RL_PUBLIC (più stretto) per le pagine e le letture che non chiedono l'accesso (report condivisi, inviti, login).
+  "ratelimits": [
+    { "name": "RL_API", "namespace_id": "519118", "simple": { "limit": 300, "period": 60 } },
+    { "name": "RL_PUBLIC", "namespace_id": "519119", "simple": { "limit": 60, "period": 60 } }
+  ],
   "routes": [
     { "pattern": "garminplanner.frankprochilo.com", "custom_domain": true }
   ]

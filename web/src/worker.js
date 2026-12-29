@@ -16,12 +16,15 @@
 const SESSION_COOKIE = "__Host-gp_session";
 const STATE_COOKIE = "__Host-gp_oauth";
 const SESSION_DAYS = 60;
-const MAX_PLAN_BYTES = 4 * 1024 * 1024; // un piano (anche con il file Excel originale) sta ben sotto
+// Il database (D1) non accetta righe oltre 2 MB: i limiti stanno sotto, così chi li supera riceve un messaggio chiaro
+const MAX_PLAN_BYTES = 1_900_000; // un piano (anche con il file Excel originale) sta ben sotto
+const MAX_BODY_BYTES = 2_600_000; // richieste più grandi non si leggono nemmeno
+const MAX_USER_BYTES = 250 * 1024 * 1024; // spazio online di un account (piani con tutte le versioni)
 const MAX_PLANS = 300;
 const MAX_VERSIONS = 100; // per piano: le più vecchie si tolgono
-const VERSION_WINDOW_MS = 30 * 60 * 1000;
-const MAX_SHARE_BYTES = 3 * 1024 * 1024; // report di un'attività (grafici già alleggeriti dal sito)
-const MAX_SHARES = 500; // modifiche entro 30 minuti aggiornano la stessa versione
+const VERSION_WINDOW_MS = 30 * 60 * 1000; // modifiche entro 30 minuti aggiornano la stessa versione
+const MAX_SHARE_BYTES = 1_900_000; // report di un'attività (grafici già alleggeriti dal sito)
+const MAX_SHARES = 500;
 
 const GOOGLE = {
   auth: "https://accounts.google.com/o/oauth2/v2/auth",
@@ -35,7 +38,10 @@ const GOOGLE = {
 
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {
   status,
-  headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra },
+  headers: {
+    "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff",
+    "strict-transport-security": "max-age=31536000; includeSubDomains", ...extra,
+  },
 });
 const fail = (status, error) => json({ error }, status);
 
@@ -52,9 +58,74 @@ function cookies(req) {
   const out = {};
   for (const part of (req.headers.get("cookie") || "").split(";")) {
     const i = part.indexOf("=");
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    // un cookie scritto male (anche di altri) non deve far fallire la richiesta
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* ignorato */ }
   }
   return out;
+}
+
+/** Corpo JSON di una richiesta, letto fino a MAX_BODY_BYTES: TOO_BIG se è più grande, null se non è JSON. */
+const TOO_BIG = Symbol("troppo grande");
+async function readJson(req) {
+  if (Number(req.headers.get("content-length")) > MAX_BODY_BYTES) return TOO_BIG;
+  const reader = req.body?.getReader();
+  if (!reader) return null;
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_BODY_BYTES) { await reader.cancel().catch(() => {}); return TOO_BIG; }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) { all.set(c, at); at += c.length; }
+  try { return JSON.parse(new TextDecoder().decode(all)); } catch { return null; }
+}
+
+/**
+ * Limite di richieste per indirizzo (binding RL_API e RL_PUBLIC in wrangler.jsonc).
+ * Senza binding, o se il contatore non risponde, la richiesta passa.
+ */
+async function tooMany(env, req, kind) {
+  const rl = kind === "public" ? env.RL_PUBLIC : env.RL_API;
+  if (!rl) return false;
+  try {
+    const { success } = await rl.limit({ key: `${kind}:${req.headers.get("cf-connecting-ip") || "?"}` });
+    return !success;
+  } catch { return false; }
+}
+const SLOW_DOWN = "Troppe richieste in poco tempo: riprova tra un minuto.";
+
+/**
+ * Toglie da riepilogo e giri di un report le coordinate (Garmin ci mette il punto esatto di partenza e
+ * arrivo): nel report il percorso c'è già, senza i primi e gli ultimi 300 m. Ritorna true se ha tolto qualcosa.
+ */
+export function scrubShare(data) {
+  let changed = false;
+  const walk = (v, depth) => {
+    if (!v || typeof v !== "object" || depth > 8) return;
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    for (const k of Object.keys(v)) {
+      if (/latitude|longitude/i.test(k)) { delete v[k]; changed = true; } else walk(v[k], depth + 1);
+    }
+  };
+  walk(data?.summary, 0);
+  walk(data?.laps, 0);
+  return changed;
+}
+
+/** true la prima volta che un indirizzo apre un report in un'ora: le visite ripetute non scrivono nel database. */
+async function firstView(req, id) {
+  try {
+    const key = new Request(`https://views.garminplanner.invalid/${id}/${await sha256(req.headers.get("cf-connecting-ip") || "?")}`);
+    if (await caches.default.match(key)) return false;
+    await caches.default.put(key, new Response("1", { headers: { "cache-control": "public, max-age=3600" } }));
+  } catch { /* senza cache si conta comunque */ }
+  return true;
 }
 const setCookie = (name, value, maxAge) =>
   `${name}=${encodeURIComponent(value)}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
@@ -148,8 +219,7 @@ async function startLogin(req, env) {
   const verifier = randomToken(48);
   const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   // dopo l'accesso si torna a una scheda del sito (#...) o a un invito (/i/...), mai altrove
-  const wanted = url.searchParams.get("back") || "";
-  const back = wanted.startsWith("#") || /^\/i\/[\w-]{10,40}$/.test(wanted) ? wanted : "";
+  const back = safeBack(url.searchParams.get("back"));
   const auth = new URL(google(env).auth);
   auth.search = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
@@ -166,6 +236,8 @@ async function startLogin(req, env) {
     headers: { location: auth.toString(), "set-cookie": setCookie(STATE_COOKIE, JSON.stringify({ state, verifier, back }), 600), "cache-control": "no-store" },
   });
 }
+
+const safeBack = (wanted) => (/^#[\w-]{1,40}$/.test(String(wanted || "")) || /^\/i\/[\w-]{10,40}$/.test(String(wanted || "")) ? String(wanted) : "");
 
 function backHome(origin, note, extraCookies = []) {
   const h = new Headers({ location: `${origin}/${note.replace(/^\//, "")}`, "cache-control": "no-store" });
@@ -202,7 +274,7 @@ async function finishLogin(req, env) {
     return backHome(url.origin, "#accesso-fallito");
   }
   const okIss = env.DEV_GOOGLE_ISSUER ? claims.iss === env.DEV_GOOGLE_ISSUER : GOOGLE.issuers.includes(claims.iss);
-  if (!okIss || claims.aud !== env.GOOGLE_CLIENT_ID || !claims.sub || claims.exp * 1000 < now() || claims.email_verified === false) {
+  if (!okIss || claims.aud !== env.GOOGLE_CLIENT_ID || !claims.sub || !(claims.exp * 1000 > now()) || claims.email_verified === false) {
     return backHome(url.origin, "#accesso-fallito");
   }
 
@@ -223,7 +295,7 @@ async function finishLogin(req, env) {
     env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
       .bind(await sha256(token), userId, t, t + SESSION_DAYS * 86400000),
   ]);
-  return backHome(url.origin, saved.back || "#accesso-ok", [setCookie(SESSION_COOKIE, token, SESSION_DAYS * 86400)]);
+  return backHome(url.origin, safeBack(saved.back) || "#accesso-ok", [setCookie(SESSION_COOKIE, token, SESSION_DAYS * 86400)]);
 }
 
 // ------------------------------------------------------------
@@ -297,10 +369,10 @@ async function ownPlan(env, user, id) {
   return env.DB.prepare("SELECT id, name, created_at, updated_at FROM plans WHERE id = ? AND user_id = ?").bind(id, user.id).first();
 }
 
-async function saveVersion(env, planId, data, forceNew) {
+async function saveVersion(env, user, planId, data, forceNew) {
   const text = JSON.stringify(data);
   const bytes = new TextEncoder().encode(text).length;
-  if (bytes > MAX_PLAN_BYTES) return { error: "Il piano è troppo grande per essere salvato online." };
+  if (bytes > MAX_PLAN_BYTES) return { error: "Il piano è troppo grande per essere salvato online (succede con file Excel molto pesanti)." };
   const t = now();
   const last = await env.DB.prepare("SELECT id, created_at FROM plan_versions WHERE plan_id = ? ORDER BY id DESC LIMIT 1").bind(planId).first();
   let versionId;
@@ -309,6 +381,9 @@ async function saveVersion(env, planId, data, forceNew) {
       .bind(text, bytes, data.workouts.length, t, last.id).run();
     versionId = last.id;
   } else {
+    const used = await env.DB.prepare(
+      "SELECT COALESCE(SUM(v.bytes), 0) AS n FROM plan_versions v JOIN plans p ON p.id = v.plan_id WHERE p.user_id = ?").bind(user.id).first("n");
+    if (used + bytes > MAX_USER_BYTES) return { error: "Lo spazio online del tuo account è pieno: elimina qualche piano che non ti serve più." };
     const r = await env.DB.prepare("INSERT INTO plan_versions (plan_id, created_at, updated_at, workouts, bytes, data) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(planId, t, t, data.workouts.length, bytes, text).run();
     versionId = r.meta.last_row_id;
@@ -321,7 +396,8 @@ async function saveVersion(env, planId, data, forceNew) {
 
 async function api(req, env, path, user) {
   const method = req.method;
-  const body = method === "POST" || method === "PUT" ? await req.json().catch(() => null) : null;
+  const body = method === "POST" || method === "PUT" ? await readJson(req) : null;
+  if (body === TOO_BIG) return fail(413, "Richiesta troppo grande.");
   let m;
 
   if (path === "/api/plans" && method === "GET") {
@@ -343,7 +419,9 @@ async function api(req, env, path, user) {
        WHERE p.user_id = ? AND json_extract(v.data, '$.athlete.garmin') IS NOT NULL
        ORDER BY p.updated_at DESC`).bind(user.id).all();
     const { results: links } = await env.DB.prepare(
-      `SELECT l.id, l.garmin, l.status, l.created_at, l.answered_at, u.name AS byName, u.email AS byEmail
+      // chi ha risposto si vede solo se ha accettato: chi rifiuta non rivela il suo account
+      `SELECT l.id, l.garmin, l.status, l.created_at, l.answered_at,
+              CASE WHEN l.status = 'accepted' THEN u.name END AS byName, CASE WHEN l.status = 'accepted' THEN u.email END AS byEmail
        FROM coach_links l LEFT JOIN users u ON u.id = l.athlete_user_id WHERE l.coach_id = ?`).bind(user.id).all();
     const parse = (x, d) => { try { return x ? JSON.parse(x) : d; } catch { return d; } };
     const { results: sends } = await env.DB.prepare(
@@ -406,11 +484,13 @@ async function api(req, env, path, user) {
     const out = sendable(d);
     if (!out.workouts.length) return fail(400, "Il piano è vuoto.");
     const { garmin, garminNome, note, ...athlete } = d.athlete;
+    const payload = JSON.stringify({ ...out, athlete });
+    if (new TextEncoder().encode(payload).length > MAX_PLAN_BYTES) return fail(413, "Il piano è troppo grande per essere inviato.");
     const t = now();
     await env.DB.prepare(
       `INSERT INTO coach_sends (id, link_id, plan_id, name, data, sig, workouts, sent_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
        ON CONFLICT (link_id, plan_id) DO UPDATE SET name = ?4, data = ?5, sig = ?6, workouts = ?7, sent_at = ?8`)
-      .bind(randomToken(16), link.id, plan.id, plan.name, JSON.stringify({ ...out, athlete }), await planSig(d), out.workouts.length, t).run();
+      .bind(randomToken(16), link.id, plan.id, plan.name, payload, await planSig(d), out.workouts.length, t).run();
     return json({ sent_at: t, workouts: out.workouts.length }, 201);
   }
 
@@ -479,7 +559,7 @@ async function api(req, env, path, user) {
     const id = crypto.randomUUID();
     const t = now();
     await env.DB.prepare("INSERT INTO plans (id, user_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").bind(id, user.id, name, t, t).run();
-    const v = await saveVersion(env, id, data, true);
+    const v = await saveVersion(env, user, id, data, true);
     if (v.error) { await env.DB.prepare("DELETE FROM plans WHERE id = ?").bind(id).run(); return fail(413, v.error); }
     return json({ id, name, ...v }, 201);
   }
@@ -501,7 +581,7 @@ async function api(req, env, path, user) {
       if (body?.data !== undefined) {
         const data = planPayload(body);
         if (!data) return fail(400, "Dati del piano non validi.");
-        const v = await saveVersion(env, plan.id, data, Boolean(body.newVersion));
+        const v = await saveVersion(env, user, plan.id, data, Boolean(body.newVersion));
         if (v.error) return fail(413, v.error);
         return json({ id: plan.id, ...v });
       }
@@ -510,6 +590,9 @@ async function api(req, env, path, user) {
     if (method === "DELETE") {
       await env.DB.batch([
         env.DB.prepare("DELETE FROM plan_versions WHERE plan_id = ?").bind(plan.id),
+        // se era stato mandato a un allievo, sparisce dai suoi piani ricevuti (la sua copia resta sua)
+        env.DB.prepare("DELETE FROM coach_sends WHERE plan_id = ?").bind(plan.id),
+        env.DB.prepare("UPDATE coach_sends SET athlete_plan_id = NULL WHERE athlete_plan_id = ?").bind(plan.id),
         env.DB.prepare("DELETE FROM plans WHERE id = ?").bind(plan.id),
       ]);
       return json({ deleted: true });
@@ -541,7 +624,8 @@ async function api(req, env, path, user) {
   if (path === "/api/shares" && method === "POST") {
     const title = cleanName(body?.title);
     const data = body?.data;
-    if (!title || !data || typeof data !== "object") return fail(400, "Mancano il titolo o i dati del report.");
+    if (!title || !data || typeof data !== "object" || Array.isArray(data)) return fail(400, "Mancano il titolo o i dati del report.");
+    scrubShare(data);
     const text = JSON.stringify(data);
     const bytes = new TextEncoder().encode(text).length;
     if (bytes > MAX_SHARE_BYTES) return fail(413, "Il report è troppo grande: togli qualche parametro dei grafici.");
@@ -581,13 +665,32 @@ async function api(req, env, path, user) {
 
 export default {
   async fetch(req, env) {
+    try {
+      return await handle(req, env);
+    } catch (e) {
+      // un errore imprevisto (database, dati rovinati) diventa una risposta leggibile, senza dettagli
+      console.error("errore", new URL(req.url).pathname, e?.stack || e);
+      const path = new URL(req.url).pathname;
+      return path.startsWith("/api/") ? fail(500, "Errore del server: riprova tra poco.") : new Response("Errore del server: riprova tra poco.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    }
+  },
+};
+
+async function handle(req, env) {
+  {
     const url = new URL(req.url);
     const path = url.pathname;
+    const isPublic = path.startsWith("/r/") || path.startsWith("/i/") || path.startsWith("/api/share/") || path.startsWith("/auth/google")
+      || (path.startsWith("/api/invite/") && req.method === "GET");
+    if (isPublic && await tooMany(env, req, "public")) {
+      return path.startsWith("/api/") ? fail(429, SLOW_DOWN) : new Response(SLOW_DOWN, { status: 429, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "retry-after": "60" } });
+    }
     // pagina di un report condiviso: /r/<id> mostra report.html (che poi legge /api/share/<id>)
     if (path.startsWith("/r/")) return reportPage(req, env, url);
     // invito di un allenatore: /i/<codice> mostra invito.html
     if (path.startsWith("/i/")) return invitePage(req, env, url);
     if (!path.startsWith("/api/") && !path.startsWith("/auth/")) return env.ASSETS.fetch(req);
+    if (await tooMany(env, req, "api")) return fail(429, SLOW_DOWN);
 
     if (path === "/api/version") {
       // quando è stata pubblicata la versione del sito che risponde (si aggiorna a ogni push)
@@ -608,8 +711,11 @@ export default {
       await ensureSchema(env.DB);
       const row = await env.DB.prepare("SELECT title, created_at, data FROM shares WHERE id = ?").bind(sm[1]).first();
       if (!row) return fail(404, "Questo report non esiste più: chi l'ha condiviso l'ha disattivato.");
-      await env.DB.prepare("UPDATE shares SET views = views + 1 WHERE id = ?").bind(sm[1]).run();
-      return json({ title: row.title, created_at: row.created_at, data: JSON.parse(row.data) }, 200, { "x-robots-tag": "noindex" });
+      const data = JSON.parse(row.data);
+      // i report creati prima della 2.13 avevano nei dati le coordinate di partenza e arrivo: si tolgono, anche dal database
+      if (scrubShare(data)) await env.DB.prepare("UPDATE shares SET data = ? WHERE id = ?").bind(JSON.stringify(data), sm[1]).run();
+      if (await firstView(req, sm[1])) await env.DB.prepare("UPDATE shares SET views = views + 1 WHERE id = ?").bind(sm[1]).run();
+      return json({ title: row.title, created_at: row.created_at, data }, 200, { "x-robots-tag": "noindex" });
     }
 
     // invito: si legge anche prima di accedere, per sapere chi lo manda
@@ -634,8 +740,8 @@ export default {
     if (!user) return fail(401, "Accedi per usare i piani online.");
     if (path.startsWith("/api/")) return api(req, env, path, user);
     return fail(404, "Richiesta sconosciuta.");
-  },
-};
+  }
+}
 
 // ------------------------------------------------------------
 // Pagina del report condiviso con titolo e descrizione per l'anteprima dei link (WhatsApp, Telegram, Mail…)
@@ -709,7 +815,8 @@ async function invitePage(req, env, url) {
 
 /** Una pagina del sito con titolo e descrizione per l'anteprima del link. */
 async function withPreview(req, env, url, file, title, desc) {
-  const page = await env.ASSETS.fetch(new Request(new URL(file, url), req));
+  // richiesta pulita (niente «If-None-Match»): la pagina cambia a seconda del link, non si riusa una copia vecchia
+  const page = await env.ASSETS.fetch(new Request(new URL(file, url), { method: "GET", headers: { accept: req.headers.get("accept") || "text/html" } }));
   const image = new URL("/og-image.png", url).href;
   const tags = `
   <meta property="og:type" content="article">
@@ -722,10 +829,17 @@ async function withPreview(req, env, url, file, title, desc) {
   <meta property="og:image:height" content="512">
   <meta name="description" content="${esc(desc)}">
   <meta name="twitter:card" content="summary">`;
-  return new HTMLRewriter()
+  const out = new HTMLRewriter()
     .on("title", { element(el) { el.setInnerContent(`${title} · Garmin Planner`); } })
     .on("head", { element(el) { el.append(tags, { html: true }); } })
     .transform(page);
+  // link personali: non si conservano nelle cache e non finiscono nei motori di ricerca
+  const res = new Response(out.body, out);
+  res.headers.set("cache-control", "private, no-store");
+  res.headers.set("x-robots-tag", "noindex, nofollow");
+  res.headers.delete("etag");
+  res.headers.delete("last-modified");
+  return res;
 }
 
 function esc(s) {

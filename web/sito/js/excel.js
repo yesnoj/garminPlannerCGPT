@@ -91,6 +91,7 @@ function sheetRows(ws, raw) {
 /** Legge un file .xlsx. Ritorna { workouts, params, workbook, sheetName }. */
 export async function readPlan(file) {
   const XLSX = window.XLSX;
+  if (file.size > 15 * 1024 * 1024) throw new Error("il file supera i 15 MB: non sembra un piano di allenamento");
   const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
   const sheetName = wb.SheetNames.find((n) => n.toLowerCase() === "workouts");
   if (!sheetName) {
