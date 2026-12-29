@@ -254,6 +254,35 @@ async function loadMonth() {
     renderCalendar();
     renderSide();
   }
+  enrichActivities();
+}
+
+let monthDone = null; // riepilogo del mese mostrato: previsti, fatti, saltati
+
+/** Conta, per i giorni del mese fino a oggi, quanti allenamenti previsti sono stati fatti. */
+function countMonth(garmin, plan, today) {
+  if (!cal.items || locked()) return null;
+  const c = { planned: 0, exact: 0, loose: 0, missed: 0 };
+  const days = new Date(cal.y, cal.m + 1, 0).getDate();
+  for (let d = 1; d <= days; d++) {
+    const key = iso(cal.y, cal.m, d);
+    if (key > today) break;
+    const gItems = garmin.get(key) || [];
+    const wItems = gItems.filter((i) => i.itemType === "workout");
+    const rowsHere = (plan.get(key) || []).filter((r) => !wItems.some((it) => linkedRow(it) === r));
+    const planned = [
+      ...wItems.map((it) => { const r = linkedRow(it); return { key: `w${it.id}`, wid: idOf(it.workoutId), sport: r ? mapSportType(r).sportTypeKey : null }; }),
+      ...rowsHere.map((r) => ({ key: r, wid: idOf(r.WorkoutId), sport: mapSportType(r).sportTypeKey })),
+    ];
+    const m = matchDay(key, planned, gItems.filter((i) => i.itemType === "activity"), today);
+    for (const p of planned) {
+      const r = m.byPlan.get(p.key);
+      if (key === today && !r) continue; // oggi: c'è ancora tempo
+      c.planned++;
+      if (r) c[r.status]++;
+    }
+  }
+  return c;
 }
 
 function moveMonth(delta) {
@@ -361,6 +390,84 @@ function planRowsByDate() {
   return map;
 }
 
+// ------------------------------------------------------------
+// Previsto e fatto: quale attività corrisponde a quale allenamento
+// ------------------------------------------------------------
+
+const ACT_KEY = "garmin-planner:attivita";
+// per ogni attività: con quale allenamento è stata fatta sull'orologio e che sport è (dai dettagli Garmin)
+const actInfo = new Map(Object.entries((() => { try { return JSON.parse(localStorage.getItem(ACT_KEY)) || {}; } catch { return {}; } })()));
+let actLoading = false;
+
+export function sportOfType(k) {
+  const t = String(k ?? "").toLowerCase();
+  if (!t) return null;
+  if (/swim/.test(t)) return "swimming";
+  if (/cycl|bik|ride|spin/.test(t)) return "cycling";
+  if (/run|treadmill|track/.test(t)) return "running";
+  return t;
+}
+
+/** Legge (una volta sola per attività) a quale allenamento è legata ogni attività del mese. */
+async function enrichActivities() {
+  if (actLoading || !cal.items || conn.status !== "ok") return;
+  const todo = cal.items.filter((i) => i.itemType === "activity" && !actInfo.has(idOf(i.id)));
+  if (!todo.length) return;
+  actLoading = true;
+  try {
+    for (const a of todo) {
+      try {
+        const d = await call("getActivity", { activityId: a.id });
+        actInfo.set(idOf(a.id), { wid: idOf(d?.metadataDTO?.associatedWorkoutId), sport: sportOfType(d?.activityTypeDTO?.typeKey) });
+      } catch (e) {
+        if (e.login) break; // non più collegati: si riprova la prossima volta
+      }
+    }
+    try { localStorage.setItem(ACT_KEY, JSON.stringify(Object.fromEntries([...actInfo].slice(-800)))); } catch { /* pieno */ }
+  } finally {
+    actLoading = false;
+    renderCalendar();
+    renderSide();
+  }
+}
+
+/**
+ * Per un giorno: a ogni allenamento previsto la sua attività.
+ *   exact  = fatta con quell'allenamento sull'orologio
+ *   loose  = attività dello stesso sport, lo stesso giorno (allenamento non avviato dall'orologio)
+ *   missed = giorno passato e nessuna attività
+ * planned: [{ key, wid, sport }]; acts: elementi «activity» del calendario.
+ * Ritorna { byPlan: Map(key -> { status, act }), byAct: Map(actId -> { key, status }) }.
+ */
+export function matchDay(dateKey, planned, acts, today, info = actInfo) {
+  const byPlan = new Map();
+  const byAct = new Map();
+  const used = new Set();
+  for (const p of planned) {
+    if (!p.wid) continue;
+    const a = acts.find((x) => !used.has(idOf(x.id)) && info.get(idOf(x.id))?.wid === p.wid);
+    if (a) { used.add(idOf(a.id)); byPlan.set(p.key, { status: "exact", act: a }); byAct.set(idOf(a.id), { key: p.key, status: "exact" }); }
+  }
+  for (const p of planned) {
+    if (byPlan.has(p.key) || dateKey > today) continue;
+    const a = acts.find((x) => {
+      if (used.has(idOf(x.id))) return false;
+      const s = info.get(idOf(x.id))?.sport;
+      return !s || !p.sport || s === p.sport;
+    });
+    if (a) { used.add(idOf(a.id)); byPlan.set(p.key, { status: "loose", act: a }); byAct.set(idOf(a.id), { key: p.key, status: "loose" }); }
+    else if (dateKey < today) byPlan.set(p.key, { status: "missed", act: null });
+  }
+  return { byPlan, byAct };
+}
+
+const DONE_TEXT = {
+  exact: (a) => `Fatto: «${a.title}»${activityText(a) ? `, ${activityText(a)}` : ""} (con l'allenamento sull'orologio)`,
+  loose: (a) => `Fatto lo stesso giorno: «${a.title}»${activityText(a) ? `, ${activityText(a)}` : ""} (senza avviare l'allenamento sull'orologio)`,
+  missed: () => "Non risulta fatto: quel giorno non c'è un'attività",
+};
+const DONE_MARK = { exact: "✓", loose: "✓", missed: "✗" };
+
 function activityText(a) {
   const bits = [];
   if (a.distance) bits.push(fmtKm(a.distance / 100)); // Garmin: centimetri
@@ -396,10 +503,21 @@ function renderCalendar() {
       h("span", { class: "gc-num" }, String(d.getDate())));
     const gItems = garmin.get(key) || [];
     const shownRows = new Set();
+    // cosa era previsto quel giorno (allenamenti su Garmin e del piano) e quale attività gli corrisponde
+    const wItems = gItems.filter((i) => i.itemType === "workout");
+    const rowsHere = (plan.get(key) || []).filter((r) => !wItems.some((it) => linkedRow(it) === r));
+    const planned = locked() ? [] : [
+      ...wItems.map((it) => { const r = linkedRow(it); return { key: `w${it.id}`, wid: idOf(it.workoutId), sport: it.sportTypeKey ? sportOfType(it.sportTypeKey) : r ? mapSportType(r).sportTypeKey : null, title: it.title }; }),
+      ...rowsHere.map((r) => ({ key: r, wid: idOf(r.WorkoutId), sport: mapSportType(r).sportTypeKey, title: r.Description })),
+    ];
+    const match = matchDay(key, planned, gItems.filter((i) => i.itemType === "activity"), today);
+    const doneOf = (k) => match.byPlan.get(k);
     for (const it of gItems.filter((i) => i.itemType === "activity")) {
+      const m = match.byAct.get(idOf(it.id));
+      const forTitle = m ? planned.find((p) => p.key === m.key)?.title : null;
       cell.append(h("button", {
-        type: "button", class: `gc-item activity${isSel(it) ? " sel" : ""}`,
-        title: `${it.title}${activityText(it) ? `\n${activityText(it)}` : ""}`,
+        type: "button", class: `gc-item activity${m ? ` matched ${m.status}` : ""}${isSel(it) ? " sel" : ""}`,
+        title: `${it.title}${activityText(it) ? `\n${activityText(it)}` : ""}${forTitle ? `\n${m.status === "exact" ? "Fatta con l'allenamento" : "Corrisponde a"} «${forTitle}»` : ""}`,
         onclick: () => pick({ kind: "garmin", item: it }),
         oncontextmenu: (e) => calMenu(e, { kind: "garmin", item: it }),
       }, h("span", { class: "gc-tick", "aria-hidden": "true" }, "✓"), it.title));
@@ -408,30 +526,33 @@ function renderCalendar() {
       const row = linkedRow(it);
       if (row) shownRows.add(row);
       const changed = row && rowGarminState(row) === "changed";
+      const done = doneOf(`w${it.id}`);
       cell.append(h("button", {
-        type: "button", class: `gc-item workout${row ? " mine" : ""}${changed ? " changed" : ""}${it.pending ? " pending" : ""}${isSel(it) ? " sel" : ""}`,
-        title: `${it.title}\nProgrammato su Garmin${row ? ", dal tuo piano" : ""}${changed ? " (modificato: da aggiornare)" : ""}\nTrascinalo su un altro giorno per spostarlo`,
+        type: "button", class: `gc-item workout${row ? " mine" : ""}${changed ? " changed" : ""}${it.pending ? " pending" : ""}${done ? ` done-${done.status}` : ""}${isSel(it) ? " sel" : ""}`,
+        title: `${it.title}\nProgrammato su Garmin${row ? ", dal tuo piano" : ""}${changed ? " (modificato: da aggiornare)" : ""}${done ? `\n${DONE_TEXT[done.status](done.act)}` : ""}\nTrascinalo su un altro giorno per spostarlo`,
         onclick: () => pick({ kind: "garmin", item: it }),
         onpointerdown: (e) => calPress(e, { kind: "garmin", item: it }),
         oncontextmenu: (e) => calMenu(e, { kind: "garmin", item: it }),
-      }, it.title));
+      }, done ? h("span", { class: `gc-done ${done.status}`, "aria-hidden": "true" }, DONE_MARK[done.status]) : "", it.title));
     }
     for (const row of plan.get(key) || []) {
       if (shownRows.has(row)) continue;
       // se il calendario Garmin del mese è caricato e l'allenamento non c'è, va (ri)pianificato
       const st = rowGarminState(row);
       const missing = Boolean(cal.items) && !out && (st === "ok" || st === "unknown");
+      const done = cal.items ? doneOf(row) : null;
       cell.append(h("button", {
-        type: "button", class: `gc-item plan ${missing ? "unscheduled" : st}${selected?.row === row ? " sel" : ""}`,
-        title: `${row.Description || "(senza nome)"}\nDal piano: ${missing ? "non è nel calendario Garmin" : STATE_TEXT[st]}\nTrascinalo su un altro giorno per cambiare la data`,
+        type: "button", class: `gc-item plan ${missing ? "unscheduled" : st}${done ? ` done-${done.status}` : ""}${selected?.row === row ? " sel" : ""}`,
+        title: `${row.Description || "(senza nome)"}\nDal piano: ${missing ? "non è nel calendario Garmin" : STATE_TEXT[st]}${done ? `\n${DONE_TEXT[done.status](done.act)}` : ""}\nTrascinalo su un altro giorno per cambiare la data`,
         onclick: () => pick({ kind: "plan", row }),
         onpointerdown: (e) => calPress(e, { kind: "plan", row }),
         oncontextmenu: (e) => calMenu(e, { kind: "plan", row }),
-      }, String(row.Description || "(senza nome)")));
+      }, done ? h("span", { class: `gc-done ${done.status}`, "aria-hidden": "true" }, DONE_MARK[done.status]) : "", String(row.Description || "(senza nome)")));
     }
     grid.append(cell);
   }
 
+  monthDone = countMonth(garmin, plan, today);
   $("gc-cal-note").textContent = conn.status !== "ok"
     ? "Senza collegamento vedi solo gli allenamenti del piano (trascinali per cambiare data)."
     : cal.loading ? "Carico il calendario Garmin…" : cal.error || "";
@@ -546,6 +667,20 @@ function renderSide(label = null) {
       h("button", { type: "button", class: "btn primary", onclick: () => ctx.exportExcel() }, "Esporta Excel per l'atleta")));
     side.append(h("p", { class: "muted gc-hint" }, "Trascina gli allenamenti del piano per cambiarne la data; tasto destro per eliminarli o duplicarli."));
     return;
+  }
+
+  // --- previsto e fatto nel mese mostrato ---
+  if (monthDone?.planned) {
+    const md = monthDone;
+    const monthName = new Date(cal.y, cal.m, 1).toLocaleDateString("it-IT", { month: "long" });
+    side.append(h("div", { class: "gc-card gc-done-card" },
+      h("h3", {}, `Fatto a ${monthName}`),
+      h("p", { class: "gc-done-big" }, `${md.exact + md.loose} su ${md.planned}`),
+      h("ul", { class: "gc-done-list" },
+        h("li", {}, h("span", { class: "gc-done exact" }, "✓"), ` ${md.exact} con l'allenamento sull'orologio`),
+        md.loose ? h("li", {}, h("span", { class: "gc-done loose" }, "✓"), ` ${md.loose} fatti lo stesso giorno, senza avviarlo sull'orologio`) : "",
+        md.missed ? h("li", {}, h("span", { class: "gc-done missed" }, "✗"), ` ${md.missed} non fatti`) : ""),
+      actLoading ? h("p", { class: "muted" }, "Controllo le attività del mese…") : ""));
   }
 
   // --- riepilogo del piano ---

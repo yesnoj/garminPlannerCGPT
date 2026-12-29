@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.5.0";
+export const VERSION = "2.6.0";
 
 export const CHANGES = [
+  { version: "2.6.0", date: "2026-12-29", notes: [
+    "Calendario: per ogni allenamento previsto si vede se è stato fatto (✓ verde con l'allenamento sull'orologio, ✓ arancione se lo stesso giorno c'è un'attività dello stesso sport, ✗ se non risulta fatto).",
+    "Riquadro «Fatto a …» con quanti allenamenti del mese hai fatto su quelli previsti.",
+  ] },
   { version: "2.5.0", date: "2026-12-29", notes: [
     "Guida a passi numerati con indice: modello o piano nuovo, step, zone e Parametri, collegare Garmin, caricare e aggiornare, piani per gli atleti.",
     "Nuova sezione della Guida su caricare, aggiornare e controllare gli allenamenti.",
