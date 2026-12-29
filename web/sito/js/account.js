@@ -441,32 +441,23 @@ export async function shareActivity(data) {
   });
   try {
     const r = await call("POST", "/api/shares", { title: data.title, date: data.date, data: payload });
-    await showLink(shareUrl(r.id), data.title);
+    await showLink(shareUrl(r.id));
   } catch (e) {
     ctx.toast(`Non riesco a creare il link: ${e.message}`);
   }
 }
 
-async function showLink(url, title) {
+async function showLink(url) {
   const { h } = ctx;
-  const canShare = typeof navigator.share === "function";
-  const copy = async (e) => {
-    try { await navigator.clipboard.writeText(url); e.currentTarget.textContent = "Copiato ✓"; } catch { ctx.toast(url); }
-  };
   const box = h("span", { class: "share-url" },
-    h("input", { type: "text", readonly: true, value: url, "aria-label": "Link del report", onfocus: (e) => e.target.select() }),
-    canShare ? h("button", { type: "button", class: "btn small ghost", onclick: copy }, "Copia") : null);
+    h("input", { type: "text", readonly: true, value: url, "aria-label": "Link del report", onfocus: (e) => e.target.select() }));
   const ok = await confirmDialog({
     title: "Link pronto",
     text: [box, "Chi lo apre vede il report completo in sola lettura e sceglie quali grafici guardare. La mappa non mostra i primi e gli ultimi 300 m. Puoi disattivarlo quando vuoi da «I miei link condivisi», nel menu del tuo account."],
-    ok: canShare ? "Condividi…" : "Copia il link", cancel: "Chiudi",
+    ok: "Copia il link", cancel: "Chiudi",
   });
   if (!ok) return;
-  if (canShare) {
-    try { await navigator.share({ title, text: `${title} (Garmin Planner)`, url }); } catch { /* annullato */ }
-  } else {
-    try { await navigator.clipboard.writeText(url); ctx.toast("Link copiato: incollalo dove vuoi."); } catch { ctx.toast(url); }
-  }
+  try { await navigator.clipboard.writeText(url); ctx.toast("Link copiato: incollalo dove vuoi."); } catch { ctx.toast(url); }
 }
 
 async function openShares() {
