@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Garmin Planner – Garmin Connect",
   "short_name": "Garmin Planner",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Collega garminplanner.frankprochilo.com al tuo Garmin Connect: calendario, dettagli di allenamenti e attività, caricamento e pianificazione, attività degli allievi che ti seguono, con l'accesso che hai già fatto su connect.garmin.com.",
   "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
   "action": { "default_title": "Garmin Planner", "default_icon": { "16": "icon16.png", "48": "icon48.png" } },

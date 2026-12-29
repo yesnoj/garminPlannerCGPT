@@ -4,9 +4,10 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.10.1";
+export const VERSION = "2.11.0";
 
 export const CHANGES = [
+  { version: "2.11.0", date: "2026-12-29", notes: ["Nuova icona: un quadrante diviso negli step dell'allenamento, nel sito, nella scheda del browser, nell'anteprima dei link condivisi e nell'estensione (1.3.1, cambia solo l'icona)."] },
   { version: "2.10.1", date: "2026-12-29", notes: ["Barra in alto: tutto allineato sulla stessa linea e stato del salvataggio più corto (nuvoletta e «Salvato»). L'ora la vedi passandoci sopra; con un clic si apre «I miei piani»."] },
   { version: "2.10.0", date: "2026-12-29", notes: [
     "Allievi: serve il loro consenso. Premi «Invita», mandi il link e l'allievo accetta o rifiuta con il suo account; finché non accetta non vedi i suoi allenamenti.",
