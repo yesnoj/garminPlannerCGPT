@@ -14,7 +14,8 @@ import { executedSteps, speedText } from "./garmin-data.js";
 import { call } from "./garmin.js";
 import { showAthleteActivity } from "./garmin-detail.js";
 import { garminConn, extAtLeast, COACH_VERSION, userActivities, connect } from "./garmin-panel.js";
-import { accountState, coachPlans, openPlanById, inviteAthlete, removeCoachLink } from "./account.js";
+import { accountState, coachPlans, openPlanById, inviteAthlete, removeCoachLink, sendToAthlete } from "./account.js";
+import { coachKey } from "./coach-plan.js";
 import { confirmDialog } from "./dialog.js";
 import { matchPlan, athleteStats, athleteAlerts, simpleActivity, sportBase, ymd, addDays, mondayOf, parseYmd } from "./coach-data.js";
 
@@ -95,7 +96,7 @@ async function load(force = false) {
         });
       }
       const ath = byId.get(a.garmin);
-      if (!ath.plans.some((x) => x.name === p.name)) ath.plans.push({ id: p.id, name: p.name }); // dal più recente
+      if (!ath.plans.some((x) => x.name === p.name)) ath.plans.push({ id: p.id, name: p.name, sent: p.sent || null }); // dal più recente
       // lo stesso allenamento in due piani (es. una copia del piano): conta una volta sola
       for (const x of plannedFrom(p)) {
         if (!ath.planned.some((y) => y.date === x.date && y.sport === x.sport && y.title === x.title && y.steps === x.steps)) ath.planned.push(x);
@@ -153,7 +154,7 @@ function plannedFrom(plan) {
     let sport = null;
     try { sport = sportBase(mapSportType(row).sportTypeKey); } catch { sport = null; }
     out.push({
-      key: `${plan.id}:${i}`, planId: plan.id, date: m[1], sport, workout, steps: String(row.Steps),
+      key: `${plan.id}:${i}`, planId: plan.id, date: m[1], sport, workout, steps: String(row.Steps), sent: plan.sent || null, coachKey: coachKey(row),
       title: String(row.Description || workout?.workoutName || "Allenamento"),
       seconds: est.seconds, meters: est.meters,
     });
@@ -209,6 +210,27 @@ const CONSENT = {
   revoked: "Ha revocato il consenso.",
 };
 
+// --- invio del piano ---
+
+/** A che punto è l'ultimo invio dei piani di un allievo: { level, text } o null. */
+function sendState(ath, t) {
+  const sent = ath.plans.filter((p) => p.sent);
+  if (!sent.length) return null;
+  const last = sent.sort((a, b) => b.sent.at - a.sent.at)[0];
+  const s = last.sent;
+  const day = new Date(s.at).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+  if (s.changed) return { level: "warn", text: `Hai modificato «${last.name}» dopo l'invio del ${day}: rimandalo.` };
+  if (!s.received_at || s.received_at < s.at) return { level: "", text: `Piano inviato il ${day}: non l'ha ancora aperto.` };
+  const due = ath.planned.filter((x) => x.planId === last.id && x.date >= t);
+  const on = due.filter((x) => s.loaded?.includes(x.coachKey)).length;
+  if (!due.length) return { level: "", text: `Piano inviato il ${day} e aperto.` };
+  return { level: on < due.length ? "warn" : "", text: on < due.length ? `Su Garmin ha ${on} allenamenti su ${due.length} da oggi in poi.` : `Ha su Garmin tutti gli allenamenti da oggi in poi (${due.length}).` };
+}
+
+const sendLine = (ath) => { const s = sendState(ath, today()); return s ? h("p", { class: `coach-alert ${s.level}` }, s.text) : null; };
+
+async function send(ath) { if (await sendToAthlete(ath.plans, ath.name)) load(); }
+
 /** Scheda di un allievo che non ha (ancora) dato il consenso. */
 function consentCard(ath) {
   const st = ath.link?.status || "none";
@@ -261,7 +283,8 @@ function overview() {
             stat("Ultime 4 settimane", st.rate28 === null ? "–" : `${Math.round(st.rate28 * 100)}%`, st.total28 ? `${st.done28} su ${st.total28}` : ""),
             stat("Volume settimana", st.weekMeters ? fmtKm(st.weekMeters) : fmtDuration(st.weekSeconds), st.weekPlannedMeters ? `previsti ~${fmtKm(st.weekPlannedMeters)}` : ""),
             stat("Ultima attività", st.lastAct ? agoText(st.daysSinceLast) : "–", st.lastAct ? actLine(st.lastAct) : "")),
-      alerts.length ? h("ul", { class: "coach-alerts" }, alerts.map((a) => h("li", { class: `coach-alert ${a.level}` }, a.text))) : null);
+      alerts.length ? h("ul", { class: "coach-alerts" }, alerts.map((a) => h("li", { class: `coach-alert ${a.level}` }, a.text))) : null,
+      sendLine(ath));
   }));
 }
 
@@ -300,6 +323,7 @@ function athletePage(ath) {
       h("p", { class: "muted" }, [ath.garminName && ath.garminName !== ath.name ? `su Garmin: ${ath.garminName}` : "", ath.goal, ath.race && `gara ${shortDate(ath.race)}`].filter(Boolean).join(", ")),
       h("p", { class: "muted coach-consent" }, `Consenso dato il ${new Date(ath.link.answered_at).toLocaleDateString("it-IT")} da ${ath.link.byEmail || ath.link.byName || "un account"}`)),
     h("span", { class: "spacer" }),
+    h("button", { type: "button", class: "btn small primary", title: "L'allievo lo trova sul sito e lo carica sul suo Garmin", onclick: () => send(ath) }, "Invia il piano"),
     h("button", { type: "button", class: "btn small ghost", title: `Apri «${ath.plans[0].name}» nell'editor`, onclick: () => openPlan(ath.plans[0].id) }, "Apri il piano"),
     h("button", { type: "button", class: "btn small ghost danger", onclick: () => unlink(ath) }, "Smetti di seguire"));
   if (ath.loading) return h("div", {}, head, h("p", { class: "muted" }, "Leggo le attività…"));
@@ -309,7 +333,7 @@ function athletePage(ath) {
   const nextWeek = addDays(st.week0, 7);
   if (items.some((i) => i.date >= nextWeek && i.date < addDays(nextWeek, 7))) weeks.push(nextWeek);
   for (let w = 0; w <= WEEKS_BACK; w++) weeks.push(addDays(st.week0, -7 * w));
-  const page = h("div", { class: "coach-page" }, head,
+  const page = h("div", { class: "coach-page" }, head, sendLine(ath),
     alerts.length ? h("ul", { class: "coach-alerts" }, alerts.map((a) => h("li", { class: `coach-alert ${a.level}` }, a.text))) : null,
     ...weeks.map((w0) => weekTable(ath, items.filter((i) => i.date >= w0 && i.date <= addDays(w0, 6)), w0, st.week0, t)));
   loadChecks(ath, items);
@@ -358,6 +382,12 @@ function outcome(i) {
   let extra = null;
   if (c && c !== "err" && c.total) extra = h("small", { class: c.ok === c.total ? "ok" : "warn" }, `${c.ok} su ${c.total} step centrati`);
   else if (c === undefined && i.status === "done" && i.plan?.workout) extra = h("small", { class: "muted" }, "…");
+  if ((i.status === "today" || i.status === "todo") && i.plan?.sent) {
+    const s = i.plan.sent;
+    const opened = s.received_at && s.received_at >= s.at;
+    extra = !opened ? h("small", { class: "muted" }, "ultimo invio non aperto")
+      : s.loaded?.includes(i.plan.coachKey) ? h("small", { class: "ok" }, "su Garmin") : h("small", { class: "muted" }, "non ancora su Garmin");
+  }
   return h("span", { class: "coach-out" }, base, ` ${text}`, extra);
 }
 

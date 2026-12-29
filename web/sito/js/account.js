@@ -7,6 +7,7 @@
  */
 
 import { confirmDialog, formDialog } from "./dialog.js";
+import { mergeCoachPlan, coachKey } from "./coach-plan.js";
 import { availableMetrics, shownMetrics, buildShareData } from "./garmin-detail.js";
 
 let ctx = null; // { state, h, toast, flush, snapshot(), load(data, cloud) }
@@ -82,6 +83,8 @@ export async function initAccount(context) {
   }
   renderAccount();
   if (acc.user && ctx.state.cloud) saveSoon(0); // modifiche fatte prima di ricaricare la pagina
+  checkInbox();
+  window.addEventListener("focus", () => { if (Date.now() - inboxAt > 60 * 1000) checkInbox(); });
 }
 
 function renderAccount() {
@@ -172,6 +175,7 @@ function renderCloudState() {
 /** Da chiamare a ogni modifica del piano: se è collegato a un piano online, lo salva dopo qualche secondo. */
 export function planChanged() {
   if (!acc.user || !ctx?.state.cloud) return;
+  reportSoon();
   acc.dirty = true;
   saveSoon(AUTOSAVE_MS);
 }
@@ -244,6 +248,7 @@ async function logout() {
   if (acc.dirty) await saveNow(false);
   try { await call("POST", "/auth/logout"); } catch { /* già uscito */ }
   acc.user = null;
+  checkInbox();
   ctx.toast("Sei uscito. Il piano aperto resta in questo browser.");
   renderAccount();
 }
@@ -364,7 +369,7 @@ async function toggleVersions(p, box) {
 async function openPlan(id, versionId = null) {
   const current = ctx.state;
   if (current.workouts.length && !current.cloud && !(await confirmStep(
-    "Il piano aperto è solo in questo browser: aprendone un altro lo perdi. Salvalo prima online o in Excel, se ti serve.", "Apri comunque"))) return;
+    "Il piano aperto è solo in questo browser: aprendone un altro lo perdi. Salvalo prima online o in Excel, se ti serve.", "Apri comunque"))) return false;
   if (acc.dirty) await saveNow(false);
   try {
     const r = await call("GET", versionId ? `/api/plans/${id}/versions/${versionId}` : `/api/plans/${id}`);
@@ -380,8 +385,10 @@ async function openPlan(id, versionId = null) {
       ctx.toast(`Aperto «${r.name}».`);
     }
     renderCloudState();
+    return true;
   } catch (e) {
     ctx.toast(`Non riesco ad aprire il piano: ${e.message}`);
+    return false;
   }
 }
 
@@ -549,6 +556,128 @@ export async function inviteAthlete(planId, name) {
   return r;
 }
 
+/**
+ * Manda all'allievo il piano aperto nell'editor, o uno dei piani di `plans` ([{ id, name }]).
+ * Ritorna true se è partito.
+ */
+export async function sendToAthlete(plans = null, who = ctx.athleteName?.(ctx.state.athlete)) {
+  if (!acc.enabled) { ctx.toast("L'invio funziona sul sito online, con l'accesso."); return false; }
+  if (!acc.user) { location.href = "/auth/google"; return false; }
+  if (!plans) {
+    if (!ctx.state.athlete?.garmin) { ctx.toast("Prima indica chi è su Garmin: clicca il nome dell'atleta in alto e scegli «L'atleta su Garmin»."); return false; }
+    if (!ctx.state.cloud) await saveOnline(true);
+    if (!ctx.state.cloud) return false;
+    plans = [ctx.state.cloud];
+  }
+  const v = await formDialog({
+    title: `Invia il piano a ${who || "l'allievo"}`,
+    intro: "Lo trova sul sito quando fa l'accesso e lo carica sul suo Garmin con un clic. Se l'avevi già mandato, riceve solo le differenze. Resta tutto anche in Excel: puoi esportarlo quando vuoi.",
+    fields: [{ name: "plan", label: "Piano", type: "select", options: plans.map((p) => [p.id, p.name]), value: plans[0].id }], ok: "Invia",
+  });
+  if (!v) return false;
+  try {
+    await saveCloudNow(); // se è quello aperto, manda anche le ultime modifiche
+    if (acc.error) throw new Error(`le ultime modifiche non sono salvate online (${acc.error})`);
+    const r = await call("POST", "/api/coach/send", { planId: v.plan });
+    ctx.toast(`Inviato a ${who || "l'allievo"}: ${nWorkouts(r.workouts)}.`);
+    return true;
+  } catch (e) {
+    ctx.toast(`Non inviato: ${e.message}`);
+    return false;
+  }
+}
+
+// ------------------------------------------------------------
+// Lato allievo: piani mandati dall'allenatore
+// ------------------------------------------------------------
+
+let inboxAt = 0;
+const isNew = (x) => !x.received_at || x.received_at < x.sent_at;
+
+/** Cerca piani nuovi: se ce ne sono, li annuncia in cima alla pagina. */
+async function checkInbox() {
+  const box = $("coach-inbox");
+  if (!box) return;
+  if (!acc.user) { box.hidden = true; return; }
+  inboxAt = Date.now();
+  let list;
+  try { list = (await call("GET", "/api/inbox")).inbox.filter(isNew); } catch { return; }
+  const { h } = ctx;
+  box.replaceChildren(...list.map((x) => h("p", {},
+    h("span", {}, h("b", {}, x.coach || "Il tuo allenatore"), x.received_at ? " ha aggiornato " : " ti ha mandato ", h("b", {}, `«${x.name}»`), x.received_at ? "" : `: ${nWorkouts(x.workouts)}`, "."),
+    h("button", { type: "button", class: "btn small primary", onclick: (e) => receivePlan(x.id, e.currentTarget) }, x.received_at ? "Vedi le novità" : "Apri il piano"))));
+  box.hidden = !list.length;
+}
+
+/** Apre un piano dell'allenatore: lo unisce alla copia dell'allievo, tenendo quello che ha già su Garmin. */
+async function receivePlan(id, btn = null) {
+  if (btn) btn.disabled = true;
+  try {
+    await saveCloudNow(); // la copia aperta può avere modifiche o id di Garmin non ancora salvati
+    const it = await call("GET", `/api/inbox/${id}`);
+    const mine = it.planId ? (await call("GET", `/api/plans/${it.planId}`)).data : null;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const seed = mine || ctx.state.forOther ? [] : ctx.state.workouts;
+    const m = mergeCoachPlan(mine?.workouts || [], it.data.workouts, today, seed);
+    // da togliere da Garmin: quelli di adesso e quelli rimasti da una versione precedente
+    const removed = [...(mine?.fromCoach?.removed || []), ...m.removed.filter((r) => String(r.WorkoutId || ""))
+      .map((r) => ({ WorkoutId: String(r.WorkoutId), Description: r.Description, Date: r.Date }))];
+    const data = {
+      workouts: m.rows, params: it.data.params, usePrefix: it.data.usePrefix, athlete: it.data.athlete, forOther: false,
+      fileName: mine?.fileName || "", workbook: mine?.workbook || null, fromCoach: { id: it.id, coach: it.coach || "", removed },
+    };
+    let planId = it.planId;
+    if (planId) await call("PUT", `/api/plans/${planId}`, { data, newVersion: true });
+    else planId = (await call("POST", "/api/plans", { name: it.name, data })).id;
+    await call("POST", `/api/inbox/${id}/received`, { planId, sent_at: it.sent_at });
+    reported = "";
+    checkInbox();
+    if (!(await openPlan(planId))) { ctx.toast(`Il piano è tra «I miei piani», con il nome «${it.name}».`); return; }
+    reportSoon();
+    await planSummary(it, m, Boolean(mine));
+  } catch (e) {
+    ctx.toast(`Non riesco ad aprire il piano dell'allenatore: ${e.message}`);
+  } finally {
+    if (btn?.isConnected) btn.disabled = false;
+  }
+}
+
+async function planSummary(it, m, update) {
+  const { todo, removed, counts } = ctx.planTodo();
+  const n = (k, one, many) => (k ? (k === 1 ? `1 ${one}` : `${k} ${many}`) : "");
+  const what = [n(m.added, "allenamento nuovo", "allenamenti nuovi"), n(m.changed, "modificato", "modificati"), n(m.moved, "spostato", "spostati"), n(m.removed.length, "tolto", "tolti")].filter(Boolean).join(", ");
+  const ready = garmin?.status === "ok";
+  const work = todo.length + removed.length;
+  const go = await confirmDialog({
+    title: update ? `Novità da ${it.coach || "il tuo allenatore"}` : `Il piano di ${it.coach || "il tuo allenatore"}`,
+    text: [
+      what ? `Da oggi in poi: ${what}.` : "Da oggi in poi non cambia niente.",
+      counts.invalid ? `${n(counts.invalid, "allenamento ha", "allenamenti hanno")} errori e non si può caricare: dillo al tuo allenatore.` : "",
+      !work ? "Su Garmin è già tutto a posto." : `Su Garmin: ${[n(todo.length, "da caricare o aggiornare", "da caricare o aggiornare"), n(removed.length, "da eliminare", "da eliminare")].filter(Boolean).join(", ")}.`,
+      work && !ready ? "Per caricarlo serve Garmin collegato, da un computer con Chrome o Edge e l'estensione. Il piano resta tra «I miei piani»: puoi caricarlo anche dopo." : "",
+    ],
+    ok: !work ? "Va bene" : ready ? "Carica su Garmin" : "Vai al calendario", cancel: "Guardo prima il piano",
+  });
+  if (go && work) { if (ready) ctx.syncPlan(); else ctx.showTab("calendario"); }
+}
+
+// quali allenamenti del piano sono su Garmin: lo vede l'allenatore
+let reportTimer = null;
+let reported = "";
+function reportSoon() {
+  clearTimeout(reportTimer);
+  if (acc.user && ctx.state.fromCoach) reportTimer = setTimeout(reportLoaded, 2500);
+}
+async function reportLoaded() {
+  const from = ctx.state.fromCoach;
+  if (!acc.user || !from) return;
+  const keys = ctx.state.workouts.filter((r) => r._coachDate !== undefined && ["ok", "unknown", "library"].includes(ctx.rowState(r))).map(coachKey);
+  const sig = `${from.id}:${JSON.stringify(keys)}`;
+  if (sig === reported) return;
+  try { await call("POST", `/api/inbox/${from.id}/loaded`, { keys }); reported = sig; } catch { /* non lo segue più, o rete assente: riprova alla prossima modifica */ }
+}
+
 /** Ritira un invito o smette di seguire un allievo. */
 export const removeCoachLink = (id) => call("DELETE", `/api/coach/links/${id}`);
 
@@ -566,7 +695,7 @@ async function openFollowers() {
     body);
   if (!d.open) d.showModal();
   try {
-    const { followers } = await call("GET", "/api/followers");
+    const [{ followers }, { inbox }] = await Promise.all([call("GET", "/api/followers"), call("GET", "/api/inbox")]);
     if (!followers.length) { body.replaceChildren(h("p", { class: "plans-empty" }, "Nessuno. Se un allenatore ti manda un invito, lo accetti o lo rifiuti dal suo link.")); return; }
     body.replaceChildren(h("ul", { class: "plans-list" }, ...followers.map((f) => h("li", { class: "plans-item" },
       h("div", { class: "plans-info" }, h("b", {}, f.coach || f.coachEmail),
@@ -577,7 +706,11 @@ async function openFollowers() {
           if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Conferma: revoca"; return; }
           try { await call("POST", `/api/invite/${f.id}`, { accept: false }); ctx.toast("Consenso revocato."); } catch (err) { ctx.toast(err.message); }
           openFollowers();
-        } }, "Revoca"))))));
+        } }, "Revoca"))))),
+    ...(inbox.length ? [h("h3", {}, "Piani ricevuti"), h("ul", { class: "plans-list" }, ...inbox.map((x) => h("li", { class: "plans-item" },
+      h("div", { class: "plans-info" }, h("b", {}, x.name, isNew(x) ? h("span", { class: "plans-badge" }, x.received_at ? "aggiornato" : "nuovo") : ""),
+        h("span", { class: "muted" }, `da ${x.coach}, ${nWorkouts(x.workouts)}, inviato ${fmtWhen(x.sent_at)}`)),
+      h("div", { class: "plans-actions" }, h("button", { type: "button", class: "btn small primary", onclick: () => { d.close(); if (isNew(x)) receivePlan(x.id); else openPlan(x.athlete_plan_id); } }, "Apri")))))] : []));
   } catch (e) {
     body.replaceChildren(h("p", { class: "gc-error" }, `Non riesco a leggere l'elenco: ${e.message}`));
   }

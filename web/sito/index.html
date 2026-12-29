@@ -31,6 +31,8 @@
     </div>
   </header>
 
+  <div class="coach-inbox" id="coach-inbox" role="status" hidden></div>
+
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" class="tab" data-tab="workouts" aria-selected="true">Allenamenti</button>
     <button type="button" role="tab" class="tab" data-tab="calendario" aria-selected="false">Calendario</button>
@@ -372,6 +374,15 @@ cooldown: 15min @ 120-135</pre>
             (allenamenti saltati, giorni senza attività, piano finito).</li>
           <li>Clic sull'atleta: le ultime settimane con previsto e fatto affiancati e, per gli allenamenti fatti con l'orologio,
             quanti step ha centrato. Clic su un'attività: il dettaglio completo, con il confronto step per step con il tuo piano.</li>
+        </ol>
+        <h3>Mandargli il piano</h3>
+        <ol class="gc-steps">
+          <li>Dalla pagina dell'atleta premi <b>Invia il piano</b> (o <b>Invia all'allievo</b> nel Calendario, con il suo piano aperto). In alternativa c'è sempre <b>Esporta Excel</b>.</li>
+          <li>Lui, entrando nel sito con lo stesso account, trova in alto l'avviso con il tuo nome. Apre il piano e preme <b>Carica su Garmin</b>:
+            serve un computer con Chrome o Edge e l'estensione. Dal telefono può solo guardarlo.</li>
+          <li>Se cambi qualcosa, rimandalo: riceve solo le differenze. Gli allenamenti modificati si aggiornano, quelli che hai tolto vengono eliminati dal suo Garmin,
+            quelli che ha aggiunto lui restano.</li>
+          <li>Nella sua scheda vedi se ha aperto il piano e quali allenamenti ha su Garmin.</li>
         </ol>
         <p class="muted">Le attività degli atleti si leggono al momento dal tuo Garmin Connect: il sito non le salva.
           Un'attività conta per un allenamento del piano se è dello stesso giorno e dello stesso sport.</p>

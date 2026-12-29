@@ -103,6 +103,12 @@ const SCHEMA = [
      athlete_user_id TEXT, status TEXT NOT NULL, created_at INTEGER NOT NULL, answered_at INTEGER,
      UNIQUE (coach_id, garmin))`,
   `CREATE INDEX IF NOT EXISTS coach_links_athlete ON coach_links(athlete_user_id)`,
+  // piani mandati a un allievo: una riga per piano, un nuovo invio la aggiorna.
+  // athlete_plan_id: la copia dell'allievo tra i suoi piani; loaded: gli allenamenti che ha su Garmin (chiavi)
+  `CREATE TABLE IF NOT EXISTS coach_sends (
+     id TEXT PRIMARY KEY, link_id TEXT NOT NULL, plan_id TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL,
+     sig TEXT NOT NULL, workouts INTEGER NOT NULL, sent_at INTEGER NOT NULL, received_at INTEGER,
+     athlete_plan_id TEXT, loaded TEXT, loaded_at INTEGER, UNIQUE (link_id, plan_id))`,
 ];
 
 let schemaReady = false;
@@ -245,8 +251,28 @@ function planPayload(body) {
     workbook: typeof data.workbook === "string" ? data.workbook : null,
     athlete: cleanAthlete(data.athlete),
     forOther: data.forOther === true,
+    fromCoach: cleanFromCoach(data.fromCoach),
   };
 }
+
+/** Piano ricevuto da un allenatore: da quale invio viene e cosa resta da togliere da Garmin. */
+function cleanFromCoach(f) {
+  if (!f || !/^[\w-]{10,40}$/.test(String(f.id))) return null;
+  return {
+    id: String(f.id), coach: String(f.coach || "").slice(0, 200),
+    removed: (Array.isArray(f.removed) ? f.removed : []).slice(0, 300).map((r) => ({
+      WorkoutId: String(r?.WorkoutId || "").slice(0, 40), Description: String(r?.Description || "").slice(0, 200), Date: String(r?.Date || "").slice(0, 10),
+    })).filter((r) => r.WorkoutId),
+  };
+}
+
+/** Quello che di un piano si manda all'allievo: niente id di Garmin dell'allenatore né note su di lui. */
+function sendable(d) {
+  const workouts = (d.workouts || []).filter((w) => w && typeof w === "object")
+    .map((w) => Object.fromEntries(Object.entries(w).filter(([k]) => !k.startsWith("_") && !["WorkoutId", "WorkoutScheduleId", "ScheduledDate"].includes(k))));
+  return { workouts, params: d.params || [], usePrefix: d.usePrefix !== false };
+}
+const planSig = (d) => sha256(JSON.stringify(sendable(d)));
 const cleanName = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);
 
 const INVITE_GONE = "Questo invito non esiste più: chi l'ha mandato l'ha ritirato o ne ha creato uno nuovo.";
@@ -320,10 +346,23 @@ async function api(req, env, path, user) {
       `SELECT l.id, l.garmin, l.status, l.created_at, l.answered_at, u.name AS byName, u.email AS byEmail
        FROM coach_links l LEFT JOIN users u ON u.id = l.athlete_user_id WHERE l.coach_id = ?`).bind(user.id).all();
     const parse = (x, d) => { try { return x ? JSON.parse(x) : d; } catch { return d; } };
-    return json({ plans: results.map((r) => ({
-      id: r.id, name: r.name, updated_at: r.updated_at, athlete: parse(r.athlete, null),
-      workouts: parse(r.workouts, []), params: parse(r.params, []), usePrefix: r.usePrefix !== 0,
-    })), links });
+    const { results: sends } = await env.DB.prepare(
+      `SELECT s.plan_id, s.link_id, s.sig, s.sent_at, s.received_at, s.loaded, s.loaded_at
+       FROM coach_sends s JOIN coach_links l ON l.id = s.link_id WHERE l.coach_id = ? AND l.status = 'accepted'`).bind(user.id).all();
+    const plans = [];
+    for (const r of results) {
+      const pl = {
+        id: r.id, name: r.name, updated_at: r.updated_at, athlete: parse(r.athlete, null),
+        workouts: parse(r.workouts, []), params: parse(r.params, []), usePrefix: r.usePrefix !== 0,
+      };
+      const link = links.find((l) => l.garmin === pl.athlete?.garmin);
+      const sent = link && sends.find((x) => x.plan_id === r.id && x.link_id === link.id);
+      if (sent) {
+        pl.sent = { at: sent.sent_at, received_at: sent.received_at, loaded: parse(sent.loaded, null), loaded_at: sent.loaded_at, changed: sent.sig !== await planSig(pl) };
+      }
+      plans.push(pl);
+    }
+    return json({ plans, links });
   }
 
   // invito a un allievo: si crea da un proprio piano, da cui si legge chi è l'atleta
@@ -339,6 +378,7 @@ async function api(req, env, path, user) {
     const name = [a.nome, a.cognome].filter(Boolean).join(" ") || a.garminNome || "";
     // dopo un rifiuto o una revoca serve un invito nuovo: il vecchio link non vale più
     await env.DB.batch([
+      env.DB.prepare("DELETE FROM coach_sends WHERE link_id IN (SELECT id FROM coach_links WHERE coach_id = ? AND garmin = ?)").bind(user.id, a.garmin),
       env.DB.prepare("DELETE FROM coach_links WHERE coach_id = ? AND garmin = ?").bind(user.id, a.garmin),
       env.DB.prepare(`INSERT INTO coach_links (id, coach_id, garmin, garmin_name, athlete_name, status, created_at)
         VALUES (?, ?, ?, ?, ?, 'pending', ?)`).bind(id, user.id, a.garmin, a.garminNome || "", name, now()),
@@ -347,8 +387,31 @@ async function api(req, env, path, user) {
   }
   // l'allenatore ritira l'invito o smette di seguire l'allievo
   if ((m = /^\/api\/coach\/links\/([\w-]{10,40})$/.exec(path)) && method === "DELETE") {
-    await env.DB.prepare("DELETE FROM coach_links WHERE id = ? AND coach_id = ?").bind(m[1], user.id).run();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM coach_sends WHERE link_id IN (SELECT id FROM coach_links WHERE id = ? AND coach_id = ?)").bind(m[1], user.id),
+      env.DB.prepare("DELETE FROM coach_links WHERE id = ? AND coach_id = ?").bind(m[1], user.id),
+    ]);
     return json({ deleted: true });
+  }
+
+  // manda (o rimanda) un piano all'allievo: solo se ha accettato l'invito
+  if (path === "/api/coach/send" && method === "POST") {
+    const plan = await ownPlan(env, user, String(body?.planId || ""));
+    const row = plan && await env.DB.prepare("SELECT data FROM plan_versions WHERE plan_id = ? ORDER BY id DESC LIMIT 1").bind(plan.id).first();
+    if (!row) return fail(404, "Piano non trovato.");
+    const d = JSON.parse(row.data);
+    if (!d.athlete?.garmin) return fail(400, "Nei dati dell'atleta di questo piano manca chi è su Garmin.");
+    const link = await env.DB.prepare("SELECT id, status FROM coach_links WHERE coach_id = ? AND garmin = ?").bind(user.id, d.athlete.garmin).first();
+    if (link?.status !== "accepted") return fail(409, "L'allievo non ha ancora accettato il tuo invito: mandaglielo dalla scheda «Allievi».");
+    const out = sendable(d);
+    if (!out.workouts.length) return fail(400, "Il piano è vuoto.");
+    const { garmin, garminNome, note, ...athlete } = d.athlete;
+    const t = now();
+    await env.DB.prepare(
+      `INSERT INTO coach_sends (id, link_id, plan_id, name, data, sig, workouts, sent_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+       ON CONFLICT (link_id, plan_id) DO UPDATE SET name = ?4, data = ?5, sig = ?6, workouts = ?7, sent_at = ?8`)
+      .bind(randomToken(16), link.id, plan.id, plan.name, JSON.stringify({ ...out, athlete }), await planSig(d), out.workouts.length, t).run();
+    return json({ sent_at: t, workouts: out.workouts.length }, 201);
   }
 
   // lato allievo: chi mi segue, risposta a un invito e revoca
@@ -370,7 +433,41 @@ async function api(req, env, path, user) {
          status = CASE WHEN ?3 = 1 THEN 'accepted' WHEN status IN ('accepted', 'revoked') THEN 'revoked' ELSE 'declined' END
        WHERE id = ?4 AND (athlete_user_id IS NULL OR athlete_user_id = ?1)`).bind(user.id, now(), body.accept ? 1 : 0, m[1]).run();
     if (!r.meta.changes) return fail(403, "A questo invito ha già risposto un altro account.");
+    if (!body.accept) await env.DB.prepare("DELETE FROM coach_sends WHERE link_id = ?").bind(m[1]).run(); // la copia dell'allievo resta tra i suoi piani
     return json(await inviteInfo(env, m[1], user));
+  }
+
+  // piani mandati dai miei allenatori
+  if (path === "/api/inbox" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT s.id, s.name, s.workouts, s.sent_at, s.received_at, s.athlete_plan_id, u.name AS coach
+       FROM coach_sends s JOIN coach_links l ON l.id = s.link_id JOIN users u ON u.id = l.coach_id
+       WHERE l.athlete_user_id = ? AND l.status = 'accepted' ORDER BY s.sent_at DESC`).bind(user.id).all();
+    return json({ inbox: results });
+  }
+  if ((m = /^\/api\/inbox\/([\w-]{10,40})(\/received|\/loaded)?$/.exec(path))) {
+    const it = await env.DB.prepare(
+      `SELECT s.id, s.name, s.data, s.sent_at, s.athlete_plan_id, u.name AS coach
+       FROM coach_sends s JOIN coach_links l ON l.id = s.link_id JOIN users u ON u.id = l.coach_id
+       WHERE s.id = ? AND l.athlete_user_id = ? AND l.status = 'accepted'`).bind(m[1], user.id).first();
+    if (!it) return fail(404, "Questo piano non c'è più: l'allenatore non ti segue più o lo ha ritirato.");
+    if (!m[2] && method === "GET") {
+      const mine = it.athlete_plan_id && await ownPlan(env, user, it.athlete_plan_id);
+      return json({ id: it.id, name: it.name, coach: it.coach, sent_at: it.sent_at, planId: mine ? mine.id : null, data: JSON.parse(it.data) });
+    }
+    if (m[2] === "/received" && method === "POST") {
+      const mine = await ownPlan(env, user, String(body?.planId || ""));
+      if (!mine) return fail(400, "Piano non trovato.");
+      // sent_at è la versione che l'allievo ha aperto: se nel frattempo ne è partita un'altra, resta da aprire
+      await env.DB.prepare("UPDATE coach_sends SET athlete_plan_id = ?, received_at = ?, loaded = NULL, loaded_at = NULL WHERE id = ?")
+        .bind(mine.id, Math.max(Number(body.sent_at) || 0, 1), it.id).run();
+      return json({ ok: true });
+    }
+    if (m[2] === "/loaded" && method === "POST") {
+      const keys = (Array.isArray(body?.keys) ? body.keys : []).slice(0, 1000).map((k) => String(k).slice(0, 400));
+      await env.DB.prepare("UPDATE coach_sends SET loaded = ?, loaded_at = ? WHERE id = ?").bind(JSON.stringify(keys), now(), it.id).run();
+      return json({ ok: true });
+    }
   }
 
   if (path === "/api/plans" && method === "POST") {
@@ -467,6 +564,7 @@ async function api(req, env, path, user) {
       env.DB.prepare("DELETE FROM plan_versions WHERE plan_id IN (SELECT id FROM plans WHERE user_id = ?)").bind(user.id),
       env.DB.prepare("DELETE FROM plans WHERE user_id = ?").bind(user.id),
       env.DB.prepare("DELETE FROM shares WHERE user_id = ?").bind(user.id),
+      env.DB.prepare("DELETE FROM coach_sends WHERE link_id IN (SELECT id FROM coach_links WHERE coach_id = ?1 OR athlete_user_id = ?1)").bind(user.id),
       env.DB.prepare("DELETE FROM coach_links WHERE coach_id = ?1 OR athlete_user_id = ?1").bind(user.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
       env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),

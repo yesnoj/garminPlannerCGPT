@@ -17,11 +17,11 @@ import {
   athleteName, cleanAthlete, validateAthlete, applyAthleteToParams, athleteFormFields, athleteFileName, exportFileName, garminNameFor,
 } from "./athlete.js";
 import { checkPlan, summary as checkSummary, lineOf, showDate } from "./plan-check.js";
-import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans, saveCloudNow, shareActivity } from "./account.js";
+import { initAccount, planChanged as cloudChanged, planReplaced, saveOnline, openPlans, saveCloudNow, shareActivity, sendToAthlete } from "./account.js";
 import { initPalette, renderPalette, templatesFor, showSuggestionsNow } from "./dsl-palette.js";
 import { initParams, renderParams, fillEmptyGroups, addDefaults } from "./params-ui.js";
 import { initCoach, coachShown, coachHidden } from "./coach.js";
-import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown, garminStatus, listConnections } from "./garmin-panel.js";
+import { initGarmin, rowGarminState, renderEditorGarmin, planChanged, garminShown, garminStatus, listConnections, planTodo, syncPlan } from "./garmin-panel.js";
 
 const STORE_KEY = "garmin-planner:v1";
 const $ = (id) => document.getElementById(id);
@@ -37,6 +37,7 @@ const state = {
   cloud: null, // { id, name } se il piano aperto è collegato a un piano online (I miei piani)
   report: null, // com'era fatto l'Excel aperto (colonne, fogli), per il controllo del piano
   athlete: null, // dati dell'atleta (piani preparati da un allenatore), vedi athlete.js
+  fromCoach: null, // { id, coach, removed } se il piano l'ha mandato un allenatore (vedi coach-plan.js)
   forOther: false, // piano preparato per un altro atleta: si crea e si esporta, ma non va sul proprio Garmin
 };
 
@@ -58,7 +59,7 @@ function flush() {
     const data = {
       workouts: state.workouts, params: state.params, selected: state.selected,
       fileName: state.fileName, usePrefix: state.usePrefix, workbook: state.workbookB64, cloud: state.cloud,
-      athlete: state.athlete, forOther: state.forOther,
+      athlete: state.athlete, forOther: state.forOther, fromCoach: state.fromCoach,
     };
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
   } catch { /* memoria del browser non disponibile o piena: si continua senza */ }
@@ -71,7 +72,7 @@ function restore() {
     Object.assign(state, {
       workouts: data.workouts || [], params: data.params || [], selected: data.selected ?? -1,
       fileName: data.fileName || "", usePrefix: data.usePrefix ?? true, cloud: data.cloud || null,
-      athlete: cleanAthlete(data.athlete), forOther: Boolean(data.forOther),
+      athlete: cleanAthlete(data.athlete), forOther: Boolean(data.forOther), fromCoach: data.fromCoach || null,
     });
     if (data.workbook && window.XLSX) {
       state.workbookB64 = data.workbook;
@@ -1093,7 +1094,7 @@ function duplicateWorkout() {
   const row = currentRow();
   if (!row) return toast("Seleziona prima un allenamento.");
   // la copia non e' ancora su Garmin: niente ID
-  const copy = { ...row, WorkoutId: "", WorkoutScheduleId: "", ScheduledDate: "", Description: `${row.Description} (copia)` };
+  const copy = { ...row, WorkoutId: "", WorkoutScheduleId: "", ScheduledDate: "", Description: `${row.Description} (copia)`, _coachDate: undefined };
   state.workouts.splice(state.selected + 1, 0, copy);
   select(state.selected + 1);
 }
@@ -1111,7 +1112,7 @@ function deleteRow(row) {
 function duplicateRow(row) {
   const i = state.workouts.indexOf(row);
   if (i < 0) return;
-  state.workouts.splice(i + 1, 0, { ...row, WorkoutId: "", WorkoutScheduleId: "", ScheduledDate: "", Description: `${row.Description} (copia)`, _gcHash: undefined });
+  state.workouts.splice(i + 1, 0, { ...row, WorkoutId: "", WorkoutScheduleId: "", ScheduledDate: "", Description: `${row.Description} (copia)`, _gcHash: undefined, _coachDate: undefined });
   if (state.selected > i) state.selected++;
   renderList();
   persist();
@@ -1194,6 +1195,7 @@ async function newPlan() {
   state.workbook = null;
   state.workbookB64 = null;
   state.cloud = null;
+  state.fromCoach = null;
   state.report = null;
   planReplaced();
   const changed = applyAthleteToParams(state.athlete, state.params, { zones: v.zones });
@@ -1204,7 +1206,7 @@ async function newPlan() {
   renderParams();
   persist();
   const who = athleteName(state.athlete);
-  toast(`${state.forOther ? `Piano di ${who} creato: quando è pronto premi «Esporta Excel» e mandalo all'atleta.` : "Piano nuovo creato."}${changed.length ? ` Parametri aggiornati: ${changed.join(", ")}.` : ""}`);
+  toast(`${state.forOther ? `Piano di ${who} creato: quando è pronto esportalo in Excel oppure invialo dalla scheda «Allievi».` : "Piano nuovo creato."}${changed.length ? ` Parametri aggiornati: ${changed.join(", ")}.` : ""}`);
 }
 
 /** Prima di sostituire un piano online, salva le ultime modifiche. */
@@ -1219,7 +1221,7 @@ function renderAthlete() {
   const who = athleteName(state.athlete);
   chip.textContent = who ? (state.forOther ? `Piano per ${who}` : `Atleta: ${who}`) : "+ Atleta";
   chip.title = who
-    ? [state.forOther && "Piano di un atleta: si esporta in Excel, non va sul tuo Garmin", state.athlete.obiettivo && `Obiettivo: ${state.athlete.obiettivo}`, state.athlete.allenatore && `Allenatore: ${state.athlete.allenatore}`, "Clic per vedere o modificare i dati"].filter(Boolean).join("\n")
+    ? [state.forOther && "Piano di un atleta: si esporta in Excel o si invia all'allievo, non va sul tuo Garmin", state.athlete.obiettivo && `Obiettivo: ${state.athlete.obiettivo}`, state.athlete.allenatore && `Allenatore: ${state.athlete.allenatore}`, "Clic per vedere o modificare i dati"].filter(Boolean).join("\n")
     : "Aggiungi i dati dell'atleta per cui prepari il piano";
   chip.classList.toggle("empty", !who);
   chip.classList.toggle("other", Boolean(who && state.forOther));
@@ -1261,6 +1263,7 @@ async function openFile(file) {
       state.workbookB64 = null;
     }
     const filled = fillEmptyGroups(state.params);
+    state.fromCoach = null;
     state.cloud = null; // un Excel aperto è un piano nuovo: per averlo online si usa «Salva online»
     planReplaced();
     setFileName(file.name);
@@ -1294,7 +1297,7 @@ async function openFile(file) {
 
 /** Il piano da salvare online (lo stesso che resta nel browser). */
 function planSnapshot() {
-  return { workouts: state.workouts, params: state.params, usePrefix: state.usePrefix, fileName: state.fileName, workbook: state.workbookB64, athlete: state.athlete, forOther: state.forOther };
+  return { workouts: state.workouts, params: state.params, usePrefix: state.usePrefix, fileName: state.fileName, workbook: state.workbookB64, athlete: state.athlete, forOther: state.forOther, fromCoach: state.fromCoach };
 }
 
 /** Legge un Excel e lo restituisce come piano da salvare online (senza aprirlo). */
@@ -1391,6 +1394,7 @@ function loadPlan(data, cloud) {
   state.usePrefix = data.usePrefix !== false;
   state.athlete = cleanAthlete(data.athlete);
   state.forOther = Boolean(data.forOther && state.athlete);
+  state.fromCoach = data.fromCoach || null;
   state.workbookB64 = data.workbook || null;
   state.workbook = null;
   if (state.workbookB64 && window.XLSX) {
@@ -1407,7 +1411,8 @@ function loadPlan(data, cloud) {
   flush();
   showTab("workouts");
   const issues = checkPlan({ workouts: state.workouts, params: state.params });
-  if (worthShowing(issues)) setTimeout(() => showPlanCheck(issues, cloud.name), 300);
+  // un piano ricevuto lo corregge l'allenatore: gli errori veri li dice il riepilogo di chi lo riceve
+  if (worthShowing(issues) && !state.fromCoach) setTimeout(() => showPlanCheck(issues, cloud.name), 300);
 }
 
 function saveFile() {
@@ -1535,9 +1540,9 @@ function init() {
   renderAthlete();
   $("athlete-chip").addEventListener("click", editAthlete);
   renderParams();
-  initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor, deleteRow, duplicateRow, athleteName, exportExcel: () => saveFile(), shareActivity });
+  initGarmin({ state, h, toast, persist, select, showTab, renderList, renderEditor, deleteRow, duplicateRow, athleteName, exportExcel: () => saveFile(), shareActivity, sendToAthlete });
   initCoach({ h, toast, showTab });
-  initAccount({ state, h, toast, flush, garminStatus, athleteName, snapshot: planSnapshot, load: loadPlan, readExcel: excelToPlan });
+  initAccount({ state, h, toast, flush, garminStatus, athleteName, snapshot: planSnapshot, load: loadPlan, readExcel: excelToPlan, showTab, rowState: rowGarminState, planTodo, syncPlan });
   renderList();
   renderEditor();
   document.body.classList.add("fit");

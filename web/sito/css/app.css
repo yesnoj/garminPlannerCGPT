@@ -1068,3 +1068,9 @@ button.check-item:hover { border-color: var(--accent); background: var(--accent-
 .invite-box { max-width: none; }
 .invite-box h1 { font: 700 28px/1.15 var(--display); margin: 0; overflow-wrap: anywhere; }
 .invite-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* avviso: piano mandato dall'allenatore */
+.coach-inbox { display: grid; gap: 6px; padding: 8px 28px; background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+.coach-inbox[hidden] { display: none; }
+.coach-inbox p { margin: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 560px) { .coach-inbox { padding: 8px 16px; } }

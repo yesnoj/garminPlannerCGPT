@@ -75,7 +75,7 @@ function sameAsUploaded(row) {
 // Piano preparato per un altro atleta: si crea e si esporta in Excel, ma non va sul Garmin di chi lo prepara
 const locked = () => Boolean(ctx?.state.forOther);
 const lockedWho = () => ctx.athleteName?.(ctx.state.athlete) || "un atleta";
-const lockedText = () => `È il piano di ${lockedWho()}: non si carica sul tuo Garmin. Esportalo in Excel e mandalo all'atleta, che lo caricherà sul suo.`;
+const lockedText = () => `È il piano di ${lockedWho()}: non si carica sul tuo Garmin. Esportalo in Excel o invialo dalla scheda «Allievi»: lo caricherà l'atleta sul suo.`;
 
 export function rowGarminState(row) {
   if (!ctx) return "new";
@@ -183,6 +183,47 @@ export function uploadRows(rows, label = "Caricamento") {
       await pushRow(row);
     }
     ctx.toast(rows.length === 1 ? "Fatto: l'allenamento è su Garmin." : `Fatto: ${rows.length} allenamenti su Garmin.`);
+  });
+}
+
+/** Cosa resta da fare per avere il piano su Garmin, da oggi in poi. */
+export function planTodo() {
+  const up = upcomingRows();
+  const counts = { ok: 0, todo: 0, changed: 0, invalid: 0 };
+  const todo = [];
+  if (!locked()) {
+    for (const r of up) {
+      const st = rowGarminState(r);
+      if (st === "ok" || st === "unknown") counts.ok++; // «unknown» si ricarica solo se lo chiedi tu
+      else if (st === "invalid") counts.invalid++;
+      else { if (st === "changed") counts.changed++; else counts.todo++; todo.push(r); }
+    }
+  }
+  // tolti dall'allenatore nell'ultima versione, ma ancora su Garmin
+  const removed = (!locked() && ctx.state.fromCoach?.removed) || [];
+  return { up, counts, todo, removed };
+}
+
+/** Porta su Garmin tutto il piano: carica, aggiorna e toglie quello che l'allenatore ha tolto. */
+export function syncPlan() {
+  if (locked()) { ctx.toast(lockedText()); return Promise.resolve(); }
+  if (conn.status !== "ok") { ctx.showTab("calendario"); return Promise.resolve(); }
+  const { todo, removed } = planTodo();
+  return guarded("Caricamento", async () => {
+    let n = 0;
+    for (const row of todo) {
+      setBusyText(`Caricamento ${++n}/${todo.length}…`);
+      await pushRow(row);
+    }
+    const from = ctx.state.fromCoach;
+    const gone = removed.length;
+    for (const r of [...removed]) {
+      setBusyText("Tolgo gli allenamenti eliminati dall'allenatore…");
+      try { await call("deleteWorkout", { workoutId: r.WorkoutId }); } catch (e) { if (e.status !== 404) throw e; }
+      from.removed = from.removed.filter((x) => x.WorkoutId !== r.WorkoutId);
+    }
+    ctx.toast([todo.length ? (todo.length === 1 ? "1 allenamento caricato su Garmin" : `${todo.length} allenamenti caricati su Garmin`) : "",
+      gone ? (gone === 1 ? "1 tolto" : `${gone} tolti`) : ""].filter(Boolean).join(", ") + ".");
   });
 }
 
@@ -664,7 +705,8 @@ function renderSide(label = null) {
     side.append(h("div", { class: "gc-card" },
       h("h3", {}, `Piano di ${lockedWho()}`),
       h("p", { class: "muted" }, "Lo stai preparando per un atleta: nel calendario vedi le sue date accanto ai tuoi allenamenti Garmin, ma non si carica sul tuo account."),
-      h("button", { type: "button", class: "btn primary", onclick: () => ctx.exportExcel() }, "Esporta Excel per l'atleta")));
+      h("button", { type: "button", class: "btn primary", onclick: () => ctx.exportExcel() }, "Esporta Excel per l'atleta"),
+      h("button", { type: "button", class: "btn", onclick: () => ctx.sendToAthlete() }, "Invia all'allievo")));
     side.append(h("p", { class: "muted gc-hint" }, "Trascina gli allenamenti del piano per cambiarne la data; tasto destro per eliminarli o duplicarli."));
     return;
   }
@@ -684,17 +726,10 @@ function renderSide(label = null) {
   }
 
   // --- riepilogo del piano ---
-  const up = upcomingRows();
-  const counts = { ok: 0, todo: 0, changed: 0, invalid: 0 };
-  const todo = [];
-  for (const r of up) {
-    const st = rowGarminState(r);
-    if (st === "ok" || st === "unknown") counts.ok++; // «unknown» si ricarica solo se lo chiedi tu
-    else if (st === "invalid") counts.invalid++;
-    else { if (st === "changed") counts.changed++; else counts.todo++; todo.push(r); }
-  }
-  const sync = h("div", { class: "gc-card" }, h("h3", {}, "Il tuo piano su Garmin"));
-  if (!up.length) {
+  const { up, counts, todo, removed } = planTodo();
+  const from = ctx.state.fromCoach;
+  const sync = h("div", { class: "gc-card" }, h("h3", {}, "Il tuo piano su Garmin"), from ? h("p", { class: "muted" }, `Piano mandato da ${from.coach || "il tuo allenatore"}.`) : null);
+  if (!up.length && !removed.length) {
     sync.append(h("p", { class: "muted" }, "Nel piano non ci sono allenamenti con data da oggi in poi."));
   } else {
     sync.append(h("ul", { class: "gc-counts" },
@@ -702,11 +737,12 @@ function renderSide(label = null) {
       h("li", {}, h("b", {}, String(counts.ok)), " già in calendario"),
       counts.todo ? h("li", {}, h("b", {}, String(counts.todo)), " da caricare") : null,
       counts.changed ? h("li", { class: "warn" }, h("b", {}, String(counts.changed)), " modificati, da aggiornare") : null,
+      removed.length ? h("li", { class: "warn" }, h("b", {}, String(removed.length)), removed.length === 1 ? " tolto dall'allenatore, da eliminare" : " tolti dall'allenatore, da eliminare") : null,
       counts.invalid ? h("li", { class: "bad" }, h("b", {}, String(counts.invalid)), " con errori (saltati)") : null));
     sync.append(h("button", {
-      type: "button", class: "btn primary", disabled: !canAct || !todo.length,
-      onclick: () => uploadRows(todo, "Caricamento"),
-    }, todo.length ? `Carica e pianifica ${todo.length}` : "Tutto già su Garmin"));
+      type: "button", class: "btn primary", disabled: !canAct || !(todo.length + removed.length),
+      onclick: () => syncPlan(),
+    }, todo.length ? `Carica e pianifica ${todo.length}` : removed.length ? `Elimina da Garmin ${removed.length}` : "Tutto già su Garmin"));
   }
   if (busy) sync.append(h("p", { class: "gc-busy", id: "gc-busy", "aria-live": "polite" }, busyLabel));
   side.append(sync);

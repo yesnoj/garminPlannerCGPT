@@ -46,8 +46,10 @@ function whatTheySee(d) {
     h("ul", { class: "invite-list" },
       h("li", {}, "le tue attività visibili ai follower: distanza, tempo, passo, frequenza cardiaca, giri, grafici e percorso;"),
       h("li", {}, "quali allenamenti del piano hai fatto o saltato, e come sono andati rispetto agli obiettivi;"),
+      h("li", {}, "quali allenamenti dei piani che ti manda hai caricato su Garmin;"),
       h("li", {}, "il nome e l'email dell'account con cui accetti, per sapere che sei tu.")),
-    h("p", { class: "muted" }, "Il sito non salva le tue attività: conserva solo la tua risposta. Puoi revocare il consenso quando vuoi, da questo link o da «Chi mi segue» nel menu del tuo account. La revoca vale per questo sito: per non mostrare più le attività a chi ti segue su Garmin, cambia la privacy o i follower su Garmin Connect."),
+    h("p", {}, "Potrà anche mandarti i suoi piani: li trovi sul sito e decidi tu quando caricarli sul tuo Garmin."),
+    h("p", { class: "muted" }, "Il sito non salva le tue attività: conserva la tua risposta e i piani che ricevi. Puoi revocare il consenso quando vuoi, da questo link o da «Chi mi segue» nel menu del tuo account. La revoca vale per questo sito: per non mostrare più le attività a chi ti segue su Garmin, cambia la privacy o i follower su Garmin Connect."),
   ];
 }
 
