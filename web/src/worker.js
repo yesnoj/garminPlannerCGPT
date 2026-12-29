@@ -695,7 +695,8 @@ async function handle(req, env) {
     if (path === "/api/version") {
       // quando è stata pubblicata la versione del sito che risponde (si aggiorna a ogni push)
       const m = env.CF_VERSION_METADATA || {};
-      return json({ id: m.id || null, tag: m.tag || null, timestamp: m.timestamp || null });
+      // limits: se il limite di richieste è attivo (binding presenti nella pubblicazione)
+      return json({ id: m.id || null, tag: m.tag || null, timestamp: m.timestamp || null, limits: Boolean(env.RL_API && env.RL_PUBLIC) });
     }
     if (path === "/api/me") {
       if (!configured(env)) return json({ enabled: false });
