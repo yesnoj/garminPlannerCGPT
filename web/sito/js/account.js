@@ -429,46 +429,36 @@ export async function shareActivity(data) {
     if (ok) location.href = "/auth/google?back=%23calendario";
     return;
   }
-  const metrics = availableMetrics(data.details, data.sportBase);
-  const looking = shownMetrics();
-  const fields = [
-    { name: "title", label: "Titolo del report", value: data.title, required: true },
-    { section: "Cosa includere" },
-    ...(data.wid ? [{ name: "compare", type: "checkbox", value: Boolean(data.workout), label: data.workout ? "Confronto con l'allenamento previsto" : "Confronto con l'allenamento (non ancora caricato: chiudi e riapri l'attività)" }] : []),
-    { name: "laps", type: "checkbox", value: true, label: "Giri" },
-    ...(metrics.length ? [{ name: "charts", type: "checkbox", value: true, label: "Grafici" }] : []),
-    ...(data.poly?.length > 1 ? [{ name: "map", type: "checkbox", value: true, label: "Mappa del percorso (senza i primi e gli ultimi 300 m, per non mostrare da dove parti)" }] : []),
-    ...(data.location ? [{ name: "location", type: "checkbox", value: true, label: `Località (${data.location})` }] : []),
-  ];
-  if (metrics.length) {
-    fields.push({ section: "Parametri dei grafici da includere" });
-    for (const m of metrics) fields.push({ name: `m_${m.id}`, type: "checkbox", value: true, label: m.name });
-  }
-  const v = await formDialog({
-    title: "Condividi l'attività",
-    intro: "Chi riceve il link vede il report in sola lettura, senza bisogno di account o di Garmin. Può scegliere quali grafici guardare tra quelli che includi.",
-    fields, ok: "Crea il link", wide: true,
-  });
-  if (!v) return;
-  const chosen = metrics.filter((m) => v[`m_${m.id}`]).map((m) => m.id);
-  const shown = looking.filter((id) => chosen.includes(id));
+  // si condivide tutto: chi apre il link sceglie poi quali grafici guardare
+  const all = availableMetrics(data.details, data.sportBase);
+  const metrics = all.map((m) => m.id);
+  // all'apertura mostra i grafici che stai guardando tu (o quelli predefiniti)
+  const looking = shownMetrics().filter((id) => metrics.includes(id));
+  const defaults = all.filter((m) => m.def).map((m) => m.id);
   const payload = buildShareData(data, {
-    title: v.title, compare: v.compare, laps: v.laps, charts: v.charts, map: v.map, location: v.location,
-    metrics: chosen, shown: shown.length ? shown : chosen.filter((id) => metrics.find((m) => m.id === id)?.def),
+    title: data.title, compare: true, laps: true, charts: true, map: true, location: true,
+    metrics, shown: looking.length ? looking : defaults.length ? defaults : metrics,
   });
   try {
-    const r = await call("POST", "/api/shares", { title: v.title, date: data.date, data: payload });
-    await showLink(shareUrl(r.id), v.title);
+    const r = await call("POST", "/api/shares", { title: data.title, date: data.date, data: payload });
+    await showLink(shareUrl(r.id), data.title);
   } catch (e) {
     ctx.toast(`Non riesco a creare il link: ${e.message}`);
   }
 }
 
 async function showLink(url, title) {
+  const { h } = ctx;
   const canShare = typeof navigator.share === "function";
+  const copy = async (e) => {
+    try { await navigator.clipboard.writeText(url); e.currentTarget.textContent = "Copiato ✓"; } catch { ctx.toast(url); }
+  };
+  const box = h("span", { class: "share-url" },
+    h("input", { type: "text", readonly: true, value: url, "aria-label": "Link del report", onfocus: (e) => e.target.select() }),
+    canShare ? h("button", { type: "button", class: "btn small ghost", onclick: copy }, "Copia") : null);
   const ok = await confirmDialog({
     title: "Link pronto",
-    text: [url, "Chi lo apre vede il report in sola lettura. Puoi disattivarlo quando vuoi da «I miei link condivisi», nel menu del tuo account."],
+    text: [box, "Chi lo apre vede il report completo in sola lettura e sceglie quali grafici guardare. La mappa non mostra i primi e gli ultimi 300 m. Puoi disattivarlo quando vuoi da «I miei link condivisi», nel menu del tuo account."],
     ok: canShare ? "Condividi…" : "Copia il link", cancel: "Chiudi",
   });
   if (!ok) return;
