@@ -946,3 +946,10 @@ button.check-item:hover { border-color: var(--accent); background: var(--accent-
 .gc-done-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13.5px; }
 @media (prefers-color-scheme: dark) { .gc-done.loose { color: var(--st-warmup); } }
 .gc-legend li.mark::before { display: none; }
+/* titoli dei passi della Guida: tutti fuori dai riquadri, stessa distanza */
+.guide h2.guide-step { margin: 34px 0 12px; }
+.guide .guide-index + h2.guide-step { margin-top: 10px; }
+.guide h2.guide-step + .gc-setup, .guide h2.guide-step + .guide-start { margin-top: 0; }
+.guide .gc-setup { max-width: none; }
+/* riquadri della Guida tutti uguali (passi 1, 4, 5, 6) */
+.guide .gc-setup, .guide .guide-start { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); padding: 18px 22px; }
