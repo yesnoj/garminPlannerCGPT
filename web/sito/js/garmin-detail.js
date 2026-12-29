@@ -6,7 +6,7 @@
  */
 import { describeDuration, describeTarget, STEP_LABELS, formatSeconds } from "./dsl.js";
 import { segments, drawProfile, totals, fmtDuration, fmtKm } from "./profile.js";
-import { executedSteps, speedText } from "./garmin-data.js";
+import { executedSteps, speedText, offText } from "./garmin-data.js";
 
 const $ = (id) => document.getElementById(id);
 const SPORT_NAMES = {
@@ -276,20 +276,21 @@ function summaryView(s, sport) {
 }
 
 const VERDICT = {
-  pace: { ok: "✓ nel ritmo", high: "più veloce", low: "più lento" },
-  hr: { ok: "✓ nella zona", high: "FC più alta", low: "FC più bassa" },
-  cadence: { ok: "✓ nella cadenza", high: "cadenza più alta", low: "cadenza più bassa" },
+  pace: { ok: "✓ nel ritmo", high: "più veloce", low: "più lento", easy: "✓ più tranquillo" },
+  hr: { ok: "✓ nella zona", high: "FC più alta", low: "FC più bassa", easy: "✓ più tranquillo" },
+  cadence: { ok: "✓ nella cadenza", high: "cadenza più alta", low: "cadenza più bassa", easy: "✓ cadenza più bassa" },
 };
+const CENTRATO = new Set(["ok", "easy"]);
 
 function compareView(laps, workout, sport, wid) {
   const ex = executedSteps(laps, workout);
   const linked = api.state.workouts.find((r) => String(r.WorkoutId) === String(wid));
   const withTarget = ex.filter((e) => e.verdict);
-  const okCount = withTarget.filter((e) => e.verdict === "ok").length;
+  const okCount = withTarget.filter((e) => CENTRATO.has(e.verdict)).length;
   const rows = ex.map((e) => {
     const key = e.step?.targetType?.workoutTargetTypeKey;
     const kind = key === "heart.rate.zone" ? "hr" : key === "cadence" ? "cadence" : "pace";
-    const label = `${STEP_LABELS[e.type] || e.type}${e.reps > 1 ? ` ${e.rep}/${e.reps}` : ""}`;
+    const label = e.extra ? `${STEP_LABELS[e.type] || e.type} (oltre il piano)` : `${STEP_LABELS[e.type] || e.type}${e.reps > 1 ? ` ${e.rep}/${e.reps}` : ""}`;
     const done = [fmtKm(e.distance), formatSeconds(Math.round(e.duration)), kind === "hr" && e.hr ? `${Math.round(e.hr)} bpm` : speedText(e.speed, sport)]
       .filter((x) => x && x !== "–").join(", ");
     const planned = e.step ? `${describeDuration(e.step)}${key && key !== "no.target" ? ` @ ${describeTarget(e.step, sport)}` : ""}` : "–";
@@ -297,7 +298,8 @@ function compareView(laps, workout, sport, wid) {
       h("td", {}, h("span", { class: "dot" }), label),
       h("td", {}, planned),
       h("td", {}, done),
-      h("td", { class: `gc-verdict ${e.verdict || ""}` }, e.verdict ? VERDICT[kind][e.verdict] : ""));
+      h("td", { class: `gc-verdict ${e.verdict || ""}`, title: e.verdict === "easy" ? "Più piano del previsto: in uno step tranquillo va bene" : "" },
+        e.verdict ? `${VERDICT[kind][e.verdict]}${e.verdict === "low" || e.verdict === "high" ? ` ${offText(e, sport)}`.trimEnd() : ""}` : ""));
   });
   return h("section", { class: "gc-sec" },
     h("h3", {}, `Confronto con l'allenamento «${workout.workoutName || ""}»`),

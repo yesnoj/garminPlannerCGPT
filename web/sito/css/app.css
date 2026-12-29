@@ -460,7 +460,7 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .gc-summary dd { margin: 0; font: 600 22px/1.15 var(--display); font-variant-numeric: tabular-nums; }
 .gc-compare-sum { font-weight: 600; margin: 0 0 8px; }
 .gc-verdict { font-weight: 600; white-space: nowrap; }
-.gc-verdict.ok { color: var(--ok); }
+.gc-verdict.ok, .gc-verdict.easy { color: var(--ok); }
 .gc-verdict.high, .gc-verdict.low { color: #b45309; }
 .gc-laps { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .gc-laps th { text-align: left; font-weight: 600; font-size: 13px; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); }

@@ -108,3 +108,32 @@ test("speedText e paceOf", () => {
   assert.equal(speedText(10, "cycling"), "36,0 km/h");
   assert.equal(speedText(1, "swimming"), "1:40/100m");
 });
+
+test("confronto come nello screenshot: arrotondamenti, step tranquilli, giro in più", async () => {
+  const { executedSteps, offText } = await import("../sito/js/garmin-data.js");
+  const v = (pace) => 1000 / pace; // m/s da secondi al km
+  const step = (type, lo, hi) => ({ type: "ExecutableStepDTO", stepType: { stepTypeKey: type }, targetType: { workoutTargetTypeKey: "pace.zone" }, targetValueOne: v(hi), targetValueTwo: v(lo) });
+  const workout = { workoutSegments: [{ workoutSteps: [
+    step("warmup", 360, 370),
+    { type: "RepeatGroupDTO", numberOfIterations: 3, workoutSteps: [step("interval", 320, 325), step("recovery", 405, 435)] },
+    step("cooldown", 405, 435),
+  ] }] };
+  // FIT: 0 warmup, 1 interval, 2 recovery, 3 ripetizione, 4 cooldown
+  const lap = (idx, distance, duration) => ({ wktStepIndex: idx, distance, duration });
+  const laps = [
+    lap(0, 900 / 371 * 1000, 900), // 6:11/km contro 6:00-6:10
+    lap(1, 2000, 656), // 5:28/km  ->  più lento di 3 s/km
+    lap(2, 284, 180), // 10:33/km in recupero -> più tranquillo
+    lap(1, 2000, 648), lap(2, 367, 180),
+    lap(1, 2000, 650.8), // 5:25,4 -> si legge 5:25: nel ritmo
+    lap(4, 1428, 600), lap(99, 669, 270),
+  ];
+  const ex = executedSteps(laps, workout);
+  assert.deepEqual(ex.map((e) => e.verdict), ["ok", "low", "easy", "ok", "easy", "ok", "ok", null]);
+  assert.equal(offText(ex[1]), "di 3 s/km");
+  assert.equal(ex[7].extra, true);
+  // più veloce in recupero resta da segnalare
+  const fast = executedSteps([lap(2, 1000, 330)], workout)[0];
+  assert.equal(fast.verdict, "high");
+  assert.equal(offText(fast), "di 75 s/km");
+});
