@@ -328,9 +328,39 @@ export function splitByDistance(time, dist, size) {
   return out;
 }
 
-/** Gli obiettivi degli step da disegnare sui grafici: [{ kind, from, to, lo, hi }] (passo in m/s). */
+/**
+ * Gli step eseguiti, da disegnare sui grafici: [{ kind, from, to, lo, hi, speed, hr, cadence, power, type, rep, reps, extra }].
+ * kind è null se lo step non ha un obiettivo in numeri (libero, zona di Garmin senza limiti, oltre il piano); passo in m/s.
+ */
 export function chartTargets(laps, workout, sport = "running") {
-  return executedSteps(laps, workout, sport)
-    .filter((e) => e.kind && e.lo > 0 && e.to > e.from)
-    .map(({ kind, from, to, lo, hi }) => ({ kind, from, to, lo, hi }));
+  return executedSteps(laps, workout, sport).filter((e) => e.to > e.from)
+    .map(({ kind, from, to, lo, hi, speed, hr, cadence, power, type, rep, reps, extra }) => ({ kind: lo > 0 ? kind : null, from, to, lo, hi, speed, hr, cadence, power, type, rep, reps, extra }));
+}
+
+/**
+ * Un valore rispetto all'obiettivo [a, b], nelle unità dello schermo e confrontati come si leggono (digits decimali).
+ * invert: valori più alti = più lento (passo). Ritorna { state: "ok"|"above"|"below", off } con off sempre >= 0.
+ */
+export function againstTarget(v, a, b, { invert = false, digits = 0 } = {}) {
+  const r = (x) => Math.round(x * 10 ** digits) / 10 ** digits;
+  const x = r(v);
+  if (x < r(a)) return { state: invert ? "above" : "below", off: r(r(a) - x) };
+  if (x > r(b)) return { state: invert ? "below" : "above", off: r(x - r(b)) };
+  return { state: "ok", off: 0 };
+}
+
+/** Media di `values` nei secondi attorno al punto i (senza uscire da [from, to]): toglie il ballo del valore istantaneo. */
+export function smoothAt(values, time, i, from, to, { half = 15, stopZero = false, pace = false } = {}) {
+  let sum = 0;
+  let n = 0;
+  const add = (j) => {
+    const v = values[j];
+    if (typeof v !== "number" || (stopZero && v === 0)) return;
+    sum += pace ? 1 / v : v;
+    n++;
+  };
+  const ok = (j) => typeof time[j] === "number" && Math.abs(time[j] - time[i]) <= half && time[j] >= from && time[j] < to;
+  for (let j = i; j >= 0 && ok(j); j--) add(j);
+  for (let j = i + 1; j < time.length && ok(j); j++) add(j);
+  return n ? (pace ? n / sum : sum / n) : null;
 }

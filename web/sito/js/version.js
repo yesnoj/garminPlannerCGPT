@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.16.1";
+export const VERSION = "2.17.0";
 
 export const CHANGES = [
+  { version: "2.17.0", date: "2026-12-31", notes: [
+    "Grafici: la linea si colora secondo l'obiettivo. Verde: dentro; arancione: più veloce o sopra; rosso: più lento o sotto. Passandoci sopra si legge di quanto.",
+    "Grafici: nuova vista «Per step», con la tua media di ogni step dell'allenamento.",
+  ] },
   { version: "2.16.1", date: "2026-12-31", notes: [
     "Grafici: accendere o spegnere gli obiettivi non sposta più la linea, la scala resta la stessa.",
   ] },

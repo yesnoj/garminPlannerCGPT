@@ -6,7 +6,7 @@
  */
 import { describeDuration, describeTarget, STEP_LABELS, formatSeconds } from "./dsl.js";
 import { segments, drawProfile, totals, fmtDuration, fmtKm } from "./profile.js";
-import { executedSteps, chartTargets, speedText, offText, seriesStats, rangeText, findPauses, distanceFromSpeed, splitByDistance } from "./garmin-data.js";
+import { executedSteps, chartTargets, speedText, offText, seriesStats, rangeText, findPauses, distanceFromSpeed, splitByDistance, againstTarget, smoothAt } from "./garmin-data.js";
 
 const $ = (id) => document.getElementById(id);
 const SPORT_NAMES = {
@@ -552,20 +552,24 @@ function chartsView(details, sport, track, opts = {}) {
   const splitName = sport === "swimming" ? "Ogni 100 m" : sport === "cycling" ? "Ogni 5 km" : "Al chilometro";
   const dist = idx.sumDistance !== undefined ? rows.map((r) => r[idx.sumDistance]) : distanceFromSpeed(time, rows.map((r) => r[idx.directSpeed]));
   const splits = splitByDistance(time, dist, splitSize);
-  if (splits.length >= 2) {
+  /** Serie a gradini: un valore per ogni tratto { from, to, v }, con il nome del tratto nella lettura. */
+  const stepSeries = (s, steps, nameOf) => {
     let k = 0;
     const at = time.map((t) => {
-      if (typeof t !== "number") return -1;
-      while (k < splits.length - 1 && t >= splits[k].to) k++;
+      if (typeof t !== "number" || t < steps[0].from) return -1;
+      while (k < steps.length - 1 && t >= steps[k].to) k++;
       return k;
     });
+    return { ...s, still: null, base: s, steps, values: at.map((n) => (n < 0 ? null : steps[n].v)), text: (i) => `${nameOf(steps[at[i]])}: ${s.fmt(steps[at[i]].v)}` };
+  };
+  const meanOf = (s, x) => seriesStats(s.values, time, x.from, x.to, { stopZero: s.stopZero, pace: s.invert })?.avg ?? null;
+  if (splits.length >= 2) {
     const km = (x) => (x.meters < splitSize * 0.99 ? `ultimi ${x.meters >= 1000 ? `${(x.meters / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(x.meters)} m`}`
       : sport === "running" ? `km ${x.n}` : sport === "cycling" ? `km ${(x.n - 1) * 5}–${x.n * 5}` : `${(x.n - 1) * 100}–${x.n * 100} m`);
     for (const s of series) {
       // il passo viene da distanza e tempo del tratto; gli altri sono la media dei valori, senza le soste
-      const steps = splits.map((x) => ({ ...x, v: s.id === "pace" ? s.get(x.speed) : seriesStats(s.values, time, x.from, x.to, { stopZero: s.stopZero, pace: s.invert })?.avg ?? null }));
-      if (steps.filter((x) => x.v !== null).length < 2) continue;
-      s.split = { ...s, still: null, base: s, steps, values: at.map((n) => (n < 0 ? null : steps[n].v)), text: (i) => `${km(steps[at[i]])}: ${s.fmt(steps[at[i]].v)}` };
+      const steps = splits.map((x) => ({ ...x, v: s.id === "pace" ? s.get(x.speed) : meanOf(s, x) }));
+      if (steps.filter((x) => x.v !== null).length >= 2) s.split = stepSeries(s, steps, km);
     }
   }
   // obiettivi degli step dell'allenamento, da vedere come fasce sui grafici
@@ -573,26 +577,69 @@ function chartsView(details, sport, track, opts = {}) {
   let targets = opts.targets || [];
   let showTargets = true;
   try { showTargets = localStorage.getItem(`${prefKey}:obiettivi`) !== "no"; } catch { /* niente */ }
+  /** Vista «Per step»: la media di ogni step eseguito, la stessa della tabella di confronto. */
+  const buildStepViews = () => {
+    const name = (x) => (x.extra ? "Oltre il piano" : `${STEP_LABELS[x.type] || x.type}${x.reps > 1 ? ` ${x.rep}/${x.reps}` : ""}`);
+    for (const s of series) {
+      const own = { pace: "speed", hr: "hr", cad: "cadence", power: "power" }[s.id];
+      const steps = targets.map((x) => ({ ...x, v: own && x[own] ? (s.get ? s.get(x[own]) : x[own]) : meanOf(s, x) }));
+      s.perStep = steps.some((x) => x.v !== null) ? stepSeries(s, steps, name) : null;
+    }
+  };
+  buildStepViews();
   /** Le fasce di un parametro, nelle sue unità: [{ from, to, a, b }] con a <= b. */
-  const bandsOf = (s) => targets.filter((t) => t.kind === TARGET_OF[s.id]).map((t) => {
+  const bandsOf = (s) => targets.filter((t) => t.kind && t.kind === TARGET_OF[s.id]).map((t) => {
     const [a, b] = [t.lo, t.hi].map((v) => (s.get ? s.get(v) : v)).sort((x, y) => x - y);
     return { from: t.from, to: t.to, a, b };
   }).filter((t) => t.a !== null && t.b !== null);
   const targetBox = h("input", { type: "checkbox", checked: showTargets });
-  const targetToggle = h("label", { class: "gc-target-toggle", title: "Mostra sui grafici l'obiettivo di ogni step dell'allenamento" }, targetBox, h("span", { class: "gc-swatch gc-target-swatch", "aria-hidden": "true" }), "Obiettivi");
+  const targetToggle = h("label", { class: "gc-target-toggle", title: "Mostra sui grafici l'obiettivo di ogni step dell'allenamento" }, targetBox, "Obiettivi");
   targetBox.addEventListener("change", () => {
     showTargets = targetBox.checked;
     try { localStorage.setItem(`${prefKey}:obiettivi`, showTargets ? "si" : "no"); } catch { /* niente */ }
+    updateToggle();
     draw();
   });
-  const updateToggle = () => { targetToggle.hidden = !targets.some((t) => series.some((s) => TARGET_OF[s.id] === t.kind)); };
+  const hasTargets = () => targets.some((t) => t.kind && series.some((s) => TARGET_OF[s.id] === t.kind));
+  const legend = h("div", { class: "gc-legend" }, [["band", "obiettivo"], ["ok", "dentro"], ["above", sport === "cycling" ? "sopra" : "più veloce, o sopra"], ["below", sport === "cycling" ? "sotto" : "più lento, o sotto"], ["", "non valutato"]]
+    .map(([k, t]) => h("span", {}, h("i", { class: `gc-key ${k}`, "aria-hidden": "true" }), t)));
+  const updateToggle = () => { targetToggle.hidden = !hasTargets(); legend.hidden = !hasTargets() || !showTargets; };
   updateToggle();
-  // quali parametri si vedono per tratto: la scelta di ognuno resta memorizzata
-  const modeKey = `${prefKey}:tratti`;
-  let bySplit;
-  try { bySplit = new Set(JSON.parse(localStorage.getItem(modeKey) || "null") || (localStorage.getItem(`${prefKey}:passo`) === "tratti" ? ["pace"] : [])); } catch { bySplit = new Set(); }
-  /** La serie da disegnare: dipende dal menu «Istantaneo / Al chilometro» di quel parametro. */
-  const active = (s) => (s.split && bySplit.has(s.id) ? s.split : s);
+  const judgeOpts = (s) => ({ invert: s.invert, digits: s.id === "pace" && sport === "cycling" ? 1 : 0 });
+  /**
+   * Come sta il punto i di una serie rispetto all'obiettivo: { state, off } o null se non c'è niente da giudicare.
+   * Istantaneo: si giudica la media dei 30 secondi attorno, altrimenti il colore cambierebbe a ogni passo.
+   * A tratti: si giudica solo se il tratto sta (quasi) tutto dentro quello step.
+   */
+  const judgeStep = (s, x, t) => (x.v !== null && Math.min(x.to, t.to) - Math.max(x.from, t.from) >= 0.9 * (x.to - x.from) ? againstTarget(x.v, t.a, t.b, judgeOpts(s)) : null);
+  const judgeAt = (s, i, bands) => {
+    const t = bands.find((x) => time[i] >= x.from && time[i] < x.to);
+    if (!t) return null;
+    if (s.steps) {
+      const x = s.steps.find((y) => time[i] >= y.from && time[i] < y.to);
+      return x ? judgeStep(s, x, t) : null;
+    }
+    if (s.values[i] === null || (s.stopZero && s.values[i] === 0)) return null; // fermo
+    const v = smoothAt(s.values, time, i, t.from, t.to, { stopZero: s.stopZero, pace: s.invert });
+    return v === null ? null : againstTarget(v, t.a, t.b, judgeOpts(s));
+  };
+  /** «più lento di 3 s/km», «5 bpm sopra». */
+  const judgeText = (s, j) => {
+    if (j.state === "ok") return "nell'obiettivo";
+    if (s.id !== "pace") return `${s.fmt(j.off)} ${j.state === "above" ? "sopra" : "sotto"}`;
+    const off = sport === "cycling" ? s.fmt(j.off) : j.off < 60 ? `${j.off} s/${sport === "swimming" ? "100 m" : "km"}` : s.fmt(j.off);
+    return `più ${j.state === "above" ? "veloce" : "lento"} di ${off}`;
+  };
+  // come si vede ogni parametro (ora | tratti | step): la scelta di ognuno resta memorizzata
+  const modeKey = `${prefKey}:viste`;
+  let modes = {};
+  try {
+    modes = JSON.parse(localStorage.getItem(modeKey) || "null")
+      || Object.fromEntries((JSON.parse(localStorage.getItem(`${prefKey}:tratti`) || "null") || []).map((id) => [id, "tratti"]));
+  } catch { modes = {}; }
+  const viewOf = (s) => (modes[s.id] === "step" && s.perStep ? "step" : modes[s.id] === "tratti" && s.split ? "tratti" : "ora");
+  /** La serie da disegnare: dipende dal menu di quel parametro. */
+  const active = (s) => ({ step: s.perStep, tratti: s.split, ora: s })[viewOf(s)];
 
   let shown;
   try { shown = new Set(JSON.parse(localStorage.getItem(prefKey) || "null") || []); } catch { shown = null; }
@@ -686,32 +733,60 @@ function chartsView(details, sport, track, opts = {}) {
           return (s.invert ? f : 1 - f) * H;
         };
         s.y = y;
-        let d = "";
-        let pen = false;
+        const judged = showTargets && bands.length > 0;
+        // un tracciato per ogni cambio di colore; senza obiettivi è uno solo, del colore del parametro
+        const add = (tag, cls, attrs) => {
+          const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+          if (cls) el.setAttribute("class", cls);
+          for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+          svg.append(el);
+          return el;
+        };
+        const line = (d, state) => {
+          if (!d.includes("L") && !d.includes("H")) return;
+          const el = add("path", judged ? `gc-line ${state || "none"}` : "", { d });
+          if (!judged) el.style.stroke = s.color;
+        };
         if (s.steps) {
-          // a gradini: un tratto orizzontale per ogni chilometro
+          // a gradini: un tratto orizzontale per ogni chilometro o step, spezzato dove cambia l'obiettivo
+          let last = null;
           for (const x of s.steps) {
-            const a = Math.max(x.from, view[0]);
-            const b = Math.min(x.to, view[1]);
-            if (b <= a) continue;
-            if (x.v === null) { pen = false; continue; }
-            const yy = y(x.v).toFixed(1);
-            d += `${pen ? "L" : "M"}${xOf(a).toFixed(1)},${yy}H${xOf(b).toFixed(1)}`;
-            pen = true;
+            if (x.v === null) { last = null; continue; }
+            const yy = y(x.v);
+            const cuts = judged ? bands.flatMap((t) => [t.from, t.to]).filter((t) => t > x.from && t < x.to) : [];
+            const edges = [x.from, ...new Set(cuts), x.to].sort((p, q) => p - q);
+            for (let e = 1; e < edges.length; e++) {
+              const from = Math.max(edges[e - 1], view[0]);
+              const to = Math.min(edges[e], view[1]);
+              if (to <= from) continue;
+              const t = judged ? bands.find((z) => (from + to) / 2 >= z.from && (from + to) / 2 < z.to) : null;
+              const state = t ? judgeStep(s, x, t)?.state : null;
+              if (state && state !== "ok") { // quanto manca per arrivare alla fascia
+                const edge = [y(t.a), y(t.b)].sort((p, q) => Math.abs(p - yy) - Math.abs(q - yy))[0];
+                add("rect", `gc-miss ${state}`, { x: xOf(from).toFixed(1), width: (xOf(to) - xOf(from)).toFixed(1), y: Math.min(yy, edge).toFixed(1), height: Math.abs(yy - edge).toFixed(1) });
+              }
+              if (last !== null && last !== yy) line(`M${xOf(from).toFixed(1)},${last.toFixed(1)}L${xOf(from).toFixed(1)},${yy.toFixed(1)}`, null);
+              line(`M${xOf(from).toFixed(1)},${yy.toFixed(1)}H${xOf(to).toFixed(1)}`, state);
+              last = yy;
+            }
           }
         } else {
+          let d = "";
+          let state = null;
+          let prev = "";
           s.values.forEach((v, i) => {
             const stopped = v === null && s.still?.[i];
-            if ((v === null && !stopped) || !inView(i)) { pen = false; return; }
-            d += `${pen ? "L" : "M"}${xOf(time[i]).toFixed(1)},${(stopped ? H : y(v)).toFixed(1)}`;
-            pen = true;
+            if ((v === null && !stopped) || !inView(i)) { line(d, state); d = ""; prev = ""; return; }
+            const pt = `${xOf(time[i]).toFixed(1)},${(stopped ? H : y(v)).toFixed(1)}`;
+            const now2 = judged ? judgeAt(s, i, bands)?.state || null : null;
+            if (d && now2 !== state) { line(d, state); d = `M${prev}`; }
+            state = now2;
+            d += `${d ? "L" : "M"}${pt}`;
+            prev = pt;
           });
+          line(d, state);
         }
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("d", d);
-        path.style.stroke = s.color;
-        svg.append(path);
-        // sopra alla linea e trasparente: dietro, un obiettivo stretto sparirebbe sotto un passo ballerino
+        // la fascia va sopra alla linea, trasparente: dietro, un obiettivo stretto sparirebbe sotto un passo ballerino
         for (const t of showTargets ? bands : []) {
           const x1 = xOf(Math.max(t.from, view[0]));
           const x2 = xOf(Math.min(t.to, view[1]));
@@ -740,7 +815,7 @@ function chartsView(details, sport, track, opts = {}) {
       const badge = h("span", { class: "gc-badge", hidden: true });
       badge.style.borderColor = s.color;
       const plot = h("div", { class: "gc-plot", "data-sid": s.id }, svg, dot, badge);
-      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, s.split || s.base ? modeSelect(s) : null, avgLabel ? h("span", { class: "gc-chart-avg" }, avgLabel) : null, label ? h("span", { class: "muted" }, label) : null), plot);
+      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, modeSelect(series.find((x) => x.id === s.id)), avgLabel ? h("span", { class: "gc-chart-avg" }, avgLabel) : null, label ? h("span", { class: "muted" }, label) : null), plot);
     }));
     drawPauses(seen);
     // tacche dei minuti
@@ -758,15 +833,16 @@ function chartsView(details, sport, track, opts = {}) {
     resetBtn.hidden = view[0] === tMin && view[1] === tMax;
   }
 
-  /** Menu accanto a ogni parametro: istantaneo o medio per tratto. */
+  /** Menu accanto a ogni parametro: istantaneo, medio per tratto o per step dell'allenamento. */
   function modeSelect(s) {
+    if (!s.split && !s.perStep) return null;
     const sel2 = h("select", { class: "gc-mode", "aria-label": `${s.name}: come mostrarlo` },
-      h("option", { value: "ora" }, "Istantaneo"), h("option", { value: "tratti" }, splitName));
-    sel2.value = bySplit.has(s.id) ? "tratti" : "ora";
+      h("option", { value: "ora" }, "Istantaneo"), s.split ? h("option", { value: "tratti" }, splitName) : null, s.perStep ? h("option", { value: "step" }, "Per step") : null);
+    sel2.value = viewOf(s);
     sel2.addEventListener("pointerdown", (e) => e.stopPropagation()); // sul telefono sta sopra il grafico: non è un trascinamento
     sel2.addEventListener("change", () => {
-      if (sel2.value === "tratti") bySplit.add(s.id); else bySplit.delete(s.id);
-      try { localStorage.setItem(modeKey, JSON.stringify([...bySplit])); } catch { /* niente */ }
+      modes[s.id] = sel2.value;
+      try { localStorage.setItem(modeKey, JSON.stringify(modes)); } catch { /* niente */ }
       draw();
       box.querySelector(`.gc-plot[data-sid="${s.id}"]`)?.closest(".gc-chart-row").querySelector(".gc-mode")?.focus();
     });
@@ -859,10 +935,15 @@ function chartsView(details, sport, track, opts = {}) {
       dot.style.top = `${yf * 100}%`;
       badge.hidden = false;
       badge.textContent = stopped || (s.stopZero && v === 0) ? "fermo" : s.text ? s.text(i) : s.fmt(v);
-      const goal = showTargets && bandsOf(s).find((t) => time[i] >= t.from && time[i] < t.to);
+      const bands = showTargets ? bandsOf(s) : [];
+      const goal = bands.find((t) => time[i] >= t.from && time[i] < t.to);
       if (goal) {
         const [a, b] = [goal.a, goal.b].map(s.fmt);
         badge.append(h("span", { class: "gc-badge-goal" }, `obiettivo ${a === b ? a : rangeText(a, b).replace(/^da (\S+) a /, "$1–")}`));
+        // nell'istantaneo il giudizio è sulla media dei 30 secondi attorno: il testo vale per quella, non per il punto
+        const j = judgeAt(s, i, bands);
+        if (j) badge.append(h("span", { class: `gc-badge-judge ${j.state}` }, `${s.steps ? "" : "in 30 s: "}${judgeText(s, j)}`));
+        else if (s.steps) badge.append(h("span", { class: "gc-badge-judge" }, "a cavallo di due step"));
       }
       badge.classList.toggle("left", xf > 0.8); // verso il bordo destro l'etichetta va a sinistra del punto
       badge.style.left = `${xf * 100}%`;
@@ -929,7 +1010,7 @@ function chartsView(details, sport, track, opts = {}) {
   draw();
   const section = h("section", { class: "gc-sec" },
     h("div", { class: "gc-sec-head" }, h("h3", {}, "Grafici"), h("div", { class: "gc-sec-tools" }, resetBtn, targetToggle, picker)),
-    readout, area, axis);
+    readout, legend, area, axis);
   // etichette e tacche dipendono dalla larghezza vera, che si sa solo quando il grafico è nella pagina
   let drawnAt = 0;
   if (typeof ResizeObserver !== "undefined") {
@@ -938,7 +1019,7 @@ function chartsView(details, sport, track, opts = {}) {
       if (w && w !== drawnAt) { drawnAt = w; draw(); }
     }).observe(axis);
   }
-  section.setTargets = (t) => { targets = t; updateToggle(); draw(); };
+  section.setTargets = (t) => { targets = t; buildStepViews(); updateToggle(); draw(); };
   return section;
 }
 
