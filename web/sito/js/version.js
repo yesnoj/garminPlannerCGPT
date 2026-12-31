@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.14.0";
+export const VERSION = "2.15.0";
 
 export const CHANGES = [
+  { version: "2.15.0", date: "2026-12-31", notes: [
+    "Grafici: il menu «Istantaneo / Al chilometro» ora c'è su tutti i parametri, non solo sul passo. Ognuno ricorda la sua scelta.",
+    "Grafici: la durata si legge su tutte le pause; quelle vicine vanno su due righe.",
+  ] },
   { version: "2.14.0", date: "2026-12-31", notes: [
     "Grafici: le pause del cronometro sono segnate con una linea tratteggiata e la loro durata.",
     "Passo: un menu permette di vederlo istantaneo o medio al chilometro (in bici ogni 5 km, a nuoto ogni 100 m). La scelta resta memorizzata.",
