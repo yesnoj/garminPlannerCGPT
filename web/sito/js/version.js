@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.15.0";
+export const VERSION = "2.16.0";
 
 export const CHANGES = [
+  { version: "2.16.0", date: "2026-12-31", notes: [
+    "Grafici: l'obiettivo di ogni step dell'allenamento si vede come una fascia verde (passo, frequenza cardiaca, cadenza, potenza). La casella «Obiettivi» la mostra o la nasconde.",
+    "Confronto con l'allenamento: in bici ora si controllano anche gli obiettivi di potenza e di cadenza.",
+  ] },
   { version: "2.15.0", date: "2026-12-31", notes: [
     "Grafici: il menu «Istantaneo / Al chilometro» ora c'è su tutti i parametri, non solo sul passo. Ognuno ricorda la sua scelta.",
     "Grafici: la durata si legge su tutte le pause; quelle vicine vanno su due righe.",

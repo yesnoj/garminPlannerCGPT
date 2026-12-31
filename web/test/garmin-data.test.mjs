@@ -181,3 +181,21 @@ test("grafici: pause del cronometro e passo medio al chilometro", async () => {
   assert.equal(Math.round(distanceFromSpeed([0, 10, 20], [3, 3, 3])[2]), 60);
   assert.deepEqual(splitByDistance([0], [0], 1000), []);
 });
+
+test("obiettivi sui grafici: tempi degli step sul cronometro, potenza e cadenza in bici", async () => {
+  const { chartTargets, executedSteps, offText } = await import("../sito/js/garmin-data.js");
+  const st = (type, key, a, b) => ({ type: "ExecutableStepDTO", stepType: { stepTypeKey: type }, targetType: { workoutTargetTypeKey: key }, targetValueOne: a, targetValueTwo: b });
+  // come la corsa vera: giri automatici uniti nello stesso step, ultimo giro oltre il piano
+  const run = { workoutSegments: [{ workoutSteps: [st("warmup", "pace.zone", 2.70, 2.78), st("interval", "heart.rate.zone", 150, 160), st("cooldown", "no.target")] }] };
+  const laps = [[0, 368], [0, 232], [1, 339], [1, 338], [2, 405], [undefined, 24]].map(([wktStepIndex, duration]) => ({ wktStepIndex, duration, distance: duration * 2.8, averageHR: 155 }));
+  assert.deepEqual(chartTargets(laps, run), [
+    { kind: "pace", from: 0, to: 600, lo: 2.70, hi: 2.78 },
+    { kind: "hr", from: 600, to: 1277, lo: 150, hi: 160 },
+  ]);
+  const bike = { workoutSegments: [{ workoutSteps: [st("interval", "power.zone", 200, 220), st("interval", "cadence", 85, 95)] }] };
+  const ex = executedSteps([{ wktStepIndex: 0, duration: 60, distance: 500, averagePower: 190, averageBikeCadence: 80 }, { wktStepIndex: 1, duration: 60, distance: 500, averagePower: 190, averageBikeCadence: 90 }], bike, "cycling");
+  assert.deepEqual(ex.map((e) => [e.kind, e.verdict]), [["power", "low"], ["cadence", "ok"]]);
+  assert.equal(offText(ex[0], "cycling"), "di 10 W");
+  // zona di Garmin senza valori: niente fascia
+  assert.deepEqual(chartTargets([{ wktStepIndex: 0, duration: 60 }], { workoutSegments: [{ workoutSteps: [{ ...st("interval", "heart.rate.zone", null, null), zoneNumber: 3 }] }] }), []);
+});

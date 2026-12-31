@@ -497,6 +497,12 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .gc-chart-avg { font-weight: 600; font-size: 13.5px; }
 .gc-chart { width: 100%; height: 80px; background: var(--sunken); border-radius: 4px; display: block; }
 .gc-chart path { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.gc-target { fill: #22c55e; opacity: .42; }
+.gc-target-swatch { background: #22c55e; opacity: .7; }
+.gc-badge-goal { display: block; font-weight: 400; color: var(--muted); }
+.gc-target-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.gc-target-toggle[hidden] { display: none; }
+.gc-target-toggle input { accent-color: var(--accent); margin: 0; }
 .gc-pause-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: .8; }
 .gc-pause-track { position: relative; height: 22px; }
 .gc-pause { position: absolute; top: 1px; transform: translateX(-50%); padding: 0 5px; border: 1px dashed var(--muted); border-radius: 5px; font-size: 12px; line-height: 18px; white-space: nowrap; color: var(--ink); }

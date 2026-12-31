@@ -158,7 +158,8 @@ function judge(value, lo, hi, kind, sport) {
 export function offText(e, sport = "running") {
   if (!e?.off || !e.lo) return "";
   if (e.kind === "hr") return `di ${Math.round(e.off)} bpm`;
-  if (e.kind === "cadence") return `di ${Math.round(e.off)} passi/min`;
+  if (e.kind === "cadence") return `di ${Math.round(e.off)} ${sport === "cycling" ? "rpm" : "passi/min"}`;
+  if (e.kind === "power") return `di ${Math.round(e.off)} W`;
   if (sport === "cycling") return `di ${(e.off * 3.6).toFixed(1).replace(".", ",")} km/h`;
   // passo: differenza in secondi tra il passo fatto e il limite più vicino
   const per = sport === "swimming" ? 100 : 1000;
@@ -173,7 +174,8 @@ export function offText(e, sport = "running") {
 /**
  * Unisce i giri consecutivi dello stesso step (es. riscaldamento spezzato dall'auto-lap)
  * e li confronta con l'obiettivo dello step.
- * Ritorna [{ step, type, rep, reps, distance, duration, speed, hr, cadence, target, verdict, laps }].
+ * Ritorna [{ step, type, rep, reps, distance, duration, speed, hr, cadence, power, from, to, lo, hi, kind, verdict, laps }].
+ * from e to: inizio e fine dello step sul cronometro, in secondi (lo stesso tempo dei grafici).
  * verdict: "ok" nel range, "high" sopra (più veloce / FC più alta), "low" sotto, null senza obiettivo.
  */
 export function executedSteps(laps, workout, sport = "running") {
@@ -188,15 +190,23 @@ export function executedSteps(laps, workout, sport = "running") {
     else groups.push({ idx, laps: [lap] });
   }
   const seen = new Map();
+  // media di un valore dei giri, pesata sulla loro durata
+  const mean = (list, get) => {
+    const ok = list.filter((l) => get(l) && l.duration);
+    const w = ok.reduce((t, l) => t + l.duration, 0);
+    return w ? ok.reduce((t, l) => t + get(l) * l.duration, 0) / w : null;
+  };
+  let clock = 0; // tempo del cronometro all'inizio dello step
   return groups.map((g) => {
     const entry = g.idx === "extra" ? null : fit[g.idx];
     const st = entry?.step || null;
     const distance = g.laps.reduce((t, l) => t + (l.distance || 0), 0);
     const duration = g.laps.reduce((t, l) => t + (l.duration || 0), 0);
-    const hrWeight = g.laps.reduce((t, l) => t + (l.averageHR ? l.duration || 0 : 0), 0);
-    const hr = hrWeight ? g.laps.reduce((t, l) => t + (l.averageHR || 0) * (l.averageHR ? l.duration || 0 : 0), 0) / hrWeight : null;
-    const cadW = g.laps.reduce((t, l) => t + (l.averageRunCadence ? l.duration || 0 : 0), 0);
-    const cadence = cadW ? g.laps.reduce((t, l) => t + (l.averageRunCadence || 0) * (l.averageRunCadence ? l.duration || 0 : 0), 0) / cadW : null;
+    const from = clock;
+    clock += duration;
+    const hr = mean(g.laps, (l) => l.averageHR);
+    const cadence = mean(g.laps, (l) => (sport === "cycling" ? l.averageBikeCadence : l.averageRunCadence));
+    const power = mean(g.laps, (l) => l.averagePower);
     const speed = duration > 0 ? distance / duration : 0;
     const n = (seen.get(g.idx) || 0) + 1;
     seen.set(g.idx, n);
@@ -210,10 +220,11 @@ export function executedSteps(laps, workout, sport = "running") {
     if (tkey === "pace.zone" || tkey === "speed.zone") { kind = "pace"; j = judge(speed, lo, hi, "pace", sport); }
     else if (tkey === "heart.rate.zone") { kind = "hr"; j = judge(hr, lo, hi, "hr", sport); }
     else if (tkey === "cadence") { kind = "cadence"; j = judge(cadence, lo, hi, "cadence", sport); }
+    else if (tkey === "power.zone") { kind = "power"; j = judge(power, lo, hi, "power", sport); }
     const verdict = j?.verdict || null;
     return {
       step: st, type, extra: !st,
-      rep: n, reps, distance, duration, speed, hr, cadence, verdict, off: j?.off || 0, kind, lo, hi, laps: g.laps,
+      rep: n, reps, distance, duration, speed, hr, cadence, power, from, to: clock, verdict, off: j?.off || 0, kind, lo, hi, laps: g.laps,
     };
   });
 }
@@ -315,4 +326,11 @@ export function splitByDistance(time, dist, size) {
     add({ t: l.from, d: end.d - rest - l.meters }, end);
   } else add(start, end);
   return out;
+}
+
+/** Gli obiettivi degli step da disegnare sui grafici: [{ kind, from, to, lo, hi }] (passo in m/s). */
+export function chartTargets(laps, workout, sport = "running") {
+  return executedSteps(laps, workout, sport)
+    .filter((e) => e.kind && e.lo > 0 && e.to > e.from)
+    .map(({ kind, from, to, lo, hi }) => ({ kind, from, to, lo, hi }));
 }

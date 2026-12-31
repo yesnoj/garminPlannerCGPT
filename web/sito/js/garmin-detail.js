@@ -6,7 +6,7 @@
  */
 import { describeDuration, describeTarget, STEP_LABELS, formatSeconds } from "./dsl.js";
 import { segments, drawProfile, totals, fmtDuration, fmtKm } from "./profile.js";
-import { executedSteps, speedText, offText, seriesStats, rangeText, findPauses, distanceFromSpeed, splitByDistance } from "./garmin-data.js";
+import { executedSteps, chartTargets, speedText, offText, seriesStats, rangeText, findPauses, distanceFromSpeed, splitByDistance } from "./garmin-data.js";
 
 const $ = (id) => document.getElementById(id);
 const SPORT_NAMES = {
@@ -236,13 +236,14 @@ async function showActivity(item) {
     $("gc-detail-meta").textContent = reportMeta(data);
     const share = api.share ? btn("Condividi", () => api.share(data), "primary") : null;
     headActions(share, link);
-    renderReport(body(), data, { alive: () => stillOpen(token), mapId: "gc-map" });
+    const report = renderReport(body(), data, { alive: () => stillOpen(token), mapId: "gc-map" });
 
     if (data.wid) {
       try {
         data.workout = normalize(await api.call("getWorkout", { workoutId: data.wid }));
         if (!stillOpen(token)) return;
         $("gc-compare")?.replaceWith(compareView(data.laps, data.workout, data.sportBase, data.wid));
+        report.setTargets(chartTargets(data.laps, data.workout, data.sportBase));
       } catch (e) {
         if (stillOpen(token)) $("gc-compare")?.replaceWith(h("section", { class: "gc-sec" }, h("h3", {}, "Confronto con l'allenamento"),
           h("p", { class: "muted" }, e.status === 404 ? "L'allenamento associato non è più su Garmin." : e.message)));
@@ -321,7 +322,7 @@ export function renderReport(container, data, opts = {}) {
   if (inc.laps && data.laps?.length) parts.push(lapsView(data.laps, data.sportBase));
   const poly = inc.map ? data.poly || [] : [];
   const track = poly.length > 1 ? mapTrack() : null;
-  const charts = inc.charts && data.details ? chartsView(data.details, data.sportBase, track, { prefKey: opts.prefKey, only: data.metrics, shown: data.shown, summary: data.summary }) : null;
+  const charts = inc.charts && data.details ? chartsView(data.details, data.sportBase, track, { prefKey: opts.prefKey, only: data.metrics, shown: data.shown, summary: data.summary, targets: data.workout ? chartTargets(data.laps, data.workout, data.sportBase) : [] }) : null;
   const mapId = opts.mapId || "gc-map";
   const mapSec = poly.length > 1 ? h("section", { class: "gc-sec gc-map-sec" }, h("h3", {}, "Percorso"), h("div", { class: "gc-map", id: mapId })) : null;
   if (charts && mapSec) parts.push(h("div", { class: "gc-charts-map" }, charts, mapSec));
@@ -330,6 +331,7 @@ export function renderReport(container, data, opts = {}) {
   if (acts.length) parts.push(actions(...acts));
   container.replaceChildren(...parts);
   if (poly.length > 1) drawMap(poly, 0, track, { mapId, alive: opts.alive || (() => true) });
+  return { setTargets: (t) => charts?.setTargets?.(t) }; // l'allenamento associato arriva dopo i grafici
 }
 
 /** Parametri dei grafici disponibili in un'attività: [{ id, name }]. */
@@ -433,6 +435,7 @@ const VERDICT = {
   pace: { ok: "✓ nel ritmo", high: "più veloce", low: "più lento" },
   hr: { ok: "✓ nella zona", high: "FC più alta", low: "FC più bassa" },
   cadence: { ok: "✓ nella cadenza", high: "cadenza più alta", low: "cadenza più bassa" },
+  power: { ok: "✓ nella potenza", high: "potenza più alta", low: "potenza più bassa" },
 };
 
 function compareView(laps, workout, sport, wid, readOnly = false) {
@@ -442,9 +445,10 @@ function compareView(laps, workout, sport, wid, readOnly = false) {
   const okCount = withTarget.filter((e) => e.verdict === "ok").length;
   const rows = ex.map((e) => {
     const key = e.step?.targetType?.workoutTargetTypeKey;
-    const kind = key === "heart.rate.zone" ? "hr" : key === "cadence" ? "cadence" : "pace";
+    const kind = key === "heart.rate.zone" ? "hr" : key === "cadence" ? "cadence" : key === "power.zone" ? "power" : "pace";
     const label = e.extra ? `Oltre il piano${e.laps.length > 1 ? ` (${e.laps.length} giri)` : ""}` : `${STEP_LABELS[e.type] || e.type}${e.reps > 1 ? ` ${e.rep}/${e.reps}` : ""}`;
-    const done = [fmtKm(e.distance), formatSeconds(Math.round(e.duration)), kind === "hr" && e.hr ? `${Math.round(e.hr)} bpm` : speedText(e.speed, sport)]
+    const done = [fmtKm(e.distance), formatSeconds(Math.round(e.duration)), kind === "hr" && e.hr ? `${Math.round(e.hr)} bpm`
+      : kind === "power" && e.power ? `${Math.round(e.power)} W` : kind === "cadence" && e.cadence ? `${Math.round(e.cadence)} ${sport === "cycling" ? "rpm" : "passi/min"}` : speedText(e.speed, sport)]
       .filter((x) => x && x !== "–").join(", ");
     const planned = e.step ? `${describeDuration(e.step)}${key && key !== "no.target" ? ` @ ${describeTarget(e.step, sport)}` : ""}` : "–";
     return h("tr", { class: `st ${e.type}` },
@@ -564,6 +568,25 @@ function chartsView(details, sport, track, opts = {}) {
       s.split = { ...s, still: null, base: s, steps, values: at.map((n) => (n < 0 ? null : steps[n].v)), text: (i) => `${km(steps[at[i]])}: ${s.fmt(steps[at[i]].v)}` };
     }
   }
+  // obiettivi degli step dell'allenamento, da vedere come fasce sui grafici
+  const TARGET_OF = { pace: "pace", hr: "hr", cad: "cadence", power: "power" };
+  let targets = opts.targets || [];
+  let showTargets = true;
+  try { showTargets = localStorage.getItem(`${prefKey}:obiettivi`) !== "no"; } catch { /* niente */ }
+  /** Le fasce di un parametro, nelle sue unità: [{ from, to, a, b }] con a <= b. */
+  const bandsOf = (s) => (!showTargets ? [] : targets.filter((t) => t.kind === TARGET_OF[s.id]).map((t) => {
+    const [a, b] = [t.lo, t.hi].map((v) => (s.get ? s.get(v) : v)).sort((x, y) => x - y);
+    return { from: t.from, to: t.to, a, b };
+  }).filter((t) => t.a !== null && t.b !== null));
+  const targetBox = h("input", { type: "checkbox", checked: showTargets });
+  const targetToggle = h("label", { class: "gc-target-toggle", title: "Mostra sui grafici l'obiettivo di ogni step dell'allenamento" }, targetBox, h("span", { class: "gc-swatch gc-target-swatch", "aria-hidden": "true" }), "Obiettivi");
+  targetBox.addEventListener("change", () => {
+    showTargets = targetBox.checked;
+    try { localStorage.setItem(`${prefKey}:obiettivi`, showTargets ? "si" : "no"); } catch { /* niente */ }
+    draw();
+  });
+  const updateToggle = () => { targetToggle.hidden = !targets.some((t) => series.some((s) => TARGET_OF[s.id] === t.kind)); };
+  updateToggle();
   // quali parametri si vedono per tratto: la scelta di ognuno resta memorizzata
   const modeKey = `${prefKey}:tratti`;
   let bySplit;
@@ -653,6 +676,9 @@ function chartsView(details, sport, track, opts = {}) {
         let { lo, hi } = st;
         label = s.fmt(lo) === s.fmt(hi) ? "" : s.invert ? rangeText(s.fmt(hi), s.fmt(lo)) : rangeText(s.fmt(lo), s.fmt(hi));
         if (s.avg !== false) avgLabel = `media ${s.fmt(fullAvg(s) ?? (s.base ? seriesStats(s.base.values, time, view[0], view[1], { stopZero: s.stopZero, pace: s.invert }) || st : st).avg)}`;
+        // la fascia dell'obiettivo deve starci sempre, anche quando eri lontano
+        const bands = bandsOf(s).filter((t) => t.to > view[0] && t.from < view[1]);
+        for (const t of bands) { lo = Math.min(lo, t.a); hi = Math.max(hi, t.b); }
         if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
         const pad = (hi - lo) * 0.08;
         const y = (v) => {
@@ -685,6 +711,17 @@ function chartsView(details, sport, track, opts = {}) {
         path.setAttribute("d", d);
         path.style.stroke = s.color;
         svg.append(path);
+        // sopra alla linea e trasparente: dietro, un obiettivo stretto sparirebbe sotto un passo ballerino
+        for (const t of bands) {
+          const x1 = xOf(Math.max(t.from, view[0]));
+          const x2 = xOf(Math.min(t.to, view[1]));
+          const top = Math.min(y(t.a), y(t.b));
+          const tall = Math.max(Math.abs(y(t.a) - y(t.b)), 4); // un obiettivo strettissimo resta visibile
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("class", "gc-target");
+          for (const [k, v] of [["x", x1], ["width", x2 - x1], ["y", top], ["height", tall]]) rect.setAttribute(k, v.toFixed(1));
+          svg.append(rect);
+        }
       }
       for (const x of seen) {
         const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
@@ -822,6 +859,11 @@ function chartsView(details, sport, track, opts = {}) {
       dot.style.top = `${yf * 100}%`;
       badge.hidden = false;
       badge.textContent = stopped || (s.stopZero && v === 0) ? "fermo" : s.text ? s.text(i) : s.fmt(v);
+      const goal = bandsOf(s).find((t) => time[i] >= t.from && time[i] < t.to);
+      if (goal) {
+        const [a, b] = [goal.a, goal.b].map(s.fmt);
+        badge.append(h("span", { class: "gc-badge-goal" }, `obiettivo ${a === b ? a : rangeText(a, b).replace(/^da (\S+) a /, "$1–")}`));
+      }
       badge.classList.toggle("left", xf > 0.8); // verso il bordo destro l'etichetta va a sinistra del punto
       badge.style.left = `${xf * 100}%`;
       badge.style.top = `${Math.min(Math.max(yf, 0.18), 0.82) * 100}%`;
@@ -885,9 +927,19 @@ function chartsView(details, sport, track, opts = {}) {
   });
 
   draw();
-  return h("section", { class: "gc-sec" },
-    h("div", { class: "gc-sec-head" }, h("h3", {}, "Grafici"), h("div", { class: "gc-sec-tools" }, resetBtn, picker)),
+  const section = h("section", { class: "gc-sec" },
+    h("div", { class: "gc-sec-head" }, h("h3", {}, "Grafici"), h("div", { class: "gc-sec-tools" }, resetBtn, targetToggle, picker)),
     readout, area, axis);
+  // etichette e tacche dipendono dalla larghezza vera, che si sa solo quando il grafico è nella pagina
+  let drawnAt = 0;
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => {
+      const w = axis.clientWidth;
+      if (w && w !== drawnAt) { drawnAt = w; draw(); }
+    }).observe(axis);
+  }
+  section.setTargets = (t) => { targets = t; updateToggle(); draw(); };
+  return section;
 }
 
 // --- mappa (Leaflet + OpenStreetMap, caricati solo quando servono) ---
