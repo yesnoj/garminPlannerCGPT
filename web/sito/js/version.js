@@ -4,9 +4,12 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.18.0";
+export const VERSION = "2.18.1";
 
 export const CHANGES = [
+  { version: "2.18.1", date: "2026-12-31", notes: [
+    "Attività fatta: niente più spazi vuoti. Confronto e grafici a sinistra, giri e mappa a destra, e le due colonne finiscono alla stessa altezza.",
+  ] },
   { version: "2.18.0", date: "2026-12-31", notes: [
     "Attività fatta: sul computer si apre come una pagina a tutto schermo («Torna» o indietro del browser per chiuderla), con grafici e mappa più grandi e il confronto accanto ai giri.",
     "Grafici: tolta la riga di istruzioni; come ingrandire un tratto è scritto nella Guida.",

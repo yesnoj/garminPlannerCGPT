@@ -471,8 +471,8 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .gc-error { margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--danger-soft); color: var(--danger); }
 .gc-steps-ro { margin-top: 10px; }
 .gc-steps-ro td:last-child { font-size: 13px; }
-.gc-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; }
-.gc-summary div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column-reverse; }
+.gc-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.gc-summary div { flex: 1 1 140px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column-reverse; }
 .gc-summary dt { font-size: 13px; color: var(--muted); }
 .gc-summary dd { margin: 0; font: 600 22px/1.15 var(--display); font-variant-numeric: tabular-nums; }
 .gc-compare-sum { font-weight: 600; margin: 0 0 8px; }
@@ -515,9 +515,9 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .gc-miss { opacity: .25; }
 .gc-miss.above { fill: var(--goal-above); }
 .gc-miss.below { fill: var(--goal-below); }
-.gc-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
-.gc-legend[hidden] { display: none; }
-.gc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.gc-goals { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.gc-goals[hidden] { display: none; }
+.gc-goals span { display: inline-flex; align-items: center; gap: 6px; }
 .gc-key { width: 16px; height: 3px; border-radius: 2px; background: var(--muted); }
 .gc-key.band { height: 10px; background: color-mix(in srgb, var(--ink) 25%, transparent); }
 .gc-key.ok { background: var(--goal-ok); }
@@ -551,14 +551,9 @@ body.dragging .steps-table .drop-end { display: table-row; }
   z-index: 1; top: 0; padding: 0 5px; border-radius: 3px; background: var(--ink); color: var(--surface);
   font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.gc-charts-map { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.gc-map-sec { position: sticky; top: 0; }
-.gc-charts-map .gc-map { height: 420px; }
-@media (max-width: 1000px) {
-  .gc-charts-map { grid-template-columns: minmax(0, 1fr); }
-  .gc-charts-map .gc-map-sec { order: -1; position: static; }
-  .gc-charts-map .gc-map { height: 300px; }
-}
+/* una colonna sola: riepilogo, confronto, giri, mappa, grafici */
+.gc-cols, .gc-col, .gc-col-fill { display: contents; }
+.gc-cols .gc-charts-sec { order: 1; }
 .gc-map { height: 340px; border-radius: 6px; border: 1px solid var(--line); }
 @media (prefers-color-scheme: dark) { .gc-verdict.high, .gc-verdict.low { color: var(--st-warmup); } }
 @media (max-width: 700px) {
@@ -574,17 +569,30 @@ body.dragging .steps-table .drop-end { display: table-row; }
   .gc-axis { margin-left: 0; }
 }
 
-/* schermi larghi: confronto e giri affiancati, grafici e mappa più grandi */
+/* schermi larghi: due colonne che finiscono alla stessa altezza. A sinistra confronto e grafici, a destra giri e mappa:
+   l'altezza la decide la sinistra (o lo schermo), i giri scorrono se sono tanti, mappa e grafici si allungano fino in fondo */
 @media (min-width: 1200px) {
-  .gc-detail.wide .gc-detail-body, .report-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .gc-detail.wide .gc-detail-body { min-height: calc(100vh - 98px); min-height: calc(100dvh - 98px); }
+  .gc-detail.wide .gc-summary, .report-body .gc-summary { flex-wrap: nowrap; }
+  .gc-detail.wide .gc-summary div, .report-body .gc-summary div { flex: 1 1 auto; white-space: nowrap; }
+  .gc-cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; flex: 1 0 auto; }
+  .gc-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .gc-col-side { position: relative; min-height: 640px; }
+  .gc-col-fill { display: flex; flex-direction: column; gap: 16px; position: absolute; inset: 0; }
+  .gc-col .gc-laps-sec { flex: 0 1 auto; min-height: 180px; display: flex; flex-direction: column; }
+  .gc-col .gc-laps-sec .table-wrap { min-height: 0; overflow: auto; }
+  .gc-col .gc-laps th { position: sticky; top: 0; background: var(--surface); }
+  .gc-col .gc-map-sec { flex: 1 0 360px; display: flex; flex-direction: column; }
+  .gc-col .gc-map { flex: 1; height: auto; min-height: 0; }
+  .gc-col .gc-charts-sec, .gc-col .gc-chart-area, .gc-col .gc-charts { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .gc-col .gc-chart-row:not(.gc-pause-row) { flex: 1 0 120px; align-items: stretch; }
+  .gc-col .gc-chart-row:not(.gc-pause-row) .gc-chart-label { justify-content: center; }
+  .gc-col .gc-chart { position: absolute; inset: 0; height: 100%; }
+  /* senza mappa o senza grafici: confronto e giri affiancati e alti uguali */
+  .gc-detail.wide .gc-detail-body:not(:has(> .gc-cols)), .report-body:not(:has(> .gc-cols)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
   .gc-detail.wide .gc-detail-body > *, .report-body > * { grid-column: 1 / -1; }
-  .gc-detail.wide .gc-half:has(+ .gc-half), .report-body > .gc-half:has(+ .gc-half) { grid-column: 1; }
-  .gc-detail.wide .gc-half + .gc-half, .report-body > .gc-half + .gc-half { grid-column: 2; }
-  .gc-detail.wide .gc-charts-map, .report-body .gc-charts-map { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); }
-  .gc-detail.wide .gc-chart, .report-body .gc-chart { height: 120px; }
-  .gc-detail.wide .gc-map-sec { top: 112px; } /* sotto la testata, che resta ferma */
-  .report-body .gc-map-sec { top: 12px; }
-  .gc-detail.wide .gc-charts-map .gc-map, .report-body .gc-charts-map .gc-map { height: clamp(360px, calc(100vh - 200px), 600px); }
+  .gc-detail-body > .gc-half:has(+ .gc-half) { grid-column: 1 !important; }
+  .gc-detail-body > .gc-half + .gc-half { grid-column: 2 !important; }
 }
 
 /* indirizzi da copiare (chrome://extensions) */

@@ -322,20 +322,24 @@ export const reportMeta = (d) => `${longDate(d.date)}${SPORT_NAMES[d.sport] ? `,
 export function renderReport(container, data, opts = {}) {
   if (opts.h) h = opts.h;
   const inc = data.include || { compare: true, laps: true, charts: true, map: true };
-  const parts = [summaryView(data.summary || {}, data.sportBase)];
-  if (inc.compare && (data.wid || data.workout)) {
-    parts.push(data.workout
+  const compare = inc.compare && (data.wid || data.workout)
+    ? (data.workout
       ? compareView(data.laps, data.workout, data.sportBase, data.wid, opts.readOnly)
-      : h("section", { class: "gc-sec gc-half", id: "gc-compare" }, h("p", { class: "muted" }, "Carico l'allenamento associato…")));
-  }
-  if (inc.laps && data.laps?.length) parts.push(lapsView(data.laps, data.sportBase));
+      : h("section", { class: "gc-sec gc-half", id: "gc-compare" }, h("p", { class: "muted" }, "Carico l'allenamento associato…")))
+    : null;
+  const laps = inc.laps && data.laps?.length ? lapsView(data.laps, data.sportBase) : null;
   const poly = inc.map ? data.poly || [] : [];
   const track = poly.length > 1 ? mapTrack() : null;
   const charts = inc.charts && data.details ? chartsView(data.details, data.sportBase, track, { prefKey: opts.prefKey, only: data.metrics, shown: data.shown, summary: data.summary, targets: data.workout ? chartTargets(data.laps, data.workout, data.sportBase) : [] }) : null;
   const mapId = opts.mapId || "gc-map";
   const mapSec = poly.length > 1 ? h("section", { class: "gc-sec gc-map-sec" }, h("h3", {}, "Percorso"), h("div", { class: "gc-map", id: mapId })) : null;
-  if (charts && mapSec) parts.push(h("div", { class: "gc-charts-map" }, charts, mapSec));
-  else parts.push(...[charts, mapSec].filter(Boolean));
+  const parts = [summaryView(data.summary || {}, data.sportBase)];
+  // con grafici e mappa: due colonne indipendenti (sugli schermi stretti una sola), così non restano buchi
+  if (charts && mapSec) {
+    parts.push(h("div", { class: "gc-cols" },
+      h("div", { class: "gc-col" }, compare, charts),
+      h("div", { class: "gc-col gc-col-side" }, h("div", { class: "gc-col-fill" }, laps, mapSec))));
+  } else parts.push(...[compare, laps, charts, mapSec].filter(Boolean));
   const acts = (opts.actions || []).filter(Boolean);
   if (acts.length) parts.push(actions(...acts));
   container.replaceChildren(...parts);
@@ -477,7 +481,7 @@ function compareView(laps, workout, sport, wid, readOnly = false) {
 }
 
 function lapsView(laps, sport) {
-  return h("section", { class: "gc-sec gc-half" },
+  return h("section", { class: "gc-sec gc-half gc-laps-sec" },
     h("h3", {}, `Giri (${laps.length})`),
     h("div", { class: "table-wrap" }, h("table", { class: "gc-laps" },
       h("thead", {}, h("tr", {}, ["#", "Distanza", "Tempo", sport === "cycling" ? "Velocità" : "Passo", "FC media", "Cadenza"].map((t) => h("th", {}, t)))),
@@ -610,7 +614,7 @@ function chartsView(details, sport, track, opts = {}) {
     draw();
   });
   const hasTargets = () => targets.some((t) => t.kind && series.some((s) => TARGET_OF[s.id] === t.kind));
-  const legend = h("div", { class: "gc-legend" }, [["band", "obiettivo"], ["ok", "dentro"], ["above", sport === "cycling" ? "sopra" : "più veloce, o sopra"], ["below", sport === "cycling" ? "sotto" : "più lento, o sotto"], ["", "non valutato"]]
+  const legend = h("div", { class: "gc-goals" }, [["band", "obiettivo"], ["ok", "dentro"], ["above", sport === "cycling" ? "sopra" : "più veloce, o sopra"], ["below", sport === "cycling" ? "sotto" : "più lento, o sotto"], ["", "non valutato"]]
     .map(([k, t]) => h("span", {}, h("i", { class: `gc-key ${k}`, "aria-hidden": "true" }), t)));
   const updateToggle = () => { targetToggle.hidden = !hasTargets(); legend.hidden = !hasTargets() || !showTargets; };
   updateToggle();
@@ -1016,7 +1020,7 @@ function chartsView(details, sport, track, opts = {}) {
   });
 
   draw();
-  const section = h("section", { class: "gc-sec" },
+  const section = h("section", { class: "gc-sec gc-charts-sec" },
     h("div", { class: "gc-sec-head" }, h("h3", {}, "Grafici"), h("div", { class: "gc-sec-tools" }, resetBtn, targetToggle, picker)),
     legend, area, axis);
   // etichette e tacche dipendono dalla larghezza vera, che si sa solo quando il grafico è nella pagina
@@ -1047,8 +1051,11 @@ function mapTrack() {
       if (!dot) dot = L.circleMarker(p, { radius: 8, color: "#1c1c1c", weight: 3, fillColor: "#facc15", fillOpacity: 1, interactive: false }).addTo(map);
       else dot.setLatLng(p);
     },
+    /** Inquadra il tratto evidenziato; false se non ce n'è uno. */
     fit() {
-      if (map && hl) map.fitBounds(hl.getBounds(), { padding: [24, 24], maxZoom: 17 });
+      if (!map || !hl) return false;
+      map.fitBounds(hl.getBounds(), { padding: [24, 24], maxZoom: 17 });
+      return true;
     },
     highlight(points, fit = true) {
       if (!map) return;
@@ -1100,8 +1107,14 @@ async function drawMap(points, token, track, opts = {}) {
     L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: "#ffffff", weight: 2, fillColor: "#b91c1c", fillOpacity: 1 }).addTo(map).bindTooltip("Arrivo");
     map.fitBounds(line.getBounds(), { padding: [16, 16] });
     track?.attach(map, L);
-    // la finestra potrebbe essere stata ridimensionata mentre la mappa si creava
-    setTimeout(() => map.invalidateSize(), 50);
+    // la mappa riempie lo spazio che resta: quando cambia misura si riadatta, ma se l'hai mossa tu resta dov'è
+    let moved = false;
+    for (const ev of ["pointerdown", "wheel"]) map.getContainer().addEventListener(ev, (e) => { if (ev !== "wheel" || e.ctrlKey) moved = true; }, { passive: true });
+    new ResizeObserver(() => {
+      if (!map.getContainer().isConnected) return;
+      map.invalidateSize({ animate: false });
+      if (!moved && !track?.fit()) map.fitBounds(line.getBounds(), { padding: [16, 16], animate: false });
+    }).observe(map.getContainer());
   } catch (e) {
     const el = $(mapId);
     if (el) el.replaceWith(h("p", { class: "muted" }, e.message));
