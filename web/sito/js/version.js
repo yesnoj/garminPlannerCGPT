@@ -4,9 +4,12 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.16.0";
+export const VERSION = "2.16.1";
 
 export const CHANGES = [
+  { version: "2.16.1", date: "2026-12-31", notes: [
+    "Grafici: accendere o spegnere gli obiettivi non sposta più la linea, la scala resta la stessa.",
+  ] },
   { version: "2.16.0", date: "2026-12-31", notes: [
     "Grafici: l'obiettivo di ogni step dell'allenamento si vede come una fascia verde (passo, frequenza cardiaca, cadenza, potenza). La casella «Obiettivi» la mostra o la nasconde.",
     "Confronto con l'allenamento: in bici ora si controllano anche gli obiettivi di potenza e di cadenza.",

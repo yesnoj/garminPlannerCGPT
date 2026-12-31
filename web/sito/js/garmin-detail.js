@@ -574,10 +574,10 @@ function chartsView(details, sport, track, opts = {}) {
   let showTargets = true;
   try { showTargets = localStorage.getItem(`${prefKey}:obiettivi`) !== "no"; } catch { /* niente */ }
   /** Le fasce di un parametro, nelle sue unità: [{ from, to, a, b }] con a <= b. */
-  const bandsOf = (s) => (!showTargets ? [] : targets.filter((t) => t.kind === TARGET_OF[s.id]).map((t) => {
+  const bandsOf = (s) => targets.filter((t) => t.kind === TARGET_OF[s.id]).map((t) => {
     const [a, b] = [t.lo, t.hi].map((v) => (s.get ? s.get(v) : v)).sort((x, y) => x - y);
     return { from: t.from, to: t.to, a, b };
-  }).filter((t) => t.a !== null && t.b !== null));
+  }).filter((t) => t.a !== null && t.b !== null);
   const targetBox = h("input", { type: "checkbox", checked: showTargets });
   const targetToggle = h("label", { class: "gc-target-toggle", title: "Mostra sui grafici l'obiettivo di ogni step dell'allenamento" }, targetBox, h("span", { class: "gc-swatch gc-target-swatch", "aria-hidden": "true" }), "Obiettivi");
   targetBox.addEventListener("change", () => {
@@ -676,7 +676,7 @@ function chartsView(details, sport, track, opts = {}) {
         let { lo, hi } = st;
         label = s.fmt(lo) === s.fmt(hi) ? "" : s.invert ? rangeText(s.fmt(hi), s.fmt(lo)) : rangeText(s.fmt(lo), s.fmt(hi));
         if (s.avg !== false) avgLabel = `media ${s.fmt(fullAvg(s) ?? (s.base ? seriesStats(s.base.values, time, view[0], view[1], { stopZero: s.stopZero, pace: s.invert }) || st : st).avg)}`;
-        // la fascia dell'obiettivo deve starci sempre, anche quando eri lontano
+        // la scala fa sempre posto agli obiettivi, anche nascosti: così la casella «Obiettivi» non sposta la linea
         const bands = bandsOf(s).filter((t) => t.to > view[0] && t.from < view[1]);
         for (const t of bands) { lo = Math.min(lo, t.a); hi = Math.max(hi, t.b); }
         if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
@@ -712,7 +712,7 @@ function chartsView(details, sport, track, opts = {}) {
         path.style.stroke = s.color;
         svg.append(path);
         // sopra alla linea e trasparente: dietro, un obiettivo stretto sparirebbe sotto un passo ballerino
-        for (const t of bands) {
+        for (const t of showTargets ? bands : []) {
           const x1 = xOf(Math.max(t.from, view[0]));
           const x2 = xOf(Math.min(t.to, view[1]));
           const top = Math.min(y(t.a), y(t.b));
@@ -859,7 +859,7 @@ function chartsView(details, sport, track, opts = {}) {
       dot.style.top = `${yf * 100}%`;
       badge.hidden = false;
       badge.textContent = stopped || (s.stopZero && v === 0) ? "fermo" : s.text ? s.text(i) : s.fmt(v);
-      const goal = bandsOf(s).find((t) => time[i] >= t.from && time[i] < t.to);
+      const goal = showTargets && bandsOf(s).find((t) => time[i] >= t.from && time[i] < t.to);
       if (goal) {
         const [a, b] = [goal.a, goal.b].map(s.fmt);
         badge.append(h("span", { class: "gc-badge-goal" }, `obiettivo ${a === b ? a : rangeText(a, b).replace(/^da (\S+) a /, "$1–")}`));
