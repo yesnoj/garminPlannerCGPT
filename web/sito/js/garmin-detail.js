@@ -43,17 +43,26 @@ export function initDetail(context) {
   const dlg = $("gc-detail");
   if (!dlg) return; // pagina del report condiviso: niente finestra
   $("gc-detail-close").addEventListener("click", () => dlg.close());
+  $("gc-detail-back").addEventListener("click", () => dlg.close());
+  // l'attività è una pagina: anche «indietro» del browser la chiude e torna dov'eri
+  window.addEventListener("popstate", () => { if (dlg.open && dlg.classList.contains("wide")) dlg.close(); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); // clic fuori dal riquadro
-  dlg.addEventListener("close", () => { openToken++; $("gc-detail-body").replaceChildren(); });
+  dlg.addEventListener("close", () => {
+    openToken++;
+    $("gc-detail-body").replaceChildren();
+    if (history.state?.gpDetail) history.back(); // chiusa con un pulsante o con Esc: si toglie il passo aggiunto all'apertura
+  });
 }
 
-function open(kicker, title, meta) {
+function open(kicker, title, meta, wide = false) {
   $("gc-detail-kicker").textContent = kicker;
   $("gc-detail-title").textContent = title;
   $("gc-detail-meta").textContent = meta;
   $("gc-detail-actions")?.replaceChildren();
   $("gc-detail-body").replaceChildren(h("p", { class: "muted gc-loading" }, "Carico da Garmin Connect…"));
   const dlg = $("gc-detail");
+  dlg.classList.toggle("wide", wide); // un'attività fatta è una pagina a tutto schermo
+  if (wide && !history.state?.gpDetail) history.pushState({ gpDetail: true }, "");
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
   return ++openToken;
@@ -220,7 +229,7 @@ function showPlanRow(row) {
 // ------------------------------------------------------------
 
 async function showActivity(item) {
-  const token = open("Attività fatta", item.title, longDate(item.date));
+  const token = open("Attività fatta", item.title, longDate(item.date), true);
   const link = h("a", { class: "btn small ghost", href: `https://connect.garmin.com/modern/activity/${item.id}`, target: "_blank", rel: "noopener" }, "Apri su Garmin Connect");
   headActions(link);
   const problem = needsUpdate();
@@ -245,7 +254,7 @@ async function showActivity(item) {
         $("gc-compare")?.replaceWith(compareView(data.laps, data.workout, data.sportBase, data.wid));
         report.setTargets(chartTargets(data.laps, data.workout, data.sportBase));
       } catch (e) {
-        if (stillOpen(token)) $("gc-compare")?.replaceWith(h("section", { class: "gc-sec" }, h("h3", {}, "Confronto con l'allenamento"),
+        if (stillOpen(token)) $("gc-compare")?.replaceWith(h("section", { class: "gc-sec gc-half" }, h("h3", {}, "Confronto con l'allenamento"),
           h("p", { class: "muted" }, e.status === 404 ? "L'allenamento associato non è più su Garmin." : e.message)));
       }
     }
@@ -259,7 +268,7 @@ async function showActivity(item) {
  * l'allenamento del piano che gli hai preparato (workout), se c'è.
  */
 export async function showAthleteActivity(item, workout, who) {
-  const token = open(who ? `Attività di ${who}` : "Attività", item.title, longDate(item.date));
+  const token = open(who ? `Attività di ${who}` : "Attività", item.title, longDate(item.date), true);
   const link = h("a", { class: "btn small ghost", href: `https://connect.garmin.com/modern/activity/${item.id}`, target: "_blank", rel: "noopener" }, "Apri su Garmin Connect");
   headActions(link);
   try {
@@ -317,7 +326,7 @@ export function renderReport(container, data, opts = {}) {
   if (inc.compare && (data.wid || data.workout)) {
     parts.push(data.workout
       ? compareView(data.laps, data.workout, data.sportBase, data.wid, opts.readOnly)
-      : h("section", { class: "gc-sec", id: "gc-compare" }, h("p", { class: "muted" }, "Carico l'allenamento associato…")));
+      : h("section", { class: "gc-sec gc-half", id: "gc-compare" }, h("p", { class: "muted" }, "Carico l'allenamento associato…")));
   }
   if (inc.laps && data.laps?.length) parts.push(lapsView(data.laps, data.sportBase));
   const poly = inc.map ? data.poly || [] : [];
@@ -458,7 +467,7 @@ function compareView(laps, workout, sport, wid, readOnly = false) {
       h("td", { class: `gc-verdict ${e.verdict || ""}` },
         e.verdict ? `${VERDICT[kind][e.verdict]}${e.verdict === "ok" ? "" : ` ${offText(e, sport)}`.trimEnd()}` : ""));
   });
-  return h("section", { class: "gc-sec" },
+  return h("section", { class: "gc-sec gc-half" },
     h("h3", {}, `Confronto con l'allenamento «${workout.workoutName || ""}»`),
     withTarget.length ? h("p", { class: "gc-compare-sum" }, `${okCount} step su ${withTarget.length} con obiettivo centrati.`) : null,
     h("table", { class: "steps-table gc-compare" },
@@ -468,7 +477,7 @@ function compareView(laps, workout, sport, wid, readOnly = false) {
 }
 
 function lapsView(laps, sport) {
-  return h("section", { class: "gc-sec" },
+  return h("section", { class: "gc-sec gc-half" },
     h("h3", {}, `Giri (${laps.length})`),
     h("div", { class: "table-wrap" }, h("table", { class: "gc-laps" },
       h("thead", {}, h("tr", {}, ["#", "Distanza", "Tempo", sport === "cycling" ? "Velocità" : "Passo", "FC media", "Cadenza"].map((t) => h("th", {}, t)))),
@@ -655,7 +664,6 @@ function chartsView(details, sport, track, opts = {}) {
   const W = 1000;
   const H = 90;
 
-  const readout = h("div", { class: "gc-readout" }, "Passa sopra i grafici per leggere i valori. Per ingrandire un tratto trascina o pizzica sul trackpad; con due dita in orizzontale lo sposti.");
   const now = h("span", { class: "gc-axis-now", hidden: true }); // tempo sotto la linea del cursore
   const resetBtn = h("button", { type: "button", class: "btn small ghost", hidden: true, onclick: () => setView([tMin, tMax]) }, "Mostra tutto");
   // scelta dei parametri: pulsante con un elenco a caselle, diviso in gruppi
@@ -1010,7 +1018,7 @@ function chartsView(details, sport, track, opts = {}) {
   draw();
   const section = h("section", { class: "gc-sec" },
     h("div", { class: "gc-sec-head" }, h("h3", {}, "Grafici"), h("div", { class: "gc-sec-tools" }, resetBtn, targetToggle, picker)),
-    readout, legend, area, axis);
+    legend, area, axis);
   // etichette e tacche dipendono dalla larghezza vera, che si sa solo quando il grafico è nella pagina
   let drawnAt = 0;
   if (typeof ResizeObserver !== "undefined") {

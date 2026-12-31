@@ -443,6 +443,15 @@ body.dragging .steps-table .drop-end { display: table-row; }
   width: min(1100px, 96vw); max-height: 92vh; max-height: 92dvh; padding: 0; border: 1px solid var(--line); border-radius: 10px;
   background: var(--paper); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 0, 0, .3);
 }
+#gc-detail-back { display: none; }
+/* attività fatta, sul computer: una pagina a tutto schermo */
+@media (min-width: 861px) {
+  .gc-detail.wide { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .gc-detail.wide .gc-detail-head { align-items: center; padding-top: 10px; padding-bottom: 10px; }
+  .gc-detail.wide .gc-detail-name { flex: 1; min-width: 0; }
+  .gc-detail.wide #gc-detail-back { display: inline-flex; }
+  .gc-detail.wide #gc-detail-close { display: none; }
+}
 .gc-detail::backdrop { background: rgba(15, 23, 42, .45); }
 .gc-detail-head {
   position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
@@ -473,7 +482,6 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .gc-laps { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .gc-laps th { text-align: left; font-weight: 600; font-size: 13px; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); }
 .gc-laps td { padding: 5px 8px; border-bottom: 1px solid var(--sunken); }
-.gc-readout { font-size: 13px; color: var(--muted); min-height: 38px; margin: 4px 0 6px; font-variant-numeric: tabular-nums; }
 .gc-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .gc-sec-tools { display: flex; gap: 6px; align-items: center; }
 .gc-pick { position: relative; }
@@ -556,12 +564,27 @@ body.dragging .steps-table .drop-end { display: table-row; }
 @media (max-width: 700px) {
   .gc-detail-head, .gc-detail-body { padding-left: 12px; padding-right: 12px; }
   .gc-detail-head { flex-wrap: wrap; gap: 8px; }
-  .gc-detail-head > div:first-child { flex: 1 1 100%; padding-right: 76px; }
+  .gc-detail-head > div.gc-detail-name, .report-head > div:first-child { flex: 1 1 100%; padding-right: 76px; }
   .gc-detail-tools { flex: 1 1 100%; justify-content: flex-start; }
   .gc-detail-tools:not(:has(.btn:not(#gc-detail-close))) { display: contents; }
   .gc-detail-tools #gc-detail-close { position: absolute; top: 12px; right: 12px; }
+  .gc-compare th, .gc-compare td { padding-left: 5px; padding-right: 5px; font-size: 13px; }
+  .gc-compare .gc-verdict { white-space: normal; }
   .gc-chart-row { grid-template-columns: 1fr; gap: 4px; }
   .gc-axis { margin-left: 0; }
+}
+
+/* schermi larghi: confronto e giri affiancati, grafici e mappa più grandi */
+@media (min-width: 1200px) {
+  .gc-detail.wide .gc-detail-body, .report-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .gc-detail.wide .gc-detail-body > *, .report-body > * { grid-column: 1 / -1; }
+  .gc-detail.wide .gc-half:has(+ .gc-half), .report-body > .gc-half:has(+ .gc-half) { grid-column: 1; }
+  .gc-detail.wide .gc-half + .gc-half, .report-body > .gc-half + .gc-half { grid-column: 2; }
+  .gc-detail.wide .gc-charts-map, .report-body .gc-charts-map { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); }
+  .gc-detail.wide .gc-chart, .report-body .gc-chart { height: 120px; }
+  .gc-detail.wide .gc-map-sec { top: 112px; } /* sotto la testata, che resta ferma */
+  .report-body .gc-map-sec { top: 12px; }
+  .gc-detail.wide .gc-charts-map .gc-map, .report-body .gc-charts-map .gc-map { height: clamp(360px, calc(100vh - 200px), 600px); }
 }
 
 /* indirizzi da copiare (chrome://extensions) */
@@ -1005,7 +1028,7 @@ button.check-item:hover { border-color: var(--accent); background: var(--accent-
 /* pagina del report condiviso */
 .report-page { min-height: 100vh; }
 .report-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 700 22px/1 var(--display); }
-.report-main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; }
+.report-main { max-width: 1800px; margin: 0 auto; padding: 20px 24px 40px; }
 .report-head { position: static; border-radius: 10px 10px 0 0; }
 .report-body { background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; }
 .report-foot { margin-top: 14px; font-size: 13px; }

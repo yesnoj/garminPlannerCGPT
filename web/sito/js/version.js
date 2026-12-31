@@ -4,9 +4,13 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.17.0";
+export const VERSION = "2.18.0";
 
 export const CHANGES = [
+  { version: "2.18.0", date: "2026-12-31", notes: [
+    "Attività fatta: sul computer si apre come una pagina a tutto schermo («Torna» o indietro del browser per chiuderla), con grafici e mappa più grandi e il confronto accanto ai giri.",
+    "Grafici: tolta la riga di istruzioni; come ingrandire un tratto è scritto nella Guida.",
+  ] },
   { version: "2.17.0", date: "2026-12-31", notes: [
     "Grafici: la linea si colora secondo l'obiettivo. Verde: dentro; arancione: più veloce o sopra; rosso: più lento o sotto. Passandoci sopra si legge di quanto.",
     "Grafici: nuova vista «Per step», con la tua media di ogni step dell'allenamento.",
