@@ -4,9 +4,14 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.13.1";
+export const VERSION = "2.14.0";
 
 export const CHANGES = [
+  { version: "2.14.0", date: "2026-12-31", notes: [
+    "Grafici: le pause del cronometro sono segnate con una linea tratteggiata e la loro durata.",
+    "Passo: un menu permette di vederlo istantaneo o medio al chilometro (in bici ogni 5 km, a nuoto ogni 100 m). La scelta resta memorizzata.",
+    "Passo: quando sei fermo la linea scende sul fondo e si legge «fermo», invece di interrompersi. Un buco ora vuol dire che il dato manca davvero.",
+  ] },
   { version: "2.13.1", date: "2026-12-31", notes: ["Grafici: accanto a ogni parametro ora c'è la media, e sotto il valore più basso e più alto («da… a…»). Le soste non contano più: niente «0 passi/min»."] },
   { version: "2.13.0", date: "2026-12-29", notes: [
     "Sicurezza dei link condivisi: nei dati del report non ci sono più le coordinate esatte di partenza e arrivo (sono state tolte anche dai link già creati).",

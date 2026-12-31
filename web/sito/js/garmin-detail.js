@@ -6,7 +6,7 @@
  */
 import { describeDuration, describeTarget, STEP_LABELS, formatSeconds } from "./dsl.js";
 import { segments, drawProfile, totals, fmtDuration, fmtKm } from "./profile.js";
-import { executedSteps, speedText, offText, seriesStats, rangeText } from "./garmin-data.js";
+import { executedSteps, speedText, offText, seriesStats, rangeText, findPauses, distanceFromSpeed, splitByDistance } from "./garmin-data.js";
 
 const $ = (id) => document.getElementById(id);
 const SPORT_NAMES = {
@@ -390,7 +390,7 @@ export function buildShareData(data, choice) {
     out.include.map = false; // senza percorso non si sa dove sono partenza e arrivo: niente posizioni nemmeno nei grafici
   }
   if ((out.include.charts || out.include.map) && data.details) {
-    const keep = new Set(["sumDuration", "sumElapsedDuration"]);
+    const keep = new Set(["sumDuration", "sumElapsedDuration", "sumDistance"]);
     const defs = metricDefs(data.sportBase).filter((m) => choice.metrics.includes(m.id));
     for (const m of defs) { keep.add(m.key); if (m.alt) keep.add(m.alt); }
     if (out.include.map) { keep.add("directLatitude"); keep.add("directLongitude"); }
@@ -518,6 +518,8 @@ function chartsView(details, sport, track, opts = {}) {
   const tIdx = idx.sumDuration ?? idx.sumElapsedDuration;
   if (tIdx === undefined) return h("span");
   const time = rows.map((r) => r[tIdx]);
+  // pause del cronometro (servono tutti e due i tempi: i report vecchi possono non averli)
+  const pauses = idx.sumDuration !== undefined && idx.sumElapsedDuration !== undefined ? findPauses(time, rows.map((r) => r[idx.sumElapsedDuration])) : [];
   const latI = idx.directLatitude;
   const lonI = idx.directLongitude;
   const pos = rows.map((r) => (latI !== undefined && r[latI] && r[lonI] ? [r[latI], r[lonI]] : null));
@@ -535,9 +537,36 @@ function chartsView(details, sport, track, opts = {}) {
       return x === null || Number.isNaN(x) ? null : (k === "directRunCadence" ? x * 2 : x); // cadenza di un piede -> passi/min
     });
     if (values.filter((v) => v !== null).length < 5) return;
-    series.push({ ...m, values, color: PALETTE[series.length % PALETTE.length] });
+    // velocità: dove il dato c'è ma non è un passo leggibile eri fermo o quasi (linea sul fondo, non un buco)
+    const still = m.get ? raw.map((v, i) => typeof v === "number" && values[i] === null) : null;
+    series.push({ ...m, values, still, color: PALETTE[series.length % PALETTE.length] });
   });
   if (!series.length) return h("span");
+
+  // passo (o velocità) medio per tratto, in alternativa a quello istantaneo
+  const splitSize = sport === "swimming" ? 100 : sport === "cycling" ? 5000 : 1000;
+  const splitName = sport === "swimming" ? "Ogni 100 m" : sport === "cycling" ? "Ogni 5 km" : "Al chilometro";
+  const paceSeries = series.find((s) => s.id === "pace");
+  if (paceSeries) {
+    const dist = idx.sumDistance !== undefined ? rows.map((r) => r[idx.sumDistance]) : distanceFromSpeed(time, rows.map((r) => r[idx.directSpeed]));
+    const splits = splitByDistance(time, dist, splitSize).filter((x) => paceSeries.get(x.speed) !== null);
+    if (splits.length >= 2) {
+      let k = 0;
+      const at = time.map((t) => {
+        if (typeof t !== "number") return null;
+        while (k < splits.length - 1 && t >= splits[k].to) k++;
+        return splits[k];
+      });
+      const km = (x) => (x.meters < splitSize * 0.99 ? `ultimi ${x.meters >= 1000 ? `${(x.meters / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(x.meters)} m`}`
+        : sport === "running" ? `km ${x.n}` : sport === "cycling" ? `km ${(x.n - 1) * 5}–${x.n * 5}` : `${(x.n - 1) * 100}–${x.n * 100} m`);
+      paceSeries.split = { ...paceSeries, still: null, steps: splits, values: at.map((x) => (x ? paceSeries.get(x.speed) : null)), text: (i) => (at[i] ? `${km(at[i])}: ${paceSeries.fmt(paceSeries.get(at[i].speed))}` : "") };
+    }
+  }
+  const modeKey = `${prefKey}:passo`;
+  let paceMode = "ora";
+  try { if (localStorage.getItem(modeKey) === "tratti") paceMode = "tratti"; } catch { /* niente */ }
+  /** La serie da disegnare: per il passo dipende dal menu «Istantaneo / Al chilometro». */
+  const active = (s) => (s.split && paceMode === "tratti" ? s.split : s);
 
   let shown;
   try { shown = new Set(JSON.parse(localStorage.getItem(prefKey) || "null") || []); } catch { shown = null; }
@@ -607,7 +636,8 @@ function chartsView(details, sport, track, opts = {}) {
 
   function draw() {
     const inView = (i) => time[i] !== null && time[i] !== undefined && time[i] >= view[0] && time[i] <= view[1];
-    box.replaceChildren(...series.filter((s) => shown.has(s.id)).map((s) => {
+    const seen = pauses.filter((x) => x.t >= view[0] && x.t <= view[1]);
+    box.replaceChildren(...series.filter((s) => shown.has(s.id)).map(active).map((s) => {
       const st = seriesStats(s.values, time, view[0], view[1], { stopZero: s.stopZero, pace: s.invert });
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -629,15 +659,34 @@ function chartsView(details, sport, track, opts = {}) {
         s.y = y;
         let d = "";
         let pen = false;
-        s.values.forEach((v, i) => {
-          if (v === null || !inView(i)) { pen = false; return; }
-          d += `${pen ? "L" : "M"}${xOf(time[i]).toFixed(1)},${y(v).toFixed(1)}`;
-          pen = true;
-        });
+        if (s.steps) {
+          // a gradini: un tratto orizzontale per ogni chilometro
+          for (const x of s.steps) {
+            const a = Math.max(x.from, view[0]);
+            const b = Math.min(x.to, view[1]);
+            if (b <= a) continue;
+            const yy = y(s.get(x.speed)).toFixed(1);
+            d += `${pen ? "L" : "M"}${xOf(a).toFixed(1)},${yy}H${xOf(b).toFixed(1)}`;
+            pen = true;
+          }
+        } else {
+          s.values.forEach((v, i) => {
+            const stopped = v === null && s.still?.[i];
+            if ((v === null && !stopped) || !inView(i)) { pen = false; return; }
+            d += `${pen ? "L" : "M"}${xOf(time[i]).toFixed(1)},${(stopped ? H : y(v)).toFixed(1)}`;
+            pen = true;
+          });
+        }
         const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
         path.setAttribute("d", d);
         path.style.stroke = s.color;
         svg.append(path);
+      }
+      for (const x of seen) {
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("class", "gc-pause-line");
+        for (const [k, v] of [["x1", xOf(x.t)], ["x2", xOf(x.t)], ["y1", 0], ["y2", H]]) line.setAttribute(k, String(v));
+        svg.append(line);
       }
       const cursor = document.createElementNS("http://www.w3.org/2000/svg", "line");
       cursor.setAttribute("class", "gc-cursor");
@@ -650,8 +699,9 @@ function chartsView(details, sport, track, opts = {}) {
       const badge = h("span", { class: "gc-badge", hidden: true });
       badge.style.borderColor = s.color;
       const plot = h("div", { class: "gc-plot", "data-sid": s.id }, svg, dot, badge);
-      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, avgLabel ? h("span", { class: "gc-chart-avg" }, avgLabel) : null, label ? h("span", { class: "muted" }, label) : null), plot);
+      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, s.id === "pace" && paceSeries.split ? modeSelect() : null, avgLabel ? h("span", { class: "gc-chart-avg" }, avgLabel) : null, label ? h("span", { class: "muted" }, label) : null), plot);
     }));
+    drawPauses(seen);
     // tacche dei minuti
     const span = view[1] - view[0];
     // un'etichetta ogni ~70 px al massimo, così sul telefono non si sovrappongono
@@ -665,6 +715,43 @@ function chartsView(details, sport, track, opts = {}) {
       axis.append(tick);
     }
     resetBtn.hidden = view[0] === tMin && view[1] === tMax;
+  }
+
+  /** Menu accanto al passo: istantaneo o medio per tratto. */
+  function modeSelect() {
+    const sel2 = h("select", { class: "gc-mode", "aria-label": `${paceSeries.name}: come mostrarlo` },
+      h("option", { value: "ora" }, "Istantaneo"), h("option", { value: "tratti" }, splitName));
+    sel2.value = paceMode;
+    sel2.addEventListener("pointerdown", (e) => e.stopPropagation()); // sul telefono sta sopra il grafico: non è un trascinamento
+    sel2.addEventListener("change", () => {
+      paceMode = sel2.value;
+      try { localStorage.setItem(modeKey, paceMode); } catch { /* niente */ }
+      draw();
+      box.querySelector(".gc-mode")?.focus();
+    });
+    return sel2;
+  }
+
+  /** Riga sopra i grafici con la durata di ogni pausa; se due sono troppo vicine resta solo la linea. */
+  function drawPauses(seen) {
+    if (!pauses.length) return;
+    const track2 = h("div", { class: "gc-pause-track" });
+    const total = seen.reduce((t, x) => t + x.seconds, 0);
+    const label = h("div", { class: "gc-chart-label" }, h("b", {}, "Pause"),
+      h("span", { class: "muted" }, seen.length ? (seen.length === 1 ? `1, di ${formatSeconds(Math.round(total))}` : `${seen.length}, in tutto ${formatSeconds(Math.round(total))}`) : "nessuna in questo tratto"));
+    box.prepend(h("div", { class: "gc-chart-row gc-pause-row" }, label, track2));
+    const width = track2.clientWidth || 600;
+    let free = 0; // fin dove è occupato, in px
+    for (const x of seen) {
+      const text = formatSeconds(Math.round(x.seconds));
+      const w = text.length * 7 + 12;
+      const at = Math.min(Math.max((xOf(x.t) / W) * width, w / 2), width - w / 2);
+      if (at - w / 2 < free) continue;
+      free = at + w / 2 + 3;
+      const chip = h("span", { class: "gc-pause", title: `Cronometro in pausa per ${text} a ${formatSeconds(Math.round(x.t))}` }, text);
+      chip.style.left = `${(at / width) * 100}%`;
+      track2.append(chip);
+    }
   }
 
   let fitTimer = null;
@@ -716,23 +803,26 @@ function chartsView(details, sport, track, opts = {}) {
     const xf = xOf(time[i]) / W;
     // su ogni grafico: pallino sulla linea e valore accanto
     for (const plot of box.querySelectorAll(".gc-plot")) {
-      const s = series.find((x) => x.id === plot.dataset.sid);
-      const v = s?.values[i];
+      const s = active(series.find((x) => x.id === plot.dataset.sid));
+      const stopped = s.values[i] === null && s.still?.[i];
+      const v = stopped ? 0 : s.values[i];
       const dot = plot.querySelector(".gc-pdot");
       const badge = plot.querySelector(".gc-badge");
       if (v === null || v === undefined || !s.y) { dot.hidden = true; badge.hidden = true; continue; }
-      const yf = s.y(v) / H;
+      const yf = stopped ? 1 : s.y(v) / H;
       dot.hidden = false;
       dot.style.left = `${xf * 100}%`;
       dot.style.top = `${yf * 100}%`;
       badge.hidden = false;
-      badge.textContent = s.stopZero && v === 0 ? "fermo" : s.fmt(v);
+      badge.textContent = stopped || (s.stopZero && v === 0) ? "fermo" : s.text ? s.text(i) : s.fmt(v);
       badge.classList.toggle("left", xf > 0.8); // verso il bordo destro l'etichetta va a sinistra del punto
       badge.style.left = `${xf * 100}%`;
       badge.style.top = `${Math.min(Math.max(yf, 0.18), 0.82) * 100}%`;
     }
     now.hidden = false;
-    now.textContent = formatSeconds(Math.round(time[i] || 0));
+    // vicino a una pausa (entro 6 px) si legge anche quanto è durata
+    const pause = pauses.find((x) => Math.abs(xOf(x.t) - xOf(time[i])) / W * r.width <= 6);
+    now.textContent = formatSeconds(Math.round(time[i] || 0)) + (pause ? `, pausa ${formatSeconds(Math.round(pause.seconds))}` : "");
     now.style.left = `${xf * 100}%`;
     track?.point(pos[i]);
     if (dragFrom !== null) {

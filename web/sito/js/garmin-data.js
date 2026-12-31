@@ -254,3 +254,65 @@ export function rangeText(a, b) {
   const [, , ub] = split(b);
   return `da ${ua === ub ? na : a} a ${b}`;
 }
+
+/**
+ * Le pause del cronometro: [{ i, t, seconds }], dove i è il primo punto dopo la ripartenza e t il suo tempo.
+ * In pausa il tempo reale va avanti e quello del cronometro no: la differenza è la durata della pausa.
+ */
+export function findPauses(time, elapsed, min = 4) {
+  const out = [];
+  let p = -1; // ultimo punto con tutti e due i tempi
+  for (let i = 0; i < time.length; i++) {
+    if (typeof time[i] !== "number" || typeof elapsed[i] !== "number") continue;
+    if (p >= 0) {
+      const seconds = (elapsed[i] - elapsed[p]) - (time[i] - time[p]);
+      if (seconds >= min) out.push({ i, t: time[i], seconds });
+    }
+    p = i;
+  }
+  return out;
+}
+
+/** Distanza percorsa in ogni punto, dalla velocità: per i report che non hanno la distanza di Garmin. */
+export function distanceFromSpeed(time, speed) {
+  let d = 0;
+  return time.map((t, i) => {
+    if (i > 0 && t > time[i - 1]) d += ((speed[i] || 0) + (speed[i - 1] || 0)) / 2 * Math.min(t - time[i - 1], 60);
+    return d;
+  });
+}
+
+/**
+ * Velocità media di ogni tratto lungo `size` metri: [{ n, from, to, meters, speed }] (from e to: tempi del cronometro).
+ * L'ultimo tratto è quello che resta; se è cortissimo (meno di un ventesimo) si unisce al precedente.
+ */
+export function splitByDistance(time, dist, size) {
+  const pts = [];
+  for (let i = 0; i < time.length; i++) {
+    if (typeof time[i] !== "number" || typeof dist[i] !== "number") continue;
+    const last = pts[pts.length - 1];
+    if (!last || (dist[i] >= last.d && time[i] >= last.t)) pts.push({ t: time[i], d: dist[i] });
+  }
+  if (pts.length < 2) return [];
+  const end = pts[pts.length - 1];
+  const out = [];
+  const add = (a, b) => { if (b.t > a.t && b.d > a.d) out.push({ n: out.length + 1, from: a.t, to: b.t, meters: b.d - a.d, speed: (b.d - a.d) / (b.t - a.t) }); };
+  let start = pts[0];
+  let next = size;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    while (b.d >= next && b.d > a.d) {
+      const cut = { d: next, t: a.t + (b.t - a.t) * ((next - a.d) / (b.d - a.d)) };
+      add(start, cut);
+      start = cut;
+      next += size;
+    }
+  }
+  const rest = end.d - start.d;
+  if (rest < size / 20 && out.length) {
+    const l = out.pop();
+    add({ t: l.from, d: end.d - rest - l.meters }, end);
+  } else add(start, end);
+  return out;
+}

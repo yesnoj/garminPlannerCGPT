@@ -161,3 +161,23 @@ test("grafici: media ed estremi senza le soste", async () => {
   assert.equal(rangeText("7:56/km", "5:07/km"), "da 7:56 a 5:07/km");
   assert.equal(rangeText("-2", "+4"), "da -2 a +4");
 });
+
+test("grafici: pause del cronometro e passo medio al chilometro", async () => {
+  const { findPauses, splitByDistance, distanceFromSpeed } = await import("../sito/js/garmin-data.js");
+  // come la corsa vera: pausa di 204 s tra 599 e 603 s, e una con il cronometro fermo sullo stesso valore
+  const time = [0, 5, 599, 603, 1423, 1423, 1428];
+  const el = [0, 5, 599, 807, 1627, 1819, 1824];
+  assert.deepEqual(findPauses(time, el).map((x) => [x.t, x.seconds]), [[603, 204], [1423, 192]]);
+  assert.deepEqual(findPauses([0, 5, 10], [0, 6, 12]), []); // arrotondamenti
+  // 1 km a 5:00, 1 km a 6:00, 300 m a 5:00
+  const t = []; const d = []; let m = 0;
+  for (let x = 0; x <= 750; x += 5) { t.push(x); d.push(m); m += 5 * (x < 300 ? 1000 / 300 : x < 660 ? 1000 / 360 : 1000 / 300); }
+  const sp = splitByDistance(t, d, 1000);
+  assert.deepEqual(sp.map((x) => [x.n, Math.round(x.meters), Math.round(1000 / x.speed)]), [[1, 1000, 300], [2, 1000, 360], [3, 300, 300]]);
+  assert.equal(sp[0].to, sp[1].from);
+  // un avanzo di pochi metri si unisce all'ultimo chilometro
+  const short = splitByDistance([0, 300, 303], [0, 1000, 1010], 1000);
+  assert.deepEqual(short.map((x) => [x.n, Math.round(x.meters)]), [[1, 1010]]);
+  assert.equal(Math.round(distanceFromSpeed([0, 10, 20], [3, 3, 3])[2]), 60);
+  assert.deepEqual(splitByDistance([0], [0], 1000), []);
+});
