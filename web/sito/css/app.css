@@ -494,6 +494,7 @@ body.dragging .steps-table .drop-end { display: table-row; }
 .gc-chart-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; }
 .gc-chart-label { display: flex; flex-direction: column; font-size: 12.5px; line-height: 1.3; }
 .gc-chart-label b { font-weight: 600; font-size: 13.5px; }
+.gc-chart-avg { font-weight: 600; font-size: 13.5px; }
 .gc-chart { width: 100%; height: 80px; background: var(--sunken); border-radius: 4px; display: block; }
 .gc-chart path { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .gc-cursor { stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .55; }

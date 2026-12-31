@@ -146,3 +146,18 @@ test("confronto come nello screenshot: passi in secondi interi, recuperi giudica
   const bike = { workoutSegments: [{ workoutSteps: [{ ...step("interval", 0, 0), targetType: { workoutTargetTypeKey: "speed.zone" }, targetValueOne: 30 / 3.6, targetValueTwo: 32 / 3.6 }] }] };
   assert.equal(executedSteps([lap(0, 29.96 / 3.6 * 600, 600)], bike, "cycling")[0].verdict, "ok"); // 29,96 si legge 30,0
 });
+
+test("grafici: media ed estremi senza le soste", async () => {
+  const { seriesStats, rangeText } = await import("../sito/js/garmin-data.js");
+  const time = Array.from({ length: 200 }, (_, i) => i * 5);
+  const cad = time.map((_, i) => (i % 40 === 39 ? 0 : 160 + (i % 10)));
+  const st = seriesStats(cad, time, 0, 995, { stopZero: true });
+  assert.ok(st.lo >= 160 && st.hi <= 169 && st.avg > 163 && st.avg < 166);
+  assert.equal(seriesStats(cad, time, 0, 995).lo, 0); // dove lo zero è un valore vero resta
+  assert.equal(seriesStats(cad, time, 195, 195, { stopZero: true }), null); // solo sosta
+  // passo: metà tempo a 5:00 e metà a 7:30 -> si fanno 1/300 + 1/450 km al secondo, cioè 6:00 di media
+  assert.equal(Math.round(seriesStats([300, 300, 450, 450], [0, 10, 20, 30], 0, 40, { pace: true }).avg), Math.round(31 / (20 / 300 + 11 / 450)));
+  assert.equal(rangeText("120 passi/min", "174 passi/min"), "da 120 a 174 passi/min");
+  assert.equal(rangeText("7:56/km", "5:07/km"), "da 7:56 a 5:07/km");
+  assert.equal(rangeText("-2", "+4"), "da -2 a +4");
+});

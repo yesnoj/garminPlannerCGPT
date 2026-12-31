@@ -217,3 +217,40 @@ export function executedSteps(laps, workout, sport = "running") {
     };
   });
 }
+
+/**
+ * Media ed estremi di un parametro nel tratto [from, to] di un'attività: { avg, lo, hi } o null.
+ * - stopZero: lo zero vuol dire «fermo» (cadenza, lunghezza del passo…), quindi non conta
+ * - pace: i valori sono secondi per km (o 100 m): la media giusta è quella delle velocità
+ * lo e hi lasciano fuori l'1% dei valori più lontani, di solito errori del sensore.
+ */
+export function seriesStats(values, time, from, to, { stopZero = false, pace = false } = {}) {
+  const vals = [];
+  let sum = 0;
+  let weight = 0;
+  values.forEach((v, i) => {
+    const t = time[i];
+    if (v === null || v === undefined || t === null || t === undefined || t < from || t > to) return;
+    if (stopZero && v === 0) return;
+    vals.push(v);
+    const next = time[i + 1];
+    const w = next > t ? Math.min(next - t, 60) : 1; // quanto dura questo valore
+    sum += w * (pace ? 1 / v : v);
+    weight += w;
+  });
+  if (!vals.length) return null;
+  vals.sort((a, b) => a - b);
+  return {
+    avg: pace ? weight / sum : sum / weight,
+    lo: vals[Math.floor(vals.length * 0.01)],
+    hi: vals[Math.max(0, Math.ceil(vals.length * 0.99) - 1)],
+  };
+}
+
+/** «da 120 a 174 passi/min»: l'unità si scrive una volta sola. */
+export function rangeText(a, b) {
+  const split = (x) => /^([-+\d.,:]+)(.*)$/.exec(x) || [x, x, ""];
+  const [, na, ua] = split(a);
+  const [, , ub] = split(b);
+  return `da ${ua === ub ? na : a} a ${b}`;
+}

@@ -4,9 +4,10 @@
  *   2.3.0 -> 2.3.1 correzioni     2.3.0 -> 2.4.0 novità
  * Accanto al numero il sito mostra anche data e ora della pubblicazione su Cloudflare (/api/version).
  */
-export const VERSION = "2.13.0";
+export const VERSION = "2.13.1";
 
 export const CHANGES = [
+  { version: "2.13.1", date: "2026-12-31", notes: ["Grafici: accanto a ogni parametro ora c'è la media, e sotto il valore più basso e più alto («da… a…»). Le soste non contano più: niente «0 passi/min»."] },
   { version: "2.13.0", date: "2026-12-29", notes: [
     "Sicurezza dei link condivisi: nei dati del report non ci sono più le coordinate esatte di partenza e arrivo (sono state tolte anche dai link già creati).",
     "Libreria che legge gli Excel aggiornata a una versione senza difetti di sicurezza noti.",

@@ -6,7 +6,7 @@
  */
 import { describeDuration, describeTarget, STEP_LABELS, formatSeconds } from "./dsl.js";
 import { segments, drawProfile, totals, fmtDuration, fmtKm } from "./profile.js";
-import { executedSteps, speedText, offText } from "./garmin-data.js";
+import { executedSteps, speedText, offText, seriesStats, rangeText } from "./garmin-data.js";
 
 const $ = (id) => document.getElementById(id);
 const SPORT_NAMES = {
@@ -321,7 +321,7 @@ export function renderReport(container, data, opts = {}) {
   if (inc.laps && data.laps?.length) parts.push(lapsView(data.laps, data.sportBase));
   const poly = inc.map ? data.poly || [] : [];
   const track = poly.length > 1 ? mapTrack() : null;
-  const charts = inc.charts && data.details ? chartsView(data.details, data.sportBase, track, { prefKey: opts.prefKey, only: data.metrics, shown: data.shown }) : null;
+  const charts = inc.charts && data.details ? chartsView(data.details, data.sportBase, track, { prefKey: opts.prefKey, only: data.metrics, shown: data.shown, summary: data.summary }) : null;
   const mapId = opts.mapId || "gc-map";
   const mapSec = poly.length > 1 ? h("section", { class: "gc-sec gc-map-sec" }, h("h3", {}, "Percorso"), h("div", { class: "gc-map", id: mapId })) : null;
   if (charts && mapSec) parts.push(h("div", { class: "gc-charts-map" }, charts, mapSec));
@@ -489,20 +489,23 @@ function metricDefs(sport) {
   const speedMetric = (key, name) => (sport === "cycling"
     ? { key, name: name.replace("Passo", "Velocità"), get: (v) => (v > 0 ? v * 3.6 : null), fmt: (v) => `${v.toFixed(1).replace(".", ",")} km/h` }
     : { key, name, get: (v) => (v > 0 && per / v < (sport === "swimming" ? 300 : 900) ? per / v : null), fmt: pace(per), invert: true });
+  // stopZero: 0 vuol dire fermo (in bici la potenza a 0 è reale: si smette di pedalare)
+  // avgKey: la media di tutta l'attività calcolata da Garmin, la stessa del riepilogo; avg: false = la media non dice niente
+  const stopZero = true;
   return [
-    { id: "pace", group: "Principali", def: true, ...speedMetric("directSpeed", "Passo") },
-    { id: "hr", group: "Principali", def: true, key: "directHeartRate", name: "Frequenza cardiaca", fmt: (v) => `${Math.round(v)} bpm` },
-    { id: "ele", group: "Principali", def: true, key: "directElevation", name: "Quota", fmt: (v) => `${Math.round(v)} m` },
+    { id: "pace", group: "Principali", def: true, avgKey: "averageSpeed", ...speedMetric("directSpeed", "Passo") },
+    { id: "hr", group: "Principali", def: true, key: "directHeartRate", stopZero, avgKey: "averageHR", name: "Frequenza cardiaca", fmt: (v) => `${Math.round(v)} bpm` },
+    { id: "ele", group: "Principali", def: true, key: "directElevation", avg: false, name: "Quota", fmt: (v) => `${Math.round(v)} m` },
     { id: "cad", group: "Principali", def: true, key: sport === "cycling" ? "directBikeCadence" : "directDoubleCadence", alt: "directRunCadence",
-      name: "Cadenza", fmt: (v) => `${Math.round(v)} ${sport === "cycling" ? "rpm" : "passi/min"}` },
-    { id: "power", group: "Dinamica di corsa", key: "directPower", name: "Potenza", fmt: (v) => `${Math.round(v)} W` },
+      stopZero, avgKey: sport === "cycling" ? "averageBikeCadence" : "averageRunCadence", name: "Cadenza", fmt: (v) => `${Math.round(v)} ${sport === "cycling" ? "rpm" : "passi/min"}` },
+    { id: "power", group: "Dinamica di corsa", key: "directPower", stopZero: sport !== "cycling", avgKey: "averagePower", name: "Potenza", fmt: (v) => `${Math.round(v)} W` },
     { id: "gap", group: "Dinamica di corsa", ...speedMetric("directGradeAdjustedSpeed", "Passo regolato (pendenza)") },
-    { id: "stride", group: "Dinamica di corsa", key: "directStrideLength", name: "Lunghezza passo", fmt: (v) => `${(v / 100).toFixed(2).replace(".", ",")} m` },
-    { id: "gct", group: "Dinamica di corsa", key: "directGroundContactTime", name: "Tempo di contatto", fmt: (v) => `${Math.round(v)} ms` },
-    { id: "vo", group: "Dinamica di corsa", key: "directVerticalOscillation", name: "Oscillazione verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} cm` },
-    { id: "vr", group: "Dinamica di corsa", key: "directVerticalRatio", name: "Rapporto verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} %` },
-    { id: "perf", group: "Altro", key: "directPerformanceCondition", name: "Condizione di prestazione", fmt: (v) => `${v > 0 ? "+" : ""}${Math.round(v)}` },
-    { id: "stamina", group: "Altro", key: "directAvailableStamina", name: "Stamina", fmt: (v) => `${Math.round(v)} %` },
+    { id: "stride", group: "Dinamica di corsa", key: "directStrideLength", stopZero, name: "Lunghezza passo", fmt: (v) => `${(v / 100).toFixed(2).replace(".", ",")} m` },
+    { id: "gct", group: "Dinamica di corsa", key: "directGroundContactTime", stopZero, name: "Tempo di contatto", fmt: (v) => `${Math.round(v)} ms` },
+    { id: "vo", group: "Dinamica di corsa", key: "directVerticalOscillation", stopZero, name: "Oscillazione verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} cm` },
+    { id: "vr", group: "Dinamica di corsa", key: "directVerticalRatio", stopZero, name: "Rapporto verticale", fmt: (v) => `${v.toFixed(1).replace(".", ",")} %` },
+    { id: "perf", group: "Altro", key: "directPerformanceCondition", avg: false, name: "Condizione di prestazione", fmt: (v) => `${v > 0 ? "+" : ""}${Math.round(v)}` },
+    { id: "stamina", group: "Altro", key: "directAvailableStamina", avg: false, name: "Stamina", fmt: (v) => `${Math.round(v)} %` },
     { id: "temp", group: "Altro", key: "directAirTemperature", name: "Temperatura", fmt: (v) => `${Math.round(v)} °C` },
   ];
 }
@@ -595,20 +598,28 @@ function chartsView(details, sport, track, opts = {}) {
 
   const xOf = (t) => ((t - view[0]) / (view[1] - view[0])) * W;
 
+  /** Media di tutta l'attività come nel riepilogo di Garmin; null se si guarda solo un tratto o se Garmin non la dà. */
+  const fullAvg = (s) => {
+    const v = Number(opts.summary?.[s.avgKey]);
+    if (!s.avgKey || !(v > 0) || view[0] !== tMin || view[1] !== tMax) return null;
+    return s.get ? s.get(v) : v;
+  };
+
   function draw() {
     const inView = (i) => time[i] !== null && time[i] !== undefined && time[i] >= view[0] && time[i] <= view[1];
     box.replaceChildren(...series.filter((s) => shown.has(s.id)).map((s) => {
-      const vals = s.values.filter((v, i) => v !== null && inView(i));
+      const st = seriesStats(s.values, time, view[0], view[1], { stopZero: s.stopZero, pace: s.invert });
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       svg.setAttribute("preserveAspectRatio", "none");
       svg.setAttribute("class", "gc-chart");
+      let avgLabel = "";
       let label = "";
-      if (vals.length) {
-        // estremi senza l'1% più lontano, per non schiacciare il grafico
-        const sorted = [...vals].sort((a, b) => a - b);
-        let lo = sorted[Math.floor(sorted.length * 0.01)];
-        let hi = sorted[Math.max(0, Math.ceil(sorted.length * 0.99) - 1)];
+      if (st) {
+        // scala del grafico: gli estremi senza le soste, che finiscono sul fondo
+        let { lo, hi } = st;
+        label = s.fmt(lo) === s.fmt(hi) ? "" : s.invert ? rangeText(s.fmt(hi), s.fmt(lo)) : rangeText(s.fmt(lo), s.fmt(hi));
+        if (s.avg !== false) avgLabel = `media ${s.fmt(fullAvg(s) ?? st.avg)}`;
         if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
         const pad = (hi - lo) * 0.08;
         const y = (v) => {
@@ -627,7 +638,6 @@ function chartsView(details, sport, track, opts = {}) {
         path.setAttribute("d", d);
         path.style.stroke = s.color;
         svg.append(path);
-        label = s.invert ? `${s.fmt(hi)} – ${s.fmt(lo)}` : `${s.fmt(lo)} – ${s.fmt(hi)}`;
       }
       const cursor = document.createElementNS("http://www.w3.org/2000/svg", "line");
       cursor.setAttribute("class", "gc-cursor");
@@ -640,7 +650,7 @@ function chartsView(details, sport, track, opts = {}) {
       const badge = h("span", { class: "gc-badge", hidden: true });
       badge.style.borderColor = s.color;
       const plot = h("div", { class: "gc-plot", "data-sid": s.id }, svg, dot, badge);
-      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, h("span", { class: "muted" }, label)), plot);
+      return h("div", { class: "gc-chart-row" }, h("div", { class: "gc-chart-label" }, name, avgLabel ? h("span", { class: "gc-chart-avg" }, avgLabel) : null, label ? h("span", { class: "muted" }, label) : null), plot);
     }));
     // tacche dei minuti
     const span = view[1] - view[0];
@@ -716,7 +726,7 @@ function chartsView(details, sport, track, opts = {}) {
       dot.style.left = `${xf * 100}%`;
       dot.style.top = `${yf * 100}%`;
       badge.hidden = false;
-      badge.textContent = s.fmt(v);
+      badge.textContent = s.stopZero && v === 0 ? "fermo" : s.fmt(v);
       badge.classList.toggle("left", xf > 0.8); // verso il bordo destro l'etichetta va a sinistra del punto
       badge.style.left = `${xf * 100}%`;
       badge.style.top = `${Math.min(Math.max(yf, 0.18), 0.82) * 100}%`;
